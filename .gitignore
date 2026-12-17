@@ -16,3 +16,11 @@ npm/platforms/*/nab.exe
 npm/*.tgz
 npm/platforms/*/*.tgz
 __pycache__/
+
+# Hemingway calibration: private texts and run outputs stay local
+tests/fixtures/readability/local/
+tests/fixtures/readability/*.direct.json
+tests/fixtures/readability/*.browser.json
+tests/fixtures/readability/*.hybrid*.json
+tests/fixtures/readability/*.native.json
+tests/fixtures/readability/*.time

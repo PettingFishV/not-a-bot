@@ -1,0 +1,53 @@
+{
+  "grade": 6,
+  "words": 60,
+  "sentences": 4,
+  "paragraphs": 3,
+  "letters": 259,
+  "characters": 324,
+  "readingTimeSecs": 14,
+  "veryHardSentences": 0,
+  "hardSentences": 0,
+  "weakeners": 3,
+  "simplerAlternatives": 0,
+  "counts": {
+    "adverb": 1,
+    "passive": 2,
+    "qualifier": 0,
+    "intensifier": 1,
+    "weak-verb": 0,
+    "filler": 0,
+    "hidden-action": 0,
+    "negative": 0
+  },
+  "flags": [
+    {
+      "kind": "weakener",
+      "subtype": "passive",
+      "text": "was scheduled",
+      "start": 108,
+      "end": 121
+    },
+    {
+      "kind": "weakener",
+      "subtype": "passive",
+      "text": "has been moved",
+      "start": 144,
+      "end": 158
+    },
+    {
+      "kind": "weakener",
+      "subtype": "adverb",
+      "text": "really",
+      "start": 187,
+      "end": 193
+    },
+    {
+      "kind": "weakener",
+      "subtype": "intensifier",
+      "text": "really",
+      "start": 187,
+      "end": 193
+    }
+  ]
+}

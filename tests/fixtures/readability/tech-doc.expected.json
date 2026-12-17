@@ -1,0 +1,198 @@
+{
+  "grade": 12,
+  "words": 233,
+  "sentences": 11,
+  "paragraphs": 6,
+  "letters": 1124,
+  "characters": 1373,
+  "readingTimeSecs": 56,
+  "veryHardSentences": 4,
+  "hardSentences": 3,
+  "weakeners": 13,
+  "simplerAlternatives": 3,
+  "counts": {
+    "adverb": 2,
+    "passive": 9,
+    "qualifier": 0,
+    "intensifier": 0,
+    "weak-verb": 0,
+    "filler": 2,
+    "hidden-action": 0,
+    "negative": 0
+  },
+  "flags": [
+    {
+      "kind": "very-hard",
+      "subtype": null,
+      "text": "When a batch fails, the service waits for an exponentially increasing interval before it retries, and after five failed attempts the batch is moved to the dead-letter queue, where it is held until an operator inspects it and either replays or discards it.",
+      "start": 239,
+      "end": 494,
+      "grade": 23
+    },
+    {
+      "kind": "very-hard",
+      "subtype": null,
+      "text": "In order to preserve ordering for a single customer, events are routed by customer ID, which means that all events for one customer are processed by the same worker.",
+      "start": 788,
+      "end": 953,
+      "grade": 15
+    },
+    {
+      "kind": "very-hard",
+      "subtype": null,
+      "text": "Monitoring is provided through a dashboard that shows queue depth, batch latency and the number of messages that are waiting in the dead-letter queue.",
+      "start": 955,
+      "end": 1105,
+      "grade": 15
+    },
+    {
+      "kind": "very-hard",
+      "subtype": null,
+      "text": "We recommend that teams utilize the replay tool rather than editing rows by hand, because manual edits are not recorded in the audit log and can easily be overwritten by the next batch.",
+      "start": 1198,
+      "end": 1383,
+      "grade": 17
+    },
+    {
+      "kind": "hard",
+      "subtype": null,
+      "text": "The sync service reads change events from the queue and writes them to the reporting database in batches of up to 500 rows.",
+      "start": 0,
+      "end": 123,
+      "grade": 11
+    },
+    {
+      "kind": "hard",
+      "subtype": null,
+      "text": "Each batch is committed in a single transaction, so a failure part way through leaves the target table unchanged.",
+      "start": 125,
+      "end": 238,
+      "grade": 11
+    },
+    {
+      "kind": "hard",
+      "subtype": null,
+      "text": "It should be noted that the service does not currently guarantee ordering across partitions.",
+      "start": 695,
+      "end": 787,
+      "grade": 12
+    },
+    {
+      "kind": "weakener",
+      "subtype": "passive",
+      "text": "is committed",
+      "start": 136,
+      "end": 148
+    },
+    {
+      "kind": "weakener",
+      "subtype": "adverb",
+      "text": "exponentially",
+      "start": 284,
+      "end": 297
+    },
+    {
+      "kind": "weakener",
+      "subtype": "passive",
+      "text": "is moved",
+      "start": 378,
+      "end": 386
+    },
+    {
+      "kind": "weakener",
+      "subtype": "passive",
+      "text": "is held",
+      "start": 422,
+      "end": 429
+    },
+    {
+      "kind": "weakener",
+      "subtype": "passive",
+      "text": "is read",
+      "start": 510,
+      "end": 517
+    },
+    {
+      "kind": "weakener",
+      "subtype": "filler",
+      "text": "It should be noted",
+      "start": 695,
+      "end": 713,
+      "suggestion": "(delete)"
+    },
+    {
+      "kind": "weakener",
+      "subtype": "filler",
+      "text": "In order",
+      "start": 788,
+      "end": 796,
+      "suggestion": "(delete)"
+    },
+    {
+      "kind": "weakener",
+      "subtype": "passive",
+      "text": "are routed",
+      "start": 848,
+      "end": 858
+    },
+    {
+      "kind": "weakener",
+      "subtype": "passive",
+      "text": "are processed",
+      "start": 920,
+      "end": 933
+    },
+    {
+      "kind": "weakener",
+      "subtype": "passive",
+      "text": "is provided",
+      "start": 966,
+      "end": 977
+    },
+    {
+      "kind": "weakener",
+      "subtype": "passive",
+      "text": "is triggered",
+      "start": 1115,
+      "end": 1127
+    },
+    {
+      "kind": "weakener",
+      "subtype": "passive",
+      "text": "are not recorded",
+      "start": 1301,
+      "end": 1317
+    },
+    {
+      "kind": "weakener",
+      "subtype": "adverb",
+      "text": "easily",
+      "start": 1343,
+      "end": 1349
+    },
+    {
+      "kind": "simpler",
+      "subtype": null,
+      "text": "require",
+      "start": 675,
+      "end": 682,
+      "suggestion": "must / need"
+    },
+    {
+      "kind": "simpler",
+      "subtype": null,
+      "text": "In order to",
+      "start": 788,
+      "end": 799,
+      "suggestion": "To"
+    },
+    {
+      "kind": "simpler",
+      "subtype": null,
+      "text": "utilize",
+      "start": 1222,
+      "end": 1229,
+      "suggestion": "use"
+    }
+  ]
+}

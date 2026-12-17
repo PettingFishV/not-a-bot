@@ -1,0 +1,153 @@
+{
+  "grade": 11,
+  "words": 155,
+  "sentences": 9,
+  "paragraphs": 5,
+  "letters": 772,
+  "characters": 936,
+  "readingTimeSecs": 37,
+  "veryHardSentences": 3,
+  "hardSentences": 1,
+  "weakeners": 10,
+  "simplerAlternatives": 3,
+  "counts": {
+    "adverb": 1,
+    "passive": 7,
+    "qualifier": 0,
+    "intensifier": 0,
+    "weak-verb": 0,
+    "filler": 1,
+    "hidden-action": 0,
+    "negative": 1
+  },
+  "flags": [
+    {
+      "kind": "very-hard",
+      "subtype": null,
+      "text": "All expense claims must be submitted within thirty days of the date on which the expense was incurred, and claims that are submitted after this period may be rejected at the discretion of the finance team.",
+      "start": 0,
+      "end": 205,
+      "grade": 19
+    },
+    {
+      "kind": "very-hard",
+      "subtype": null,
+      "text": "Where a receipt has been lost, a signed declaration should be provided instead, together with an explanation of why the original document is not available.",
+      "start": 265,
+      "end": 420,
+      "grade": 15
+    },
+    {
+      "kind": "very-hard",
+      "subtype": null,
+      "text": "Employees are expected to exercise good judgment and to make every effort to minimize unnecessary expenditure.",
+      "start": 607,
+      "end": 717,
+      "grade": 14
+    },
+    {
+      "kind": "hard",
+      "subtype": null,
+      "text": "In the event that the manager is unavailable, the claim will be forwarded to the department head for consideration.",
+      "start": 490,
+      "end": 605,
+      "grade": 12
+    },
+    {
+      "kind": "weakener",
+      "subtype": "passive",
+      "text": "was incurred",
+      "start": 89,
+      "end": 101
+    },
+    {
+      "kind": "weakener",
+      "subtype": "passive",
+      "text": "are submitted",
+      "start": 119,
+      "end": 132
+    },
+    {
+      "kind": "weakener",
+      "subtype": "passive",
+      "text": "are required",
+      "start": 216,
+      "end": 228
+    },
+    {
+      "kind": "weakener",
+      "subtype": "passive",
+      "text": "has been lost",
+      "start": 281,
+      "end": 294
+    },
+    {
+      "kind": "weakener",
+      "subtype": "negative",
+      "text": "not available",
+      "start": 406,
+      "end": 419,
+      "suggestion": "unavailable"
+    },
+    {
+      "kind": "weakener",
+      "subtype": "passive",
+      "text": "is carried",
+      "start": 441,
+      "end": 451
+    },
+    {
+      "kind": "weakener",
+      "subtype": "passive",
+      "text": "are expected",
+      "start": 617,
+      "end": 629
+    },
+    {
+      "kind": "weakener",
+      "subtype": "filler",
+      "text": "in order",
+      "start": 763,
+      "end": 771,
+      "suggestion": "(delete)"
+    },
+    {
+      "kind": "weakener",
+      "subtype": "adverb",
+      "text": "annually",
+      "start": 862,
+      "end": 870
+    },
+    {
+      "kind": "weakener",
+      "subtype": "passive",
+      "text": "is welcomed",
+      "start": 881,
+      "end": 892
+    },
+    {
+      "kind": "simpler",
+      "subtype": null,
+      "text": "minimize",
+      "start": 684,
+      "end": 692,
+      "suggestion": "cut"
+    },
+    {
+      "kind": "simpler",
+      "subtype": null,
+      "text": "in order to",
+      "start": 763,
+      "end": 774,
+      "suggestion": "to"
+    },
+    {
+      "kind": "simpler",
+      "subtype": null,
+      "text": "obtain",
+      "start": 775,
+      "end": 781,
+      "suggestion": "get"
+    }
+  ]
+}

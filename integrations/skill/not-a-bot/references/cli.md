@@ -91,3 +91,24 @@ Every failure carries `code`, `retryable`, `retryAfterSecs`, `suggestedAction`. 
 | "Lint is clean, so the facts are fine" | Lint sees tokens, not meaning. Audit each fact by hand first. |
 
 Full CLI, provider and error documentation: https://github.com/w21180239/not-a-bot
+
+## Readability (Hemingway Editor)
+
+`scripts/hemingway.mjs` (Node 18+) gives the hemingwayapp.com reading from the site's own code: grade, words, sentences, paragraphs, hard and very hard sentences, weakeners with subtype (adverb, passive, qualifier, intensifier, weak-verb, filler, hidden-action, negative), words with simpler alternatives, and writing issues with Hemingway's reason, category and suggested rewrite.
+
+| Run | What it does |
+| --- | --- |
+| `node scripts/hemingway.mjs draft.txt --format text` | Default `--path hybrid`: client-side results from Hemingway's JS bundle run in Node, writing issues from its API through an Orca browser tab |
+| `... --path direct` | Client-side results only; offline once the bundle is cached; no Orca needed |
+| `... --path browser` | Scrapes the editor page in an Orca tab, then the writing issues; for calibration or when the direct path breaks |
+| `... --max-grade 8 --strict` | Adds `pass` (grade <= 8 and no very hard sentence); `--strict` exits 1 when it fails |
+| `... --keep-tab`, then `--close-tab` | Reuse one browser tab across fix-and-re-run loops; close it at the end |
+| `... --raw` | Skip the markup clean-up. By default Markdown and Slack markup (code fences, link targets, images, emphasis, bullets, headings, `<@U...>` mentions, which become "Sam", `:emoji:`) is stripped first; flag offsets refer to the cleaned text |
+| `scripts/hemingway-check.sh` | Direct path against the confirmed results in `tests/fixtures/readability/*.expected.json`; a failure after a Hemingway deploy means their analysis changed |
+| `scripts/hemingway-compare.mjs a.json b.json` | Same counts and same flagged spans? Exit 0 when they match |
+
+`paths` in the result names what ran (`client`: `direct` or `browser`; `writingIssues`: `browser-api` or null). The hybrid path falls back to the browser scrape when the bundle no longer loads (`fallbackReason` says why). The bundle is cached in `~/.cache/not-a-bot/hemingway` and re-checked every 12 hours (`--refresh` forces it). Offline, a stale cache is still used and `bundleWarning` says so. `NAB_HEMINGWAY_BUNDLE_SITE` points the bundle download elsewhere, for testing the fallback.
+
+Writing issues come from an AI model on Hemingway's server: they take about 10-20 s for a short draft and about 70 s for 60 paragraphs (one request per paragraph, 8 at a time). The same text gives a different set on each run, so treat each one as a review prompt and expect the count to move. Each request needs a Cloudflare Turnstile token that only a browser can get, so they need Orca's built-in browser.
+
+Exit codes: `0` ok, `1` `--strict` failed, `2` usage error, `3` no client-side result, `4` client results but the writing-issue check failed (`writingIssuesError`).

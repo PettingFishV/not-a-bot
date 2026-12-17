@@ -1,0 +1,100 @@
+{
+  "grade": 8,
+  "words": 145,
+  "sentences": 8,
+  "paragraphs": 5,
+  "letters": 628,
+  "characters": 781,
+  "readingTimeSecs": 35,
+  "veryHardSentences": 1,
+  "hardSentences": 2,
+  "weakeners": 5,
+  "simplerAlternatives": 2,
+  "counts": {
+    "adverb": 2,
+    "passive": 2,
+    "qualifier": 0,
+    "intensifier": 1,
+    "weak-verb": 0,
+    "filler": 0,
+    "hidden-action": 0,
+    "negative": 0
+  },
+  "flags": [
+    {
+      "kind": "very-hard",
+      "subtype": null,
+      "text": "On large accounts, results used to take several seconds to appear; they now appear almost instantly because we cache the index on the server and only rebuild the parts that change.",
+      "start": 285,
+      "end": 465,
+      "grade": 16
+    },
+    {
+      "kind": "hard",
+      "subtype": null,
+      "text": "Previously you had to open the report, copy the table and paste it into a spreadsheet, which was slow and often broke the formatting.",
+      "start": 132,
+      "end": 265,
+      "grade": 12
+    },
+    {
+      "kind": "hard",
+      "subtype": null,
+      "text": "We fixed a bug where dates were shown in the wrong time zone for users who had changed their profile setting after signing up.",
+      "start": 467,
+      "end": 593,
+      "grade": 11
+    },
+    {
+      "kind": "weakener",
+      "subtype": "adverb",
+      "text": "instantly",
+      "start": 375,
+      "end": 384
+    },
+    {
+      "kind": "weakener",
+      "subtype": "passive",
+      "text": "were shown",
+      "start": 494,
+      "end": 504
+    },
+    {
+      "kind": "weakener",
+      "subtype": "intensifier",
+      "text": "very",
+      "start": 637,
+      "end": 641
+    },
+    {
+      "kind": "weakener",
+      "subtype": "passive",
+      "text": "was entered",
+      "start": 652,
+      "end": 663
+    },
+    {
+      "kind": "weakener",
+      "subtype": "adverb",
+      "text": "quickly",
+      "start": 781,
+      "end": 788
+    },
+    {
+      "kind": "simpler",
+      "subtype": null,
+      "text": "a number of",
+      "start": 19,
+      "end": 30,
+      "suggestion": "many / some"
+    },
+    {
+      "kind": "simpler",
+      "subtype": null,
+      "text": "Previously",
+      "start": 132,
+      "end": 142,
+      "suggestion": "Before"
+    }
+  ]
+}
