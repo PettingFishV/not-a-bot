@@ -1,0 +1,5 @@
+Heads up: the staging database will be offline tonight from 9pm to 11pm while we upgrade it.
+
+Anything that was scheduled to run in that window has been moved to tomorrow morning. If you really need something run tonight, ping me before 6pm and I'll try to sort it out.
+
+Thanks for your patience, and sorry for the short notice.

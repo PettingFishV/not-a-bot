@@ -1,0 +1,136 @@
+{
+  "grade": 8,
+  "words": 139,
+  "sentences": 8,
+  "paragraphs": 4,
+  "letters": 599,
+  "characters": 744,
+  "readingTimeSecs": 33,
+  "veryHardSentences": 0,
+  "hardSentences": 3,
+  "weakeners": 11,
+  "simplerAlternatives": 0,
+  "counts": {
+    "adverb": 1,
+    "passive": 0,
+    "qualifier": 2,
+    "intensifier": 0,
+    "weak-verb": 0,
+    "filler": 1,
+    "hidden-action": 6,
+    "negative": 1
+  },
+  "flags": [
+    {
+      "kind": "hard",
+      "subtype": null,
+      "text": "The team will conduct an investigation into the outage and give a presentation of the findings on Tuesday.",
+      "start": 76,
+      "end": 182,
+      "grade": 11
+    },
+    {
+      "kind": "hard",
+      "subtype": null,
+      "text": "It seems like the current plan is not unlike the one we rejected last year, and it is not uncommon for these projects to run late.",
+      "start": 246,
+      "end": 376,
+      "grade": 10
+    },
+    {
+      "kind": "hard",
+      "subtype": null,
+      "text": "Perhaps we could provide assistance to the support team while they make an assessment of the backlog.",
+      "start": 378,
+      "end": 479,
+      "grade": 10
+    },
+    {
+      "kind": "weakener",
+      "subtype": "qualifier",
+      "text": "I think",
+      "start": 0,
+      "end": 7,
+      "suggestion": "(delete)"
+    },
+    {
+      "kind": "weakener",
+      "subtype": "hidden-action",
+      "text": "make a decision",
+      "start": 18,
+      "end": 33,
+      "suggestion": "decide"
+    },
+    {
+      "kind": "weakener",
+      "subtype": "hidden-action",
+      "text": "conduct an investigation into",
+      "start": 90,
+      "end": 119,
+      "suggestion": "investigate"
+    },
+    {
+      "kind": "weakener",
+      "subtype": "hidden-action",
+      "text": "give a presentation of",
+      "start": 135,
+      "end": 157,
+      "suggestion": "present"
+    },
+    {
+      "kind": "weakener",
+      "subtype": "hidden-action",
+      "text": "have a discussion about",
+      "start": 200,
+      "end": 223,
+      "suggestion": "discuss"
+    },
+    {
+      "kind": "weakener",
+      "subtype": "negative",
+      "text": "not unlike",
+      "start": 280,
+      "end": 290,
+      "suggestion": "similar to"
+    },
+    {
+      "kind": "weakener",
+      "subtype": "qualifier",
+      "text": "Perhaps",
+      "start": 378,
+      "end": 385,
+      "suggestion": "(delete)"
+    },
+    {
+      "kind": "weakener",
+      "subtype": "hidden-action",
+      "text": "provide assistance to",
+      "start": 395,
+      "end": 416,
+      "suggestion": "help"
+    },
+    {
+      "kind": "weakener",
+      "subtype": "hidden-action",
+      "text": "make an assessment of",
+      "start": 445,
+      "end": 466,
+      "suggestion": "assess"
+    },
+    {
+      "kind": "weakener",
+      "subtype": "filler",
+      "text": "it is important to note",
+      "start": 526,
+      "end": 549,
+      "suggestion": "(delete)"
+    },
+    {
+      "kind": "weakener",
+      "subtype": "adverb",
+      "text": "fairly",
+      "start": 576,
+      "end": 582
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "grade": 0,
+  "words": 59,
+  "sentences": 7,
+  "paragraphs": 3,
+  "letters": 218,
+  "characters": 283,
+  "readingTimeSecs": 14,
+  "veryHardSentences": 0,
+  "hardSentences": 0,
+  "weakeners": 4,
+  "simplerAlternatives": 0,
+  "counts": {
+    "adverb": 2,
+    "passive": 0,
+    "qualifier": 2,
+    "intensifier": 0,
+    "weak-verb": 0,
+    "filler": 1,
+    "hidden-action": 0,
+    "negative": 0
+  },
+  "flags": [
+    {
+      "kind": "weakener",
+      "subtype": "qualifier",
+      "text": "just",
+      "start": 5,
+      "end": 9,
+      "suggestion": "(delete)"
+    },
+    {
+      "kind": "weakener",
+      "subtype": "adverb",
+      "text": "honestly",
+      "start": 41,
+      "end": 49
+    },
+    {
+      "kind": "weakener",
+      "subtype": "adverb",
+      "text": "basically",
+      "start": 83,
+      "end": 92
+    },
+    {
+      "kind": "weakener",
+      "subtype": "filler",
+      "text": "basically",
+      "start": 83,
+      "end": 92,
+      "suggestion": "(delete)"
+    },
+    {
+      "kind": "weakener",
+      "subtype": "qualifier",
+      "text": "i think",
+      "start": 134,
+      "end": 141,
+      "suggestion": "(delete)"
+    }
+  ]
+}

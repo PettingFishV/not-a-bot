@@ -1,0 +1,11 @@
+The sync service reads change events from the queue and writes them to the reporting database in batches of up to 500 rows.
+
+Each batch is committed in a single transaction, so a failure part way through leaves the target table unchanged. When a batch fails, the service waits for an exponentially increasing interval before it retries, and after five failed attempts the batch is moved to the dead-letter queue, where it is held until an operator inspects it and either replays or discards it.
+
+Configuration is read at startup from environment variables. The most important ones are the queue URL, the database connection string and the batch size. Changes to these values require a restart.
+
+It should be noted that the service does not currently guarantee ordering across partitions. In order to preserve ordering for a single customer, events are routed by customer ID, which means that all events for one customer are processed by the same worker.
+
+Monitoring is provided through a dashboard that shows queue depth, batch latency and the number of messages that are waiting in the dead-letter queue. An alert is triggered if the queue depth stays above 10,000 for more than fifteen minutes.
+
+We recommend that teams utilize the replay tool rather than editing rows by hand, because manual edits are not recorded in the audit log and can easily be overwritten by the next batch.

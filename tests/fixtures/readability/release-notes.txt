@@ -1,0 +1,9 @@
+This release fixes a number of bugs and adds two small features.
+
+You can now export a report straight to CSV from the report page. Previously you had to open the report, copy the table and paste it into a spreadsheet, which was slow and often broke the formatting.
+
+Search is faster. On large accounts, results used to take several seconds to appear; they now appear almost instantly because we cache the index on the server and only rebuild the parts that change.
+
+We fixed a bug where dates were shown in the wrong time zone for users who had changed their profile setting after signing up. We also fixed a crash that happened when a very long name was entered in the contact form.
+
+If you notice anything that looks wrong after the update, let us know and we will look into it quickly.
