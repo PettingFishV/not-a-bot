@@ -192,6 +192,73 @@ const fn weak(kind: &'static str, re: &'static str, hint: &'static str) -> Rule 
 
 /// Matched against lowercased text with straight apostrophes.
 pub(super) const RULES: &[Rule] = &[
+    // English
+    rule(
+        "fragment-question",
+        r"(?:^|[.!?:\n]\s+|\n)(the (?:result|upshot|catch|takeaway|problem|twist|best part|worst part|kicker|bottom line|outcome|payoff|solution|difference|lesson|goal)\?)\s",
+        "a question nobody asked: state the answer",
+    ),
+    rule(
+        "staged-contrast",
+        r"\b((?:isn't|is not|wasn't|was not|it's not|not) (?:just |only |really )?about [^.!?\n]{1,60}[.!]\s+(?:it's|it is|it was|this is|that's) about)\b",
+        "contrast split over two sentences: state the second one",
+    ),
+    weak(
+        "staged-contrast",
+        r"\b((?:this|that|it) (?:isn't|is not|wasn't|was not) (?:just |only |merely |simply )?(?:a |an |the )[^.!?\n]{1,50}[.!]\s+(?:it's|it is|it was) (?:a |an |the ))",
+        "contrast split over two sentences: state the second one",
+    ),
+    rule(
+        "staged-contrast",
+        r"(?:^|[.!?\n]\s*)(not because [^.!?\n]{1,80}\bbut because)\b",
+        "staged contrast: give the real reason only",
+    ),
+    weak(
+        "staged-contrast",
+        r"\b(rather than (?:merely|simply|just))\b",
+        "drop the foil",
+    ),
+    weak(
+        "staged-contrast",
+        r"\b((?:is|are|was|were) not simply|(?:is|are|was|were)n't simply)\b",
+        "drop the foil and state the claim",
+    ),
+    rule(
+        "run-up",
+        r"\b(here's the (?:kicker|catch|twist|best part))\b",
+        "delete the run-up",
+    ),
+    rule(
+        "dramatic closer",
+        r"\b((?:the|key|main|big) takeaway(?: here)?:)",
+        "end on the last fact",
+    ),
+    weak(
+        "dramatic closer",
+        r"\b(that's the (?:whole )?point)[.!]",
+        "end on the last fact",
+    ),
+    rule(
+        "significance clause",
+        r"\b((?:highlighting|underscoring|emphasi[sz]ing|reinforcing|illustrating|demonstrating) (?:the|a|how) (?:\w+ )?(?:need|importance|value|urgency|significance|critical|power|role)\b)",
+        "cut the clause or name the consequence",
+    ),
+    weak("metaphor", r"\b(load-bearing)\b", "say what depends on it"),
+    weak(
+        "metaphor",
+        r"\b((?:does|do|did|doing) (?:all |most of )?the heavy lifting)\b",
+        "say what it does",
+    ),
+    weak(
+        "defensive caveat",
+        r"\b(should not be (?:confused with|taken as|read as|interpreted as|mistaken for))\b",
+        "keep only if the reader would make that mistake",
+    ),
+    weak(
+        "defensive caveat",
+        r"\b((?:does|do|did) not (?:by itself |in itself |necessarily )?(?:establish|constitute|imply that))\b",
+        "keep only if the reader would make that mistake",
+    ),
     // Chinese
     rule(
         "staged-contrast",

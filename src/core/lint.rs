@@ -1033,6 +1033,95 @@ mod tests {
     }
 
     #[test]
+    fn english_rules_catch_the_structural_tells() {
+        for (text, kind, weak) in [
+            (
+                "It shipped. The result? Faster deploys.",
+                "fragment-question",
+                false,
+            ),
+            (
+                "This isn't about speed. It's about trust.",
+                "staged-contrast",
+                false,
+            ),
+            (
+                "This isn't a bug. It's a gap in the spec.",
+                "staged-contrast",
+                true,
+            ),
+            (
+                "Not because the index broke, but because the lock timed out.",
+                "staged-contrast",
+                false,
+            ),
+            (
+                "It works rather than merely compiles.",
+                "staged-contrast",
+                true,
+            ),
+            (
+                "The outage is not simply a timeout.",
+                "staged-contrast",
+                true,
+            ),
+            ("Here's the kicker: nobody noticed.", "run-up", false),
+            ("The takeaway: start small.", "dramatic closer", false),
+            (
+                "It failed twice, highlighting the need for a retry.",
+                "significance clause",
+                false,
+            ),
+            ("Each run held a load-bearing lock.", "metaphor", true),
+            ("The cache does the heavy lifting.", "metaphor", true),
+            (
+                "This should not be confused with a restart.",
+                "defensive caveat",
+                true,
+            ),
+            (
+                "The log does not establish a cause.",
+                "defensive caveat",
+                true,
+            ),
+        ] {
+            let r = lint(text, None);
+            let t = r.response.tells.iter().find(|t| t.kind == kind);
+            let t = t.unwrap_or_else(|| panic!("{text}: {:?}", r.response.tells));
+            assert_eq!(t.weak, weak, "{text}");
+            assert_eq!(r.is_dirty(), !weak, "{text}");
+        }
+    }
+
+    #[test]
+    fn ordinary_sentences_near_the_english_rules_stay_clean() {
+        for text in [
+            "What was the result? We don't know yet.",
+            "It isn't about to restart. It's fine.",
+            "He left because the pump failed.",
+            "She highlighted the needle in the photo.",
+            "We used a hoist rather than a ladder.",
+        ] {
+            let r = lint(text, None);
+            assert!(
+                r.response.tells.is_empty(),
+                "{text}: {:?}",
+                r.response.tells
+            );
+        }
+    }
+
+    #[test]
+    fn a_wrapped_contrast_is_found_on_its_first_line() {
+        let r = lint(
+            "Intro line.\nThis isn't about\nspeed. It's about trust.",
+            None,
+        );
+        let t = &r.response.tells[0];
+        assert_eq!((t.kind.as_str(), t.line), ("staged-contrast", 2));
+    }
+
+    #[test]
     fn splitlines_matches_python() {
         assert_eq!(splitlines("a\r\nb\rc\n"), ["a", "b", "c"]);
         assert_eq!(splitlines(""), Vec::<&str>::new());
