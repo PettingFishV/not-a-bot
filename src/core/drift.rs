@@ -375,6 +375,7 @@ fn carries_content(sentence: &str) -> bool {
         "speak to",
         "speak with",
         "get in touch",
+        "be reached",
         "ask ",
         "email ",
         "call ",
@@ -539,7 +540,55 @@ fn keeps_fact_missing(fact: &str) -> bool {
         && !GUARD_DOC.with(|d| only_at_starts(fact, &d.borrow()))
 }
 
+/// `original` minus sentences the rewrite makes in another paragraph: putting
+/// those back here would say them twice.
+fn without_moved(original: &str, text: &str) -> String {
+    GUARD_TEXT.with(|d| {
+        let doc = d.borrow();
+        let elsewhere: Vec<&str> = sentences(&doc)
+            .into_iter()
+            .map(str::trim)
+            .filter(|s| !s.is_empty() && !text.contains(s))
+            .collect();
+        sentences(original)
+            .into_iter()
+            .filter(|o| {
+                let o = o.trim();
+                word_count(o) < 4
+                    || !guard_issues(o, text)
+                        .iter()
+                        .any(|i| !i.starts_with("much longer"))
+                    || !elsewhere.iter().any(|s| {
+                        crate::core::repair::overlap(o, s) >= 0.5 && guard_issues(o, s).is_empty()
+                    })
+            })
+            .collect()
+    })
+}
+
+/// `text` minus sentences that restate a sentence of another original paragraph.
+fn without_guests(original: &str, text: &str) -> String {
+    GUARD_DOC.with(|d| {
+        let doc = d.borrow();
+        let elsewhere: Vec<&str> = sentences(&doc)
+            .into_iter()
+            .map(str::trim)
+            .filter(|s| word_count(s) >= 4 && !original.contains(s))
+            .collect();
+        sentences(text)
+            .into_iter()
+            .filter(|t| {
+                !elsewhere
+                    .iter()
+                    .any(|s| crate::core::repair::overlap(s, t) >= 0.5)
+            })
+            .collect()
+    })
+}
+
 thread_local! {
+    /// The whole rewrite during [`guard`].
+    static GUARD_TEXT: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
     /// The whole original during [`guard`], so paragraph and sentence checks see every use of a word.
     static GUARD_DOC: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
 }
@@ -668,36 +717,22 @@ fn trailing_space(s: &str) -> &str {
 /// clean; else the original sentences (or aligned sentence groups) that
 /// drifted; else the whole original paragraph.
 fn guard_paragraph(original: &str, text: &str, warnings: &mut Vec<String>) -> String {
+    let own = without_moved(original, text);
+    if own.trim().is_empty() {
+        return text.to_string();
+    }
+    let original = own.as_str();
     let found = guard_issues(original, text);
-    if found.is_empty() {
+    // Longer only because it took in a sentence from another paragraph: nothing is invented.
+    if found.is_empty()
+        || (found.iter().all(|i| i.starts_with("much longer"))
+            && guard_issues(original, &without_guests(original, text)).is_empty())
+    {
         return text.to_string();
     }
     let (os, ts) = (sentences(original), sentences(text));
-    if os.len() == ts.len() && os.len() > 1 {
-        let mut out = String::new();
-        for (n, (o, t)) in os.iter().zip(&ts).enumerate() {
-            let bad = guard_issues(o.trim(), t.trim());
-            if bad.is_empty() {
-                out.push_str(t);
-            } else {
-                warnings.push(format!(
-                    "drift: kept original sentence {} ({})",
-                    n + 1,
-                    bad.join("; ")
-                ));
-                // Cutting a courtesy sentence is allowed; a fallback must not bring it back.
-                if !is_filler(o) {
-                    out.push_str(o.trim_end());
-                    out.push_str(trailing_space(t));
-                }
-            }
-        }
-        // Sentences that are fine alone can still disagree together.
-        if guard_issues(original, &out).is_empty() {
-            return out;
-        }
-    } else if os.len() > 1 && ts.len() > 1 {
-        // Counts differ (a merge or split): align sentence groups and put back only the groups that drifted.
+    if os.len() > 1 && ts.len() > 1 {
+        // Align sentence groups and put back only the groups that drifted.
         let (mut out, mut kept) = (String::new(), Vec::new());
         let mut at = 1;
         for (o, t) in align_paragraphs(&os, &ts) {
@@ -724,6 +759,10 @@ fn guard_paragraph(original: &str, text: &str, warnings: &mut Vec<String>) -> St
                 "drift: kept original sentence {first} ({})",
                 bad.join("; ")
             ));
+            // Cutting a courtesy sentence is allowed; a fallback must not bring it back.
+            if o.iter().all(|s| is_filler(s)) {
+                continue;
+            }
             let oc = content(&oj);
             if !oc.trim().is_empty() {
                 out.push_str(oc.trim_end());
@@ -752,8 +791,10 @@ fn guard_paragraph(original: &str, text: &str, warnings: &mut Vec<String>) -> St
 /// original text. Returns the text and one warning per fallback.
 pub fn guard(original: &str, text: &str) -> (String, Vec<String>) {
     GUARD_DOC.with(|d| *d.borrow_mut() = original.to_string());
+    GUARD_TEXT.with(|d| *d.borrow_mut() = text.to_string());
     let (out, warnings) = guard_inner(original, text);
     GUARD_DOC.with(|d| d.borrow_mut().clear());
+    GUARD_TEXT.with(|d| d.borrow_mut().clear());
     (drop_repeats(original, &out), warnings)
 }
 
@@ -794,13 +835,9 @@ fn guard_inner(original: &str, text: &str) -> (String, Vec<String>) {
         original.split("\n\n").collect(),
         text.split("\n\n").collect(),
     );
-    let out = if op.len() == tp.len() && op.len() > 1 {
-        op.iter()
-            .zip(&tp)
-            .map(|(o, t)| guard_paragraph(o, t, &mut warnings))
-            .collect::<Vec<_>>()
-            .join("\n\n")
-    } else if op.len() > 1 && tp.len() > 1 {
+    let out = if op.len() > 1 && tp.len() > 1 {
+        // Equal counts are aligned too: one paragraph dropped and another split
+        // would shift every pair in between.
         let mut parts = Vec::new();
         let mut greeted = false;
         for (mut o, t) in align_paragraphs(&op, &tp) {
@@ -991,6 +1028,9 @@ mod tests {
         assert!(carries_content(
             "Please let me know how you want to handle the copy."
         ));
+        assert!(carries_content(
+            "If you have any questions, your account manager, Daniel Cooper, can be reached through the portal."
+        ));
         assert!(!carries_content("Let me know if you have any questions."));
         assert!(carries_content(
             "We're excited to share that the new billing dashboard is now live in staging."
@@ -1028,6 +1068,28 @@ mod tests {
         let o = "We closed CR-48213 on 29 October.\n\nThe pump is fixed.\n\nWe look forward to welcoming you to Queenstown.";
         let t = "We closed CR-48213 on 29 October.\n\nThe pump is fixed.";
         assert_eq!(guard(o, t), (t.to_string(), vec![]));
+    }
+
+    #[test]
+    fn equal_counts_with_a_shift_do_not_paste_content_twice() {
+        // One sentence split and one cut: positions line up, content does not.
+        let o = "On 29 October we closed CR-48213 and paid INV-70452, 12% under budget. The pump was tested. Ana Reid signed it off.";
+        let t = "On 29 October we closed CR-48213. We paid INV-70452, 12% under budget. The pump was tested and Ana Reid signed it off.";
+        let (out, w) = guard(o, t);
+        assert_eq!(out, t, "{w:?}");
+        // The same shift between paragraphs.
+        let o = "Hi Sam,\n\nThe portal is ready. We hit 98% on 25 orders.\n\nAsk Daniel Cooper about access before 5 pm.\n\nThe old site closes on 3 May.";
+        let t = "Hi Sam,\n\nThe portal is ready.\n\nWe hit 98% on 25 orders.\n\nAsk Daniel Cooper about access before 5 pm. The old site closes on 3 May.";
+        let (out, w) = guard(o, t);
+        assert_eq!(out, t, "{w:?}");
+    }
+
+    #[test]
+    fn a_sentence_moved_to_another_paragraph_is_not_put_back() {
+        let o = "We closed CR-48213 on 29 October.\n\nThis would not have been possible without the dedication of our team. The pump passed on 2 May.";
+        let t = "We closed CR-48213 on 29 October. This would not have been possible without our team's dedication.\n\nThe pump passed on 2 May.";
+        let (out, w) = guard(o, t);
+        assert_eq!(out, t, "{w:?}");
     }
 
     #[test]
