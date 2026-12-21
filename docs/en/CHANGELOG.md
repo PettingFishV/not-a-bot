@@ -2,7 +2,7 @@
 
 Documentation history. Application changes are recorded here as well while the project is pre-1.0.
 
-## Unreleased
+## 0.5.0 — 2026-12-22
 
 ### Added
 
@@ -42,6 +42,7 @@ Documentation history. Application changes are recorded here as well while the p
 | `standard` now | 0.266 | 5 | 0 | 3.27 | 5 | 4/4 |
 
 Meaning and quotes improved; how natural the text reads did not. `strong` on two texts: 168 s and 208 s before, 67 s and 48 s now.
+- Held-out check on 11 fresh English texts (one run each, one blind judge), 0.4.0 to 0.5.0: `standard` mean desklib P(AI) 0.61 to 0.48, texts with a major meaning error 3 to 1, quotes kept verbatim 1 of 4 to 4 of 4; `light` 0.63 to 0.42, 2 to 0, 2 of 4 to 4 of 4. Few of these rewrites were judged sendable as they stand (`standard` 0, `light` 2), so edit the result or use the skill for text people will read.
 
 ## 0.4.0 — 2026-11-19
 
