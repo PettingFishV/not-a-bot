@@ -2,6 +2,47 @@
 
 Documentation history. Application changes are recorded here as well while the project is pre-1.0.
 
+## Unreleased
+
+### Added
+
+- Direct quotes stay verbatim in `rewrite`. A quotation of five or more words (ten or more Chinese characters), or a shorter one next to a speech verb, is protected in every hop; a reworded one gets its original wording back, and one that is no longer quoted adds a `quote check:` warning. Scare quotes and short quoted terms stay free.
+- `lint --source` reports an altered quote as `quote:<original>` in `missingFromDraft` and `quote:<new>` in `newInDraft`.
+- `lint` rules for Chinese: openers, contrasts, closers, stock words, 首先…其次…最后 scaffolding, 进行 plus a verb, four-character runs. Ideas from [op7418/Humanizer-zh](https://github.com/op7418/Humanizer-zh) (MIT). Each Chinese character counts as a word, and full-width punctuation ends a sentence.
+- `lint` rules for English: fragment questions, contrasts split over two sentences, "not because X, but because Y", "here's the kicker", "the takeaway:", "highlighting the need", "load-bearing", "heavy lifting", "rather than merely", "is not simply" and defensive caveats.
+- `lint` output has `weak` on tells people also write and `dirty` on the result.
+- Config `rewrite_parallel` (default 5): `--best-of` runs in flight at once.
+- `NOT_A_BOT_SCORER_BATCH`: a scorer may answer every candidate of a batch from one model load. The bundled scorers do; other scorers keep working on one text from stdin.
+- `scripts/sync-skill.sh` copies the skill into the Claude Code plugin, and CI fails when the copy is stale.
+
+### Changed
+
+- `lint --strict` no longer fails on a lone weak tell. It fails on a tell that is not weak, a dropped fact or altered quote, or two or more weak tells with at least one per 150 words.
+- A thank-you that says who did what is a claim: the rewrite may cut the thanks, not the person or the deed. A paragraph cut whole comes back when its facts are nowhere else in the rewrite.
+- The drift guard rejects an aim ("we are committed to") that came back as a promise ("we will", "we promise").
+- The skill's Hemingway step is advisory: a flagged sentence is reread and split only when it is hard to follow, and no grade is a pass condition. Marketing and social posts are not edited to hit a grade.
+- `--best-of` and `strong` run their candidates concurrently. Selection order does not depend on which finishes first.
+- `claude-cli` runs with a short system prompt, no MCP servers and no saved session, which cuts the prompt from about 3,076 to 863 tokens per call.
+
+### Fixed
+
+- The drift guard no longer puts source paragraphs back when the rewrite split, merged or reordered them, which repeated content. A put-back that would cost a fact is refused and reported as `drift: check against original ...`.
+- The Claude Code plugin shipped an old skill without the Hemingway step and its scripts.
+- `AGENTS.md` described the presets of 0.2.
+
+### Measured
+
+30 workplace texts, Sonnet through `claude-cli`, one run per text, one blind Sonnet judge. The drift guard was tuned on some of these texts.
+
+| | desklib P(AI) | lost fact tokens | texts with a major meaning error | natural (1-5) | sendable unedited | quotes verbatim |
+|---|---|---|---|---|---|---|
+| `light` 0.4.0 | 0.380 | 5 | 2 | 3.50 | 12 | 1/4 |
+| `light` now | 0.305 | 6 | 0 | 3.50 | 12 | 4/4 |
+| `standard` 0.4.0 | 0.274 | 11 | 6 | 3.30 | 8 | 0/4 |
+| `standard` now | 0.266 | 5 | 0 | 3.27 | 5 | 4/4 |
+
+Meaning and quotes improved; how natural the text reads did not. `strong` on two texts: 168 s and 208 s before, 67 s and 48 s now.
+
 ## 0.4.0 — 2026-11-19
 
 ### Changed (breaking)

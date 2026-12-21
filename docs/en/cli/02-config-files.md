@@ -28,6 +28,7 @@ rewrite_pivot = "zh" # default bridge language for `not-a-bot rewrite --pivot au
 rewrite_preset = "standard" # default round trip when no chain, preset, depth or pivot is given
 rewrite_llm = "opencode-cli" # engine behind the LLM hops of the presets; or "claude-cli"
 rewrite_scorer = "benches/detector/scorer-e5raid.sh" # detector command; required by the `strong` preset
+rewrite_parallel = 5   # best-of runs in flight at once; 1 runs them in turn
 concurrency = 4        # reserved for batch sizing
 log = "warn"
 

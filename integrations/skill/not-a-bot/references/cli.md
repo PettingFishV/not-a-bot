@@ -21,8 +21,10 @@ Translate into language L: `translate -t L`. Translate and humanise: `translate 
 `nab lint <DRAFT|-> [--source FILE] [--format text|json] [--strict]`. `-` reads the draft from stdin. Output is JSON (`tells`, `missingFromDraft`, `newInDraft`) by default; `--format text` prints one hit per line. No network and no model.
 
 - Without `--source`: lists word, phrase, structure, spelling and punctuation tells with their line numbers.
-- With `--source`: also lists fact tokens (code spans, URLs, paths, ticket IDs, mentions, versions, numbers, names). `missing-from-draft` are tokens the draft lost; `new-in-draft` are tokens it gained. Confirm each by meaning: a number written as a word shows as missing.
-- `--strict` exits non-zero when there is any tell or any dropped fact, for scripts and CI.
+- With `--source`: also lists fact tokens (code spans, URLs, paths, ticket IDs, mentions, versions, numbers, names) and direct quotes whose wording changed (`quote:`). `missing-from-draft` are tokens the draft lost; `new-in-draft` are tokens it gained. Confirm each by meaning: a number written as a word shows as missing.
+- `--strict` exits non-zero when `dirty` is true: any dropped fact, any tell that is not weak, or a cluster of weak ones (two or more, at least one per 150 words), for scripts and CI.
+- `weak: true` (text format: `(weak alone)`) marks a pattern people also write. One of them is no reason to edit.
+- Chinese text has its own rules, and each character counts as a word.
 - Hits are prompts to look, not errors. Spelling hits matter only when the register is `uk` or `nz` (US spellings) or `us`.
 
 ## `nab rewrite`
@@ -42,6 +44,18 @@ The round trip keeps the source's register: casual or dictated text stays lowerc
 Other options: `--depth 1-3` (machine translation only, no repair hop; a third hop loses more facts than it gains), `--chain "<[engine:]lang,...>"`, `--pivot <lang>` (default: Chinese for non-Chinese text, English for Chinese text; `--pivot ja` keeps more grammar, better for precise technical English). First match wins in the order preset, depth, chain, pivot.
 
 Scoring is for tuning presets, not live requests, because a local detector loads a model on every call. Pass `--scorer "<command>"` (text on stdin, a 0-1 score on the last stdout line, higher = more AI-like), `--best-of 1-5`, `--target-score 0-1` or `--preset strong` only when the user asks for a scored run, and report the score with the detector's name. `benches/detector/` has one.
+
+### Skill pass or round trip
+
+They pull in different directions, so pick by goal and do not chain them.
+
+| 30 workplace texts, Sonnet through `claude-cli`, one run each, blind Sonnet judge | desklib P(AI) | lost fact tokens | texts with a major meaning error | natural (1-5) | sendable unedited | seconds |
+|---|---|---|---|---|---|---|
+| Skill pass, no round trip | 0.88 | 0 | 0 | 4.27 | 22 | 8 |
+| `--preset light` | 0.31 | 6 | 0 | 3.50 | 12 | 26 |
+| `--preset standard` | 0.27 | 5 | 0 | 3.27 | 5 | 59 |
+
+The skill pass reads best and keeps the meaning. The round trip buys a lower detector score and pays for it in naturalness and small meaning shifts. A skill pass after `light` took the score back to 0.89. Seconds follow the service's load that day. The skill row was measured earlier, on the same texts and scoring.
 
 ### After a round trip
 
@@ -93,6 +107,8 @@ Every failure carries `code`, `retryable`, `retryAfterSecs`, `suggestedAction`. 
 Full CLI, provider and error documentation: https://github.com/w21180239/not-a-bot
 
 ## Readability (Hemingway Editor)
+
+Advisory: a flag asks for a second look, and no grade is a pass condition. On 30 workplace texts (one Sonnet rewrite each, one blind Sonnet judge, one run, 6 texts per genre), forcing grade <= 8 took naturalness from 4.27 to 3.97 of 5 and texts sendable unedited from 22 to 15; fixing only the very hard sentences gave 3.93 and 16. The desklib score did not improve (0.878, then 0.889 and 0.891). Marketing blurbs and LinkedIn posts took the loss (9 of 12 sendable, then 2 and 3); docs, email and Slack updates barely moved. The AI writing issues were not part of that measurement.
 
 `scripts/hemingway.mjs` (Node 18+) gives the hemingwayapp.com reading from the site's own code: grade, words, sentences, paragraphs, hard and very hard sentences, weakeners with subtype (adverb, passive, qualifier, intensifier, weak-verb, filler, hidden-action, negative), words with simpler alternatives, and writing issues with Hemingway's reason, category and suggested rewrite.
 

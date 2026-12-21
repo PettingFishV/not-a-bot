@@ -88,7 +88,7 @@ nab rewrite --from en --preset light < draft.md
 # Lowest detector score: best of 5 standard runs, picked by a scorer (needs one)
 nab rewrite --from en --preset strong --scorer benches/detector/scorer-e5raid.sh < draft.md
 
-# Check a rewrite against its source; exit 1 on any tell or lost fact
+# Check a rewrite against its source; exit 1 on a tell, a lost fact or an altered quote
 nab lint rewrite.md --source draft.md --strict
 
 # Translate, no key needed
@@ -143,7 +143,7 @@ The fact check compares names, numbers, versions, paths, IDs and code spans with
 
 ### Lint: offline and deterministic
 
-`nab lint` needs no network and no model. It flags AI vocabulary, stock phrases, staged contrasts ("not just X, it's Y"), em dashes, bold-label bullets and US spellings. With `--source` it also lists the names, numbers, paths and IDs a draft lost or gained. The same input gives the same output every time, so it works as a pre-commit or CI check.
+`nab lint` needs no network and no model. It flags AI vocabulary, stock phrases, staged contrasts ("not just X, it's Y"), em dashes, bold-label bullets and US spellings, and it has separate rules for Chinese. Patterns people also write are marked weak, and one of those alone does not fail `--strict`. With `--source` it also lists the names, numbers, paths, IDs and direct quotes a draft lost, changed or gained. The same input gives the same output every time, so it works as a pre-commit or CI check.
 
 ## Measured results
 

@@ -88,7 +88,7 @@ nab rewrite --from en --preset light < draft.md
 # 检测器得分最低：standard 跑 5 次，由打分器择优（必须提供打分器）
 nab rewrite --from en --preset strong --scorer benches/detector/scorer-e5raid.sh < draft.md
 
-# 拿改写结果对照原文检查；有 AI 味或丢事实就以退出码 1 结束
+# 拿改写结果对照原文检查；有 AI 味、丢事实或改了引语就以退出码 1 结束
 nab lint rewrite.md --source draft.md --strict
 
 # 翻译，不需要 Key
@@ -143,7 +143,7 @@ flowchart LR
 
 ### Lint：离线且结果确定
 
-`nab lint` 不联网，也不调用模型。它标出 AI 常用词、套话、刻意的对比句式（"不仅……更是……"、"not just X, it's Y"）、破折号、加粗标签式列表和美式拼写。加上 `--source` 后，还会列出草稿丢掉或新增的人名、数字、路径和 ID。同样的输入永远得到同样的输出，所以适合放进 pre-commit 或 CI。
+`nab lint` 不联网，也不调用模型。它标出 AI 常用词、套话、刻意的对比句式（"不仅……更是……"、"not just X, it's Y"）、破折号、加粗标签式列表和美式拼写，中文有单独的规则。人也常写的句式标为弱命中，单独一个不会让 `--strict` 失败。加上 `--source` 后，还会列出草稿丢掉、改动或新增的人名、数字、路径、ID 和直接引语。同样的输入永远得到同样的输出，所以适合放进 pre-commit 或 CI。
 
 ## 实测结果
 

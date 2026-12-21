@@ -111,6 +111,10 @@ bin = "opencode"
 - 后面的 LLM 跳还会收到上一个 LLM 跳的结果作为历史。
 - 受保护片段原样传入。LLM 跳不使用占位符：提示词里列出要保留的片段，翻译完由 not-a-bot 检查输出。片段丢了会加一条 `preserve: <provider> dropped <span>` 警告。机器翻译跳仍然用占位符遮蔽。
 
+直接引语不用加参数就受保护。五个词以上（中文十个字以上）的引语，或更短但以句末标点收尾、旁边有“说”一类动词的引语，会作为受保护片段传过每一跳；某一跳改了它，最后会放回原话。改写后完全不再引用时，`warnings` 里有 `quote check: no longer quoted verbatim: "..."`。带引号的单词和短术语可以改。
+
+说明谁做了什么的感谢句算论断：“感谢”可以删，人和他做的事要留下。“我们致力于 X”不能变成“我们保证 X”。
+
 不用自己写正则，直接用具名模式：`--preserve @code`（行内和围栏代码）和 `--preserve @url`。在 Windows 上，npm 的 `.cmd` 外壳经 cmd.exe 运行；Python 或 Node 不经 shell 启动 not-a-bot 时，cmd.exe 会吞掉 `` `[^`]*` `` 这类正则里的 `^`。具名模式避开这个问题。
 
 ## 修复跳
@@ -171,6 +175,8 @@ not-a-bot rewrite "<text>" --from en --target-score 0.4 --scorer "python score.p
 ```
 
 - `--scorer "<command>"`（配置项 `rewrite_scorer`）：not-a-bot 把每个结果写进该命令的 stdin，从 stdout 最后一个非空行读一个 0 到 1 的分数（越高越像 AI）。命令按词切分（引号成组，反斜杠保持原样），不经过 shell；`PATH` 上的程序按 CLI provider 的同一套规则解析，包括 `.cmd` 包装脚本。每次调用的时限是 `--timeout-ms`，但不少于 120 秒，因为本地检测器每次调用都要加载模型。
+- 多次运行时，命令还会收到环境变量 `NOT_A_BOT_SCORER_BATCH`：一个 JSON Lines 文件的路径（每行 `{"text": ...}`），用完即删。读它的打分器先输出 `not-a-bot-batch <数量>`，再每行一个分数，全程只加载一次模型；仓库自带的打分器都支持。不认识它的打分器照旧给 stdin 里的第一篇打分，其余各篇再逐次调用。
+- `--best-of` 的多次运行同时跑 `rewrite_parallel` 个（配置项，默认 5，每个占一个 CLI 进程）。挑选按运行编号，与谁先跑完无关。
 - 打分器失败、超时，或输出的不是 [0, 1] 内的数字时，加一条 `scorer: run <n> (<preset>) unscored: <reason>` 警告，这次运行记为未打分。所有运行都没有分数时，结果与不配打分器相同。
 - `--best-of N`（1-5，默认 1；`strong` 预设默认 5）把规划好的链独立跑 N 次。挑选顺序：先看没有丢事实的（都丢了就看丢得最少的），再看分数最低的，未打分的排在已打分的后面。N 大于 1 时必须配打分器，否则返回 `INVALID_INPUT`；`strong` 始终需要打分器。
 - `--target-score X`（0-1，需要打分器）：先跑请求的链（带上 `--best-of`），再依次跑 `rewrite_ladder`（默认 `["light", "standard"]`）里还没试过的预设。只要目前最好的运行分数不高于 X 就停下；全部试完仍未达到，就返回总体最好的运行，并加一条 `target score not met` 警告。

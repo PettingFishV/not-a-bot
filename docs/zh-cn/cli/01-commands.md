@@ -76,9 +76,15 @@ cat draft.md | not-a-bot lint - --source original.md --strict
 | --- | --- | --- |
 | `DRAFT` | 必填 | 草稿文件，`-` 表示 stdin |
 | `--source FILE` | — | 原文；启用事实比对 |
-| `--strict` | 关 | 有任何 tell 或任何 `missingFromDraft` 条目时退出 `1`（CI、pre-commit） |
+| `--strict` | 关 | `dirty` 为 true 时退出 `1`：有任何 `missingFromDraft` 条目、任何非弱 tell，或弱 tell 成簇（CI、pre-commit） |
 
-tell 带 `kind`：`vocab`（词及其平实替换）、短语族（`deep saying`、`run-up`、`arguing with no one`、`dramatic closer`、`about the document`、`chatbot residue`、`meta wrapper`、`knowledge-limit`）、`staged-contrast`、`us-spelling`、`bold-label-bullet`、`horizontal-rule`、`repeated-openings`（行号 0）、`punctuation`（破折号、带空格的 en dash、带空格的 `--`、弯双引号），加 `--source` 时还有 `introduced-script`。事实比对覆盖代码片段、URL、路径、工单号、`@提及`、数字和人名：`missingFromDraft` 是原文有而草稿没有的 `kind:value`，`newInDraft` 反过来（人名不算新增）。数字改写成单词（`3` 变 `three`）算丢失。
+tell 带 `kind`：`vocab`（词及其平实替换）、短语族（`deep saying`、`run-up`、`arguing with no one`、`dramatic closer`、`about the document`、`chatbot residue`、`meta wrapper`、`knowledge-limit`）、`staged-contrast`、`us-spelling`、`bold-label-bullet`、`horizontal-rule`、`repeated-openings`（行号 0）、`punctuation`（破折号、带空格的 en dash、带空格的 `--`、弯双引号）、`fragment-question`、`significance clause`、`metaphor`、`defensive caveat`，中文另有 `landscape opener`、`filler`、`closer`、`scaffold`、`nominalised verb`、`four-character run`，加 `--source` 时还有 `introduced-script`。
+
+带 `"weak": true` 的 tell（文本格式显示 `(weak alone)`）是人也会写的句式，比如“不是……而是”“进行了分析”。它总会列出来，但弱 tell 至少有两个、且平均每 150 词至少一个时，`--strict` 才失败。中文每个字算一个词；破折号在中文里是标准标点，只算弱 tell，弯引号不报。
+
+在人写文本上的误报率：用 [HC3](https://huggingface.co/datasets/Hello-SimpleAI/HC3-Chinese) 的人类回答测，设问碎片、拆成两句的对比、意义从句、比喻和防御性声明这几条英文规则在 750 篇里命中 0 篇。英文规则合计命中 29%，主要是美式拼写（20%）和破折号（7%）；ChatGPT 回答为 45%。中文 945 篇人类回答里 12% 有命中，3% 会让 `--strict` 失败；1050 篇 ChatGPT 回答是 24% 和 8%。四字词排比在人类回答里反而更多（3.6% 对 0.5%），所以只算弱 tell。语料是 2023 年的网络问答，换体裁数字会变。
+
+事实比对覆盖代码片段、URL、路径、工单号、`@提及`、数字和人名：`missingFromDraft` 是原文有而草稿没有的 `kind:value`，`newInDraft` 反过来（人名不算新增）。直接引语被改写时，`missingFromDraft` 里有 `quote:<原话>`，`newInDraft` 里有 `quote:<新话>`。数字改写成单词（`3` 变 `three`）算丢失。
 
 `--format json`（全局默认）输出 `LintResponse`：
 
