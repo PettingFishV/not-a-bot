@@ -6,6 +6,8 @@
 //! punctuation habits and spots a model answering "nothing to translate".
 
 use crate::core::facts::{missing_facts, FUNCTION_WORDS};
+use once_cell::sync::Lazy;
+use regex::Regex;
 use std::collections::BTreeMap;
 
 /// Words whose count must match between original and rewrite, per group.
@@ -146,13 +148,30 @@ fn group_counts(text: &str) -> BTreeMap<&'static str, usize> {
     counts
 }
 
-fn first_person_commitments(text: &str) -> usize {
+/// First-person promises: "we will X", "we are going to X", "we promise",
+/// "guaranteed". "We promise we will X" counts twice, being stronger than either.
+fn firm_commitments(text: &str) -> usize {
     let t = tokens(text);
-    // "we are committed to X" promises as much as "we will X".
+    let own = |w: &String| matches!(w.as_str(), "i" | "we");
     t.windows(2)
-        .filter(|w| matches!(w[0].as_str(), "i" | "we") && w[1] == "will")
+        .filter(|w| own(&w[0]) && w[1] == "will")
         .count()
-        + t.iter().filter(|w| *w == "committed").count()
+        + t.windows(4)
+            .filter(|w| own(&w[0]) && w[2] == "going" && w[3] == "to")
+            .count()
+        + t.iter()
+            .filter(|w| {
+                matches!(
+                    w.as_str(),
+                    "promise" | "promises" | "guarantee" | "guarantees" | "guaranteed"
+                )
+            })
+            .count()
+}
+
+/// Statements of intent: a standard aimed at, with no result promised.
+fn intentions(text: &str) -> usize {
+    tokens(text).iter().filter(|w| *w == "committed").count()
 }
 
 /// Logic-word disagreements between `original` and `text`, English only.
@@ -171,11 +190,11 @@ pub fn logic_issues(original: &str, text: &str) -> Vec<String> {
             out.push(format!("{name}: {x} in the original, {y} in the rewrite"));
         }
     }
-    let (x, y) = (
-        first_person_commitments(original),
-        first_person_commitments(text),
-    );
-    if y > x {
+    let (firm, aims) = (firm_commitments(original), intentions(original));
+    let (firm_now, aims_now) = (firm_commitments(text), intentions(text));
+    if firm_now > firm && aims > aims_now {
+        out.push("an intention of the original became a promise".into());
+    } else if firm_now + aims_now > firm + aims {
         out.push("a first-person commitment the original does not make".into());
     }
     out
@@ -340,7 +359,8 @@ fn is_filler(sentence: &str) -> bool {
 
 /// A courtesy-shaped sentence that routes the reader to a named contact
 /// ("reach out to Priya") or asks a real question ("let me know how ...")
-/// carries content the rewrite must keep. Names in thanks or cheer do not.
+/// carries content the rewrite must keep, and so does a credit
+/// ([`credits_someone`]). Other names in thanks or cheer do not.
 fn carries_content(sentence: &str) -> bool {
     let named = sentence
         .split_whitespace()
@@ -391,7 +411,22 @@ fn carries_content(sentence: &str) -> bool {
     ]
     .iter()
     .any(|m| l.contains(m));
-    (named && routes) || ask || announces
+    (named && routes) || ask || announces || credits_someone(sentence)
+}
+
+/// A thank-you that says who did something: thanks addressed "to <Name>"
+/// or a named person's contribution ("Aroha Ngata, whose planning kept every
+/// stage on track", "Sam's testing"). Who did what is a claim, whatever the
+/// feeling around it.
+fn credits_someone(sentence: &str) -> bool {
+    static CREDIT: Lazy<Regex> = Lazy::new(|| {
+        let name = r"\p{Lu}\p{Ll}+(?:[ -]\p{Lu}\p{Ll}+)*";
+        Regex::new(&format!(
+            r"(?:(?i:thanks|thank you|thank-you|shout-?out|kudos|credit|grateful|props)\b[^.!?]{{0,40}}?\bto (?:our \w+,? |my \w+,? )?{name}|{name},? (?:whose|who)\b|(?:(?i:thanks|thank you|proud|appreciate)\b[^.!?]*?) {name}['\u{{2019}}]s? \p{{Ll}}+)"
+        ))
+        .expect("credit pattern")
+    });
+    CREDIT.is_match(sentence)
 }
 
 /// The original without its courtesy sentences ([`is_filler`]); the original
@@ -403,6 +438,15 @@ pub fn content(original: &str) -> String {
     } else {
         c
     }
+}
+
+/// [`content`] of a paragraph, empty when it is a greeting, a sign-off block
+/// or courtesy only.
+fn content_if_any(paragraph: &str) -> String {
+    if paragraph.split("\n\n").all(is_courtesy_paragraph) || !paragraph.contains(['.', '!', '?']) {
+        return String::new();
+    }
+    strip_filler(paragraph)
 }
 
 /// The original without its courtesy sentences.
@@ -766,7 +810,21 @@ fn guard_inner(original: &str, text: &str) -> (String, Vec<String>) {
             }
             greeted = o.is_empty() && t.len() == 1 && is_salutation(t[0]);
             match (o.is_empty(), t.is_empty()) {
-                (_, true) => {}
+                (_, true) => {
+                    // Cut whole: fine for courtesy, not when its facts are nowhere else.
+                    let lost = content_if_any(&o.join("\n\n"));
+                    let missing: Vec<String> = missing_facts(&lost, text)
+                        .into_iter()
+                        .filter(|f| keeps_fact_missing(f))
+                        .collect();
+                    if !missing.is_empty() {
+                        warnings.push(format!(
+                            "drift: kept original paragraph (cut from the rewrite with {})",
+                            missing.join(", ")
+                        ));
+                        parts.push(lost.trim_end().to_string());
+                    }
+                }
                 (true, false) => parts.push(t.join("\n\n")),
                 _ => parts.push(guard_paragraph(
                     &o.join("\n\n"),
@@ -938,6 +996,55 @@ mod tests {
             "We're excited to share that the new billing dashboard is now live in staging."
         ));
         assert!(!carries_content("We're excited about this one."));
+    }
+
+    #[test]
+    fn a_credit_inside_thanks_is_content() {
+        for s in [
+            "A huge thank you to Aroha Ngata, whose meticulous planning kept every stage on track.",
+            "Thanks to Priya Raman for running the pilot.",
+            "We truly appreciate Daniel's work on the switch.",
+        ] {
+            assert!(credits_someone(s), "{s}");
+        }
+        for s in [
+            "Thanks so much for your patience, Sarah.",
+            "Thank you for choosing Harbourline Supply as your trusted partner.",
+            "We look forward to welcoming you to Queenstown soon!",
+            "Thanks to everyone who came.",
+        ] {
+            assert!(!credits_someone(s), "{s}");
+        }
+    }
+
+    #[test]
+    fn a_paragraph_cut_with_a_credit_comes_back() {
+        let o = "We closed CR-48213 on 29 October.\n\nThis would not have been possible without the team. Thank you to Aroha Ngata, whose planning kept every stage on track.\n\nWe look forward to the next phase.";
+        let t = "We closed CR-48213 on 29 October.\n\nTalk to people early.";
+        let (out, w) = guard(o, t);
+        assert!(out.contains("Aroha Ngata, whose planning"), "{out}");
+        assert!(!w.is_empty());
+        // Courtesy alone may still go.
+        let o = "We closed CR-48213 on 29 October.\n\nThe pump is fixed.\n\nWe look forward to welcoming you to Queenstown.";
+        let t = "We closed CR-48213 on 29 October.\n\nThe pump is fixed.";
+        assert_eq!(guard(o, t), (t.to_string(), vec![]));
+    }
+
+    #[test]
+    fn an_intention_must_not_become_a_promise() {
+        let o = "We hit 98% on 25 orders, and we are committed to maintaining this standard.";
+        for t in [
+            "We hit 98% on 25 orders. We promise we'll keep it at that level.",
+            "We hit 98% on 25 orders, and we're going to keep it there.",
+        ] {
+            assert!(
+                guard_issues(o, t).iter().any(|i| i.contains("promise")),
+                "{t}"
+            );
+        }
+        let same = "We hit 98% on 25 orders and are committed to staying there.";
+        assert!(guard_issues(o, same).is_empty());
+        assert!(guard_issues("We will ship on Monday.", "We'll ship on Monday.").is_empty());
     }
 
     #[test]
