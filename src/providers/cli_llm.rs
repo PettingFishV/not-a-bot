@@ -51,7 +51,7 @@ pub fn preserve_clause(req: &TranslateRequest) -> Option<String> {
         return None;
     }
     Some(format!(
-        "These spans must appear in your output exactly as written, character for character:\n{}",
+        "These spans must appear in your output exactly as written, character for character; a quotation among them stays untranslated and inside quotation marks:\n{}",
         spans.join("\n")
     ))
 }
@@ -695,7 +695,7 @@ mod tests {
         );
         let p = build_prompt(&r).unwrap();
         assert!(p.contains(
-            "These spans must appear in your output exactly as written, character for character:\n`make test`\nhttps://x.io\n\nText:\n<<<\nRun `make test` now.\n>>>\n"
+            "These spans must appear in your output exactly as written, character for character; a quotation among them stays untranslated and inside quotation marks:\n`make test`\nhttps://x.io\n\nText:\n<<<\nRun `make test` now.\n>>>\n"
         ));
         assert!(!build_prompt(&req(Some("humanize"), None))
             .unwrap()

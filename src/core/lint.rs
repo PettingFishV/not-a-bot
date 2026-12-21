@@ -6,6 +6,7 @@
 //! Hits are prompts to look, not errors: no network, no model.
 
 use super::lint_data::{PHRASES, STAGED, VOCAB};
+use super::quotes::altered;
 use once_cell::sync::Lazy;
 use regex::Regex;
 use schemars::JsonSchema;
@@ -514,16 +515,18 @@ fn counts(ws: &[String]) -> HashMap<&str, usize> {
 fn source_diff(src: &str, draft: &str) -> Diff {
     let d_low = draft.to_lowercase();
     let s_low = src.to_lowercase();
-    let missing = fact_tokens(src)
+    let mut missing: Vec<String> = fact_tokens(src)
         .iter()
         .filter(|(_, v)| !d_low.contains(&v.to_lowercase()))
         .map(|(k, v)| format!("{k}:{v}"))
         .collect();
-    let added = fact_tokens(draft)
+    missing.extend(altered(src, draft).iter().map(|q| format!("quote:{q}")));
+    let mut added: Vec<String> = fact_tokens(draft)
         .iter()
         .filter(|(k, v)| *k != "name" && !s_low.contains(&v.to_lowercase()))
         .map(|(k, v)| format!("{k}:{v}"))
         .collect();
+    added.extend(altered(draft, src).iter().map(|q| format!("quote:{q}")));
     let sw = words(src);
     let dw = words(draft);
     let dc = counts(&dw);
@@ -843,6 +846,26 @@ mod tests {
         assert!(lines[2].starts_with("-- source 5 words / 1 sentences -> draft 3 words / 1 sentences; length ratio 0.60; word recall"));
         assert!(lines[3].starts_with("-- 3 words, 0 em / 0 en / 0 double-hyphen dashes"));
         assert!(lines[3].ends_with("1 hits"));
+    }
+
+    #[test]
+    fn an_altered_quote_is_missing_and_its_new_wording_is_new() {
+        let src = "\"We built it to make farming simple,\" says Ana.";
+        let r = lint("\"We made it so farming is easy,\" says Ana.", Some(src));
+        assert_eq!(
+            r.response.missing_from_draft,
+            ["quote:We built it to make farming simple,"]
+        );
+        assert_eq!(
+            r.response.new_in_draft,
+            ["quote:We made it so farming is easy,"]
+        );
+        assert!(r.is_dirty());
+        let kept = lint(
+            "Ana says: \"We built it to make farming simple.\"",
+            Some(src),
+        );
+        assert!(!kept.is_dirty(), "{:?}", kept.response);
     }
 
     #[test]

@@ -12,6 +12,7 @@ pub mod lang;
 pub mod lint;
 mod lint_data;
 pub mod preserve;
+pub mod quotes;
 pub mod register;
 pub mod repair;
 pub mod scoring;
