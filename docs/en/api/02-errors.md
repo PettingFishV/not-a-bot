@@ -28,7 +28,7 @@ Every failure carries enough information for an agent to decide without guessing
 | `AUTH_FAILED` | no | `refresh_credentials` | Bad or expired credentials |
 | `NETWORK_ERROR` | yes | `retry_with_backoff` | DNS, TLS, connection reset |
 | `TIMEOUT` | yes | `increase_timeout_and_retry` | Budget exhausted |
-| `UPSTREAM_ERROR` | 5xx only | `retry_later` / `fix_request` | Provider returned an error status |
+| `UPSTREAM_ERROR` | 5xx only | `retry_later` / `fix_request` | Provider returned an error status, or an unusable answer twice in a `rewrite` hop |
 | `BAD_RESPONSE` | no | `report_bug_or_upgrade` | Body did not match the expected shape |
 | `CHAIN_EXHAUSTED` | no | `check_credentials_or_network` | Every hop failed |
 | `NO_PROVIDER` | no | `configure_a_provider` | Nothing registered could serve this request |

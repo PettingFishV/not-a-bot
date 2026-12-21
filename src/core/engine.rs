@@ -499,20 +499,19 @@ impl Engine {
             let unusable = |t: &str| {
                 let why = if cjk_for_latin_target(&to, t) {
                     Some(format!("output is not in {to}"))
-                } else if crate::core::drift::looks_like_refusal(&text, t) {
-                    Some("output is a refusal, not a rewrite".to_string())
                 } else {
-                    None
+                    crate::core::drift::no_text_answer(&req.text, &text, t)
+                        .map(|p| format!("output says no text arrived (\"{p}\")"))
                 };
                 why
             };
             let out = if let (true, Some(why)) = (llm_hop && !fix, unusable(&out.response.text)) {
                 let again = self.translate(&hop_req).await?;
                 if let Some(again_why) = unusable(&again.response.text) {
-                    return Err(Error::Upstream {
+                    let start: String = again.response.text.trim().chars().take(120).collect();
+                    return Err(Error::UnusableAnswer {
                         provider: again.response.provider.clone(),
-                        status: 502,
-                        body: format!("hop {}: {again_why}", i + 1),
+                        reason: format!("hop {}, after a retry: {again_why}: {start}", i + 1),
                     });
                 }
                 warnings.push(format!("hop {}: {why}; retried", i + 1));
@@ -1965,7 +1964,13 @@ mod tests {
             req.chain = vec!["llm-w:zh".into(), "llm-w:en".into()];
             let res = engine.rewrite(&req).await;
             if always {
-                assert_eq!(res.unwrap_err().code(), "UPSTREAM_ERROR");
+                let err = res.unwrap_err();
+                assert_eq!(err.code(), "UPSTREAM_ERROR");
+                assert!(err.retryable());
+                let message = err.to_string();
+                for part in ["llm-w", "hop 2", "not in en", "你好"] {
+                    assert!(message.contains(part), "{message}");
+                }
             } else {
                 let out = res.expect("retried hop succeeds");
                 assert_eq!(out.response.text, "hello again");

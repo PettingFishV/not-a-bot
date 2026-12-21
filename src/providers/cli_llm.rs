@@ -274,10 +274,12 @@ impl CliLlm {
         let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
         let text = match self.cli {
             Cli::Claude => {
+                // `claude -p` prints its reason on stdout.
                 if !output.status.success() {
                     return Err(classify_failure(
                         self.name(),
-                        &format!("{stderr}\n{stdout}"),
+                        output.status.code(),
+                        &format!("{stdout}\n{stderr}"),
                     ));
                 }
                 stdout.trim().to_string()
@@ -287,10 +289,17 @@ impl CliLlm {
                 Ok(_) => {
                     return Err(classify_failure(
                         self.name(),
+                        output.status.code(),
                         &format!("{stderr}\n{stdout}"),
                     ))
                 }
-                Err(message) => return Err(classify_failure(self.name(), &message)),
+                Err(message) => {
+                    return Err(classify_failure(
+                        self.name(),
+                        output.status.code(),
+                        &message,
+                    ))
+                }
             },
         };
         let text = strip_restart(&strip_meta_line(&text), &asked);
@@ -609,7 +618,7 @@ pub fn parse_opencode_events(stdout: &str) -> std::result::Result<String, String
     Ok(text.trim().to_string())
 }
 
-fn classify_failure(provider: &str, output: &str) -> Error {
+fn classify_failure(provider: &str, exit: Option<i32>, output: &str) -> Error {
     let lower = output.to_lowercase();
     let has = |words: &[&str]| words.iter().any(|w| lower.contains(w));
     if has(&[
@@ -637,13 +646,25 @@ fn classify_failure(provider: &str, output: &str) -> Error {
     } else {
         Error::BadResponse {
             provider: provider.into(),
-            reason: format!("non-zero exit{}", excerpt_suffix(output)),
+            reason: format!(
+                "exit {}{}",
+                exit.map_or("by signal".into(), |c| c.to_string()),
+                excerpt_suffix(output)
+            ),
         }
     }
 }
 
+/// `: ` and the start of the CLI's output. Its startup warnings come last, so
+/// they cannot crowd the reason out.
 fn excerpt_suffix(output: &str) -> String {
-    let trimmed = output.trim();
+    let (warnings, reason): (Vec<&str>, Vec<&str>) = output
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .partition(|l| l.starts_with("Warning:"));
+    let ordered = [reason, warnings].concat().join("\n");
+    let trimmed = ordered.trim();
     if trimmed.is_empty() {
         return String::new();
     }
@@ -990,16 +1011,17 @@ Aroha owes NZD 18,900.
     #[test]
     fn failures_are_classified() {
         assert_eq!(
-            classify_failure("c", "Usage limit reached").code(),
+            classify_failure("c", Some(1), "Usage limit reached").code(),
             "QUOTA_EXHAUSTED"
         );
         assert_eq!(
-            classify_failure("c", "429 Too Many Requests").code(),
+            classify_failure("c", Some(1), "429 Too Many Requests").code(),
             "RATE_LIMITED"
         );
-        let other = classify_failure("c", "boom");
+        let noise = format!("Warning: {}\nboom", "x".repeat(400));
+        let other = classify_failure("c", Some(3), &noise);
         assert_eq!(other.code(), "BAD_RESPONSE");
-        assert!(other.to_string().contains("boom"));
+        assert!(other.to_string().contains("exit 3: boom"), "{other}");
     }
 
     #[test]

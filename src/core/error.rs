@@ -66,6 +66,10 @@ pub enum Error {
     #[error("bad response from {provider}: {reason}")]
     BadResponse { provider: String, reason: String },
 
+    /// The provider answered, twice, with something that is not the text asked for.
+    #[error("unusable answer from {provider}: {reason}")]
+    UnusableAnswer { provider: String, reason: String },
+
     #[error("invalid preserve pattern: {0}")]
     BadPattern(String),
 
@@ -86,7 +90,7 @@ impl Error {
             Error::QuotaExhausted { .. } => "QUOTA_EXHAUSTED",
             Error::RateLimited { .. } => "RATE_LIMITED",
             Error::AuthFailed { .. } => "AUTH_FAILED",
-            Error::Upstream { .. } => "UPSTREAM_ERROR",
+            Error::Upstream { .. } | Error::UnusableAnswer { .. } => "UPSTREAM_ERROR",
             Error::Network(_) => "NETWORK_ERROR",
             Error::Timeout { .. } => "TIMEOUT",
             Error::NoProvider => "NO_PROVIDER",
@@ -106,6 +110,7 @@ impl Error {
             Error::RateLimited { .. }
             | Error::Network(_)
             | Error::Timeout { .. }
+            | Error::UnusableAnswer { .. }
             | Error::Upstream {
                 status: 500..=599, ..
             } => true,
@@ -161,6 +166,7 @@ impl Error {
             Error::ChainExhausted => "check_credentials_or_network",
             Error::ChainExhaustedWith { .. } => "check_credentials_or_network",
             Error::InvalidInput(_) => "fix_input",
+            Error::UnusableAnswer { .. } => "retry_later",
             Error::BadResponse { .. } => "report_bug_or_upgrade",
             Error::BadPattern(_) => "fix_preserve_pattern",
             Error::Config(_) => "fix_config_file",
