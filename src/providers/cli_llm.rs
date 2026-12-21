@@ -164,6 +164,9 @@ fn fix_register_clause(req: &TranslateRequest) -> String {
 /// Repair-brief rule for claims that go missing or change with courtesy text.
 const CLAIM_RULE: &str = "- A thank-you that says who did what is a claim: restore the name and what they did ('Aroha Ngata\'s planning kept it on track'), without the thanks. An aim ('we are committed to', 'we want to') that became a promise ('we will', 'we promise') goes back to an aim. Take out a contact route, place to visit or option the ORIGINAL does not offer, and turn advice to the reader back into the statement it was.\n";
 
+/// Replaces Claude Code's own system prompt.
+const SYSTEM_PROMPT: &str = "You write and edit text. Output only the text asked for.";
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Cli {
     Claude,
@@ -227,6 +230,12 @@ impl CliLlm {
                     &self.model,
                     "--tools",
                     "",
+                    // The agent prompt, MCP tools and a saved session cost tokens
+                    // and time a text edit has no use for.
+                    "--strict-mcp-config",
+                    "--no-session-persistence",
+                    "--system-prompt",
+                    SYSTEM_PROMPT,
                 ])
                 .env("CLAUDE_CODE_DISABLE_CLAUDE_MDS", "1")
                 .env("CLAUDE_CODE_DISABLE_AUTO_MEMORY", "1")
@@ -726,6 +735,21 @@ mod tests {
             build_prompt(&req(None, Some(history))).unwrap_err().code(),
             "INVALID_INPUT"
         );
+    }
+
+    #[test]
+    fn claude_runs_without_the_agent_prompt_mcp_or_a_saved_session() {
+        let cmd = CliLlm::claude(&ProviderSettings::default()).command(Path::new("claude"));
+        let args: Vec<_> = cmd
+            .as_std()
+            .get_args()
+            .map(|a| a.to_string_lossy())
+            .collect();
+        let at = args.iter().position(|a| a == "--system-prompt").unwrap();
+        assert_eq!(args[at + 1], SYSTEM_PROMPT);
+        for flag in ["--strict-mcp-config", "--no-session-persistence"] {
+            assert!(args.iter().any(|a| a == flag), "{flag}");
+        }
     }
 
     fn with(mut r: TranslateRequest, key: &str, value: &str) -> TranslateRequest {

@@ -55,6 +55,9 @@ pub struct Settings {
     pub rewrite_llm: Option<String>,
     /// Detector command for rewrite candidates (see `RewriteRequest::scorer`).
     pub rewrite_scorer: Option<String>,
+    /// `bestOf` runs in flight at once (default 5); `1` runs them in turn.
+    /// Each LLM run holds one CLI process.
+    pub rewrite_parallel: Option<usize>,
     /// Presets tried in order when `--target-score` is not met.
     pub rewrite_ladder: Option<Vec<String>>,
     pub log: Option<String>,
@@ -175,6 +178,13 @@ impl Settings {
             .map(str::trim)
             .filter(|s| !s.is_empty())
             .map(str::to_string)
+    }
+
+    /// `bestOf` runs in flight at once.
+    pub fn rewrite_parallel(&self) -> usize {
+        self.rewrite_parallel
+            .unwrap_or(crate::core::scoring::MAX_BEST_OF as usize)
+            .max(1)
     }
 
     /// Escalation presets for `--target-score`, in order.

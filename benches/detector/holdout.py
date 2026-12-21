@@ -8,7 +8,7 @@ Usage: .venv/bin/python holdout.py --batch rows.jsonl --out scored.jsonl [--mode
        echo text | .venv/bin/python holdout.py --stdin [--model hc3]   # last stdout line = p_ai
 Rows need a "text" field; every other field is copied through, plus "p_ai" and "detector".
 """
-import argparse, json, re, sys
+import argparse, json, os, re, sys
 from html import unescape
 
 MODELS = {
@@ -70,6 +70,14 @@ def main():
     a = ap.parse_args()
     score = scorer(a.model)
     if a.stdin:
+        # nab names a file with every candidate; answer them all from this one model load.
+        batch = os.environ.get("NOT_A_BOT_SCORER_BATCH")
+        if batch:
+            with open(batch, encoding="utf-8") as f:
+                ps = [score(json.loads(l)["text"]) for l in f if l.strip()]
+            print(f"not-a-bot-batch {len(ps)}")
+            print(*ps, sep="\n")
+            return
         print(score(sys.stdin.read()))
         return
     if not a.out:

@@ -75,6 +75,15 @@ def main():
             print(f"wrote {len(rows)} rows to {a.out}", file=sys.stderr)
         return
     if a.stdin:
+        # nab names a file with every candidate; answer them all from this one model load.
+        batch = os.environ.get("NOT_A_BOT_SCORER_BATCH")
+        if batch:
+            with open(batch, encoding="utf-8") as f:
+                ps = score([json.loads(l)["text"].strip() for l in f if l.strip()])
+            print(f"not-a-bot-batch {len(ps)}")
+            for p in ps:
+                print(f"{p:.4f}")
+            return
         text = sys.stdin.buffer.read().decode("utf-8-sig").strip()
         if not text:
             sys.exit("empty stdin")

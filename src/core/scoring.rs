@@ -6,6 +6,7 @@ use crate::core::engine::RewriteOutcome;
 use crate::core::error::{Error, Result};
 use crate::core::types::{Candidate, RewriteRequest};
 use async_trait::async_trait;
+use futures::StreamExt;
 use std::cmp::Ordering;
 use std::future::Future;
 use std::path::Path;
@@ -21,6 +22,68 @@ pub trait Scorer: Send + Sync {
     fn name(&self) -> &str;
     /// AI-likeness in [0,1], higher = more AI-like. `Err` is a short reason.
     async fn score(&self, text: &str) -> std::result::Result<f64, String>;
+    /// Scores of `texts`, in order. One at a time unless the scorer can do
+    /// better: a local detector may hold gigabytes of model per process.
+    async fn score_all(&self, texts: &[&str]) -> Vec<std::result::Result<f64, String>> {
+        let mut out = Vec::with_capacity(texts.len());
+        for text in texts {
+            out.push(self.score(text).await);
+        }
+        out
+    }
+}
+
+/// Names a JSON Lines file (`{"text": ...}` per line) with every text of a
+/// batch. A scorer that knows it answers [`BATCH_HEADER`]` <count>` and one
+/// score per line, all from one model load. One that does not ignores the
+/// variable and scores the first text, which is still on stdin.
+pub const BATCH_ENV: &str = "NOT_A_BOT_SCORER_BATCH";
+pub const BATCH_HEADER: &str = "not-a-bot-batch";
+
+/// Batch file in the temp dir, readable by this user only, removed on drop.
+struct BatchFile(std::path::PathBuf);
+
+impl BatchFile {
+    fn write(texts: &[&str]) -> std::io::Result<Self> {
+        use std::io::Write;
+        let path = std::env::temp_dir().join(format!("nab-scorer-{}.jsonl", uuid::Uuid::new_v4()));
+        let mut options = std::fs::OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600);
+        }
+        let mut file = options.open(&path)?;
+        let guard = Self(path);
+        for text in texts {
+            writeln!(file, "{}", serde_json::json!({ "text": text }))?;
+        }
+        Ok(guard)
+    }
+}
+
+impl Drop for BatchFile {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
+/// Scores after the batch header; `None` when the scorer did not answer as a
+/// batch of `count`.
+pub fn parse_batch(stdout: &str, count: usize) -> Option<Vec<f64>> {
+    let lines: Vec<&str> = stdout
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .collect();
+    let header = format!("{BATCH_HEADER} {count}");
+    let at = lines.iter().rposition(|l| *l == header)?;
+    let scores: Vec<f64> = lines[at + 1..]
+        .iter()
+        .map(|l| parse_score(l).ok())
+        .collect::<Option<_>>()?;
+    (scores.len() == count).then_some(scores)
 }
 
 /// An external command: candidate on stdin, score on the last stdout line.
@@ -52,18 +115,17 @@ impl CommandScorer {
     }
 }
 
-#[async_trait]
-impl Scorer for CommandScorer {
-    fn name(&self) -> &str {
-        &self.name
-    }
-
-    async fn score(&self, text: &str) -> std::result::Result<f64, String> {
+impl CommandScorer {
+    /// Stdout of one scorer process with `text` on stdin.
+    async fn call(&self, text: &str, batch: Option<&Path>) -> std::result::Result<String, String> {
         use crate::process::{command, resolve_on_path, run_with_input, RunError};
         let bin = resolve_on_path(&self.program)
             .ok_or_else(|| format!("cannot find {}", self.program))?;
         let mut cmd = command(&bin);
-        cmd.args(&self.args);
+        cmd.args(&self.args).env_remove(BATCH_ENV);
+        if let Some(path) = batch {
+            cmd.env(BATCH_ENV, path);
+        }
         let out = run_with_input(cmd, text.to_string(), self.timeout_ms)
             .await
             .map_err(|e| match e {
@@ -75,7 +137,41 @@ impl Scorer for CommandScorer {
         if !out.status.success() {
             return Err(format!("exited with {}", out.status));
         }
-        parse_score(&String::from_utf8_lossy(&out.stdout))
+        Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+    }
+}
+
+#[async_trait]
+impl Scorer for CommandScorer {
+    fn name(&self) -> &str {
+        &self.name
+    }
+
+    async fn score(&self, text: &str) -> std::result::Result<f64, String> {
+        parse_score(&self.call(text, None).await?)
+    }
+
+    async fn score_all(&self, texts: &[&str]) -> Vec<std::result::Result<f64, String>> {
+        let mut out = Vec::with_capacity(texts.len());
+        if texts.len() > 1 {
+            // Without a batch file every text just gets its own call.
+            if let Ok(file) = BatchFile::write(texts) {
+                let answer = self.call(texts[0], Some(&file.0)).await;
+                if let Some(scores) = answer
+                    .as_ref()
+                    .ok()
+                    .and_then(|s| parse_batch(s, texts.len()))
+                {
+                    return scores.into_iter().map(Ok).collect();
+                }
+                // Not batch-aware: that call scored the first text.
+                out.push(answer.and_then(|s| parse_score(&s)));
+            }
+        }
+        for text in &texts[out.len()..] {
+            out.push(self.score(text).await);
+        }
+        out
     }
 }
 
@@ -169,6 +265,9 @@ pub fn label(req: &RewriteRequest, settings: &Settings) -> String {
 
 /// Validate the scoring options, then run the request `bestOf` times per rung
 /// and return the selected run. Without a scorer this is a single `run`.
+///
+/// The runs of a rung go `rewrite_parallel` at a time and are kept in start
+/// order, so the selection does not depend on which finishes first.
 pub async fn search<F, Fut>(
     req: &RewriteRequest,
     settings: &Settings,
@@ -238,31 +337,38 @@ where
     let mut notes = Vec::new();
     let mut first_err = None;
     for (rung_label, rung) in rungs {
-        for _ in 0..best_of {
-            match run(rung.clone()).await {
-                Ok(out) => {
-                    let score = match scorer.score(&out.response.text).await {
-                        Ok(s) => Some(s),
-                        Err(reason) => {
-                            notes.push(format!(
-                                "scorer: run {} ({rung_label}) unscored: {reason}",
-                                candidates.len() + 1
-                            ));
-                            None
-                        }
-                    };
-                    candidates.push(Candidate {
-                        preset_or_chain: rung_label.clone(),
-                        score,
-                        missing_facts: out.response.missing_facts.len(),
-                    });
-                    runs.push(out);
-                }
+        let pending: Vec<Fut> = (0..best_of).map(|_| run(rung.clone())).collect();
+        let results: Vec<Result<RewriteOutcome>> = futures::stream::iter(pending)
+            .buffered(settings.rewrite_parallel())
+            .collect()
+            .await;
+        let mut done = Vec::new();
+        for result in results {
+            match result {
+                Ok(out) => done.push(out),
                 Err(err) => {
                     notes.push(format!("{rung_label}: run failed ({})", err.code()));
                     first_err.get_or_insert(err);
                 }
             }
+        }
+        let texts: Vec<&str> = done.iter().map(|o| o.response.text.as_str()).collect();
+        let scores = scorer.score_all(&texts).await;
+        for (out, score) in done.into_iter().zip(scores) {
+            let score = score
+                .map_err(|reason| {
+                    notes.push(format!(
+                        "scorer: run {} ({rung_label}) unscored: {reason}",
+                        candidates.len() + 1
+                    ));
+                })
+                .ok();
+            candidates.push(Candidate {
+                preset_or_chain: rung_label.clone(),
+                score,
+                missing_facts: out.response.missing_facts.len(),
+            });
+            runs.push(out);
         }
         let Some(target) = req.target_score else {
             break;
@@ -435,6 +541,101 @@ mod tests {
                 .any(|w| w.contains("standard#1")),
             "warnings of unselected runs are dropped"
         );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn runs_overlap_within_the_limit_and_keep_start_order() {
+        use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
+        for (limit, want_ms) in [(5, 50), (2, 90), (1, 150)] {
+            let (live, peak, n) = (
+                Arc::new(AtomicUsize::new(0)),
+                Arc::new(AtomicUsize::new(0)),
+                Arc::new(AtomicUsize::new(0)),
+            );
+            let counters = (live.clone(), peak.clone());
+            // Run 1 is the slowest, so finishing order is the reverse of start order.
+            let run = move |_: RewriteRequest| {
+                let k = n.fetch_add(1, SeqCst) + 1;
+                let (live, peak) = counters.clone();
+                async move {
+                    peak.fetch_max(live.fetch_add(1, SeqCst) + 1, SeqCst);
+                    tokio::time::sleep(std::time::Duration::from_millis(60 - 10 * k as u64)).await;
+                    live.fetch_sub(1, SeqCst);
+                    Ok(outcome(&format!("run#{k}"), 0))
+                }
+            };
+            let mut r = req("standard");
+            r.best_of = Some(5);
+            let settings = Settings {
+                rewrite_parallel: Some(limit),
+                ..Default::default()
+            };
+            // Equal scores: the earliest run wins although it finishes last.
+            let s = scorer(&[
+                ("run#1", 0.4),
+                ("run#2", 0.4),
+                ("run#3", 0.4),
+                ("run#4", 0.4),
+                ("run#5", 0.6),
+            ]);
+            let started = tokio::time::Instant::now();
+            let out = search(&r, &settings, Some(&s), run).await.unwrap();
+            assert_eq!(out.response.text, "run#1", "limit {limit}");
+            assert_eq!(out.response.candidates[4].score, Some(0.6));
+            assert_eq!(peak.load(SeqCst), limit);
+            let took = started.elapsed().as_millis();
+            assert!(took <= want_ms + 5, "limit {limit}: {took} ms");
+        }
+    }
+
+    #[test]
+    fn batch_answers_need_the_header_and_every_score() {
+        let ok = "loading\nnot-a-bot-batch 2\n0.25\n0.5\n";
+        assert_eq!(parse_batch(ok, 2), Some(vec![0.25, 0.5]));
+        assert_eq!(parse_batch(ok, 3), None);
+        assert_eq!(parse_batch("not-a-bot-batch 2\n0.25\n", 2), None);
+        assert_eq!(parse_batch("0.25\n", 1), None);
+    }
+
+    /// A shell scorer that logs each start; `batch` decides whether it knows
+    /// the batch variable. Scores are the text length over 100.
+    #[cfg(unix)]
+    fn shell_scorer(dir: &Path, batch: bool) -> CommandScorer {
+        let script = dir.join("scorer.sh");
+        let known = if batch {
+            r#"if [ -n "$NOT_A_BOT_SCORER_BATCH" ]; then
+  echo "not-a-bot-batch $(wc -l < "$NOT_A_BOT_SCORER_BATCH" | tr -d ' ')"
+  while IFS= read -r line; do printf '0.%02d\n' $(( ${#line} - 11 )); done < "$NOT_A_BOT_SCORER_BATCH"
+  exit 0
+fi
+"#
+        } else {
+            ""
+        };
+        let body = format!(
+            "echo start >> '{}'\n{known}text=$(cat)\nprintf '0.%02d\\n' ${{#text}}\n",
+            dir.join("log").display()
+        );
+        std::fs::write(&script, body).unwrap();
+        CommandScorer::parse(&format!("/bin/sh '{}'", script.display()), 10_000).unwrap()
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_batch_aware_scorer_starts_once_and_a_plain_one_per_text() {
+        for (batch, starts) in [(true, 1), (false, 3)] {
+            let dir = tempfile::tempdir().unwrap();
+            let s = shell_scorer(dir.path(), batch);
+            let scores: Vec<f64> = s
+                .score_all(&["a", "bbb", "cc"])
+                .await
+                .into_iter()
+                .map(|r| r.unwrap())
+                .collect();
+            assert_eq!(scores, [0.01, 0.03, 0.02], "batch {batch}");
+            let log = std::fs::read_to_string(dir.path().join("log")).unwrap();
+            assert_eq!(log.lines().count(), starts, "batch {batch}");
+        }
     }
 
     #[tokio::test]
