@@ -161,3 +161,111 @@ pub(super) const STAGED: &[&str] = &[
     r#"\b(does|do|did|is|was) not mean\b[^.!?\n]{1,80}[.!?]\s+(it|this|that) (means|is)\b"#,
     r#"[,\u2014\u2013] ?no \w+ing\b"#,
 ];
+
+/// A pattern matched across the whole text, so it may span sentences and
+/// wrapped lines. Capture group 1, when present, is the reported match.
+pub(super) struct Rule {
+    pub kind: &'static str,
+    pub re: &'static str,
+    /// People write this too: one hit is shown, only a cluster fails `--strict`.
+    pub weak: bool,
+    pub hint: &'static str,
+}
+
+const fn rule(kind: &'static str, re: &'static str, hint: &'static str) -> Rule {
+    Rule {
+        kind,
+        re,
+        weak: false,
+        hint,
+    }
+}
+
+const fn weak(kind: &'static str, re: &'static str, hint: &'static str) -> Rule {
+    Rule {
+        kind,
+        re,
+        weak: true,
+        hint,
+    }
+}
+
+/// Matched against lowercased text with straight apostrophes.
+pub(super) const RULES: &[Rule] = &[
+    // Chinese
+    rule(
+        "staged-contrast",
+        r"(不(?:仅仅|仅|只|单单|单)(?:仅)?(?:是|在于|意味着)[^。！？\n]{1,40}?(?:更是|更在于|更意味着|而是))",
+        "set-up-and-knock-down contrast: state the second half",
+    ),
+    weak(
+        "staged-contrast",
+        r"(?:^|[^是要])(不是[^。！？\n]{1,30}?[，,]?而是)",
+        "drop the foil unless the reader believes it",
+    ),
+    rule(
+        "filler",
+        r"(值得(?:注意|一提|强调|关注)的是)",
+        "cut, state the point",
+    ),
+    weak(
+        "filler",
+        r"((?:需要|应当|应该)(?:注意|指出|强调)的是|众所周知|毋庸置疑|不可否认)",
+        "cut, state the point",
+    ),
+    rule(
+        "landscape opener",
+        r"(在(?:当今|如今|当下|现今|这个)[^，。！？\n]{0,14}(?:时代|社会|世界|背景下|浪潮))",
+        "start at the claim",
+    ),
+    weak(
+        "landscape opener",
+        r"(随着[^，。！？\n]{1,24}(?:发展|普及|进步|兴起|到来|推进))",
+        "start at the claim",
+    ),
+    rule(
+        "closer",
+        r"(?:^|[。！？\n]\s*)((?:综上所述|总而言之|综上)[，,：:]?)",
+        "cut the summary, end on the last fact",
+    ),
+    weak(
+        "closer",
+        r"(?:^|[。！？\n]\s*)((?:总之|总的来说|总体而言|总体来说)[，,：:])",
+        "cut the summary, end on the last fact",
+    ),
+    rule(
+        "closer",
+        r"(未来可期|让我们拭目以待|共创[^，。！？\n]{0,8}未来|书写[^，。！？\n]{0,10}新?篇章)",
+        "write the next step or cut it",
+    ),
+    rule(
+        "vocab",
+        r"(赋能|抓手|组合拳|底层逻辑|颗粒度|全方位多层次|保驾护航)",
+        "stock word: say what was done",
+    ),
+    rule(
+        "vocab",
+        r"(无缝(?:衔接|协作|集成|对接|连接|融合|切换|体验))",
+        "say how it connects or what step it saves",
+    ),
+    weak(
+        "vocab",
+        r"(助力|深耕|闭环|至关重要|不可或缺|举足轻重|淋漓尽致|蓬勃发展|深度融合|提质增效)",
+        "use a specific word",
+    ),
+    weak(
+        "scaffold",
+        r"(首先[，,、：:]?[^\n]{2,160}?其次[，,、：:]?[^\n]{2,160}?(?:最后|再次|再者)[，,、：:]?)",
+        "drop the first/next/finally frame, lead with what matters",
+    ),
+    weak(
+        "nominalised verb",
+        r"((?:进行|作出|做出|加以)(?:了|着)?(?:一次|一定的?|深入|全面|详细|有效|充分|系统|进一步)*(?:地|的)?(?:分析|优化|讨论|沟通|调整|处理|评估|升级|改进|修改|测试|验证|确认|整合|梳理|探索|研究|总结|说明|排查|部署|更新|检查))",
+        "use the verb alone",
+    ),
+    weak(
+        "four-character run",
+        r"(?:^|[^\p{Han}])(\p{Han}{4}(?:[、，]\p{Han}{4}){2,})(?:[。！？；，、\n]|$)",
+        "parallel four-character phrases: keep the one with content",
+    ),
+];
