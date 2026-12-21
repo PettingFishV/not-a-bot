@@ -107,6 +107,9 @@ fn tokens(text: &str) -> Vec<String> {
         ("'ve", " have"),
         ("'re", " are"),
         ("'m", " am"),
+        // Two negatives that credit someone; nothing is denied.
+        ("not have been possible without", "have been possible with"),
+        ("not be possible without", "be possible with"),
     ] {
         s = s.replace(from, to);
     }
@@ -119,6 +122,15 @@ fn tokens(text: &str) -> Vec<String> {
     for (k, w) in words.iter().enumerate() {
         if w == "think" && k > 0 && words[k - 1] == "i" {
             out.push("i_think".to_string());
+        } else if w == "needs"
+            && k > 0
+            && matches!(
+                words[k - 1].as_str(),
+                "their" | "your" | "our" | "its" | "his" | "her" | "my" | "the"
+            )
+        {
+            // "understand their needs" is a noun, not a duty.
+            out.push("needs_noun".to_string());
         } else if matches!(w.as_str(), "need" | "needs")
             && words.get(k + 1).is_some_and(|n| {
                 matches!(
@@ -487,7 +499,7 @@ fn guard_issues(original: &str, text: &str) -> Vec<String> {
         out.extend(
             missing_facts(&oc, text)
                 .into_iter()
-                .filter(|f| keeps_fact_missing(f))
+                .filter(|f| keeps_fact_missing(f) && !stated_elsewhere(f))
                 .map(|f| format!("fact {f} is missing")),
         );
         out.extend(logic_issues(&oc, &tc).into_iter().filter(|i| {
@@ -503,7 +515,15 @@ fn guard_issues(original: &str, text: &str) -> Vec<String> {
                 "question marks: {x} in the original, {y} in the rewrite"
             ));
         }
-        let (k, l) = (word_count(&oc) as f64, word_count(&tc) as f64);
+        // A courtesy sentence with a fact in it may shrink to the fact.
+        let plain: String = sentences(&oc)
+            .into_iter()
+            .filter(|s| {
+                let l = s.to_lowercase();
+                carries_content(s) || !FILLER_MARKERS.iter().any(|m| l.contains(m))
+            })
+            .collect();
+        let (k, l) = (word_count(&plain) as f64, word_count(&tc) as f64);
         if !longer && k >= 6.0 && l < k * MIN_KEEP {
             out.push("much shorter than the original (dropped content)".into());
         }
@@ -540,6 +560,16 @@ fn keeps_fact_missing(fact: &str) -> bool {
         && !GUARD_DOC.with(|d| only_at_starts(fact, &d.borrow()))
 }
 
+/// The rewrite states `fact` in another paragraph or sentence. A rewrite that
+/// merges or reorders paragraphs is compared with the wrong neighbour, and
+/// putting the original back would say the fact twice.
+fn stated_elsewhere(fact: &str) -> bool {
+    GUARD_TEXT.with(|d| {
+        let whole = d.borrow();
+        !whole.is_empty() && missing_facts(fact, &whole).is_empty()
+    })
+}
+
 /// `original` minus sentences the rewrite makes in another paragraph: putting
 /// those back here would say them twice.
 fn without_moved(original: &str, text: &str) -> String {
@@ -555,9 +585,10 @@ fn without_moved(original: &str, text: &str) -> String {
             .filter(|o| {
                 let o = o.trim();
                 word_count(o) < 4
-                    || !guard_issues(o, text)
-                        .iter()
-                        .any(|i| !i.starts_with("much longer"))
+                    || (crate::core::repair::overlap(o, text) >= 0.2
+                        && !guard_issues(o, text)
+                            .iter()
+                            .any(|i| !i.starts_with("much longer")))
                     || !elsewhere.iter().any(|s| {
                         crate::core::repair::overlap(o, s) >= 0.5 && guard_issues(o, s).is_empty()
                     })
@@ -749,7 +780,12 @@ fn guard_paragraph(original: &str, text: &str, warnings: &mut Vec<String>) -> St
                 }
                 vec!["dropped from the rewrite".to_string()]
             } else {
+                // Length on its own is an alignment artefact unless the whole
+                // paragraph grew or shrank too.
                 guard_issues(oj.trim(), tj.trim())
+                    .into_iter()
+                    .filter(|i| !i.starts_with("much ") || found.contains(i))
+                    .collect()
             };
             if bad.is_empty() {
                 out.push_str(&tj);
@@ -792,7 +828,16 @@ fn guard_paragraph(original: &str, text: &str, warnings: &mut Vec<String>) -> St
 pub fn guard(original: &str, text: &str) -> (String, Vec<String>) {
     GUARD_DOC.with(|d| *d.borrow_mut() = original.to_string());
     GUARD_TEXT.with(|d| *d.borrow_mut() = text.to_string());
-    let (out, warnings) = guard_inner(original, text);
+    let (mut out, mut warnings) = guard_inner(original, text);
+    // A put-back that overwrites facts the rewrite had is worse than the drift.
+    let facts = content(original);
+    let had = missing_facts(&facts, text);
+    if missing_facts(&facts, &out).iter().any(|f| !had.contains(f)) {
+        for w in &mut warnings {
+            *w = w.replacen("drift: kept original", "drift: check against original", 1);
+        }
+        out = text.to_string();
+    }
     GUARD_DOC.with(|d| d.borrow_mut().clear());
     GUARD_TEXT.with(|d| d.borrow_mut().clear());
     (drop_repeats(original, &out), warnings)
@@ -900,8 +945,31 @@ fn is_salutation(p: &str) -> bool {
 /// Returns (original group, rewrite group) pairs in order; one side may be empty.
 const MAX_MERGE: usize = 4;
 
+/// Content-word overlap, raised by the share of numbers and names the two have
+/// in common: a free rewrite keeps those when it changes every other word.
+fn likeness(a: &str, b: &str) -> f64 {
+    let anchors = |s: &str| -> std::collections::HashSet<String> {
+        s.split_whitespace()
+            .enumerate()
+            .map(|(k, w)| (k, w.trim_matches(|c: char| !c.is_alphanumeric())))
+            .filter(|(k, w)| {
+                w.chars().any(|c| c.is_ascii_digit())
+                    || (*k > 0 && w.len() > 2 && w.starts_with(char::is_uppercase))
+            })
+            .map(|(_, w)| w.to_lowercase())
+            .collect()
+    };
+    let words = crate::core::repair::overlap(a, b);
+    let (x, y) = (anchors(a), anchors(b));
+    let all = x.union(&y).count();
+    if all == 0 {
+        return words;
+    }
+    words.max((words + x.intersection(&y).count() as f64 / all as f64) / 2.0)
+}
+
 fn align_paragraphs<'a>(op: &[&'a str], tp: &[&'a str]) -> Vec<(Vec<&'a str>, Vec<&'a str>)> {
-    use crate::core::repair::overlap;
+    use likeness as overlap;
     let (n, m) = (op.len(), tp.len());
     let skip = |p: &str| if is_courtesy_paragraph(p) { 0.3 } else { 1.0 };
     let mut cost = vec![vec![f64::INFINITY; m + 1]; n + 1];
@@ -1082,6 +1150,40 @@ mod tests {
         let t = "Hi Sam,\n\nThe portal is ready.\n\nWe hit 98% on 25 orders.\n\nAsk Daniel Cooper about access before 5 pm. The old site closes on 3 May.";
         let (out, w) = guard(o, t);
         assert_eq!(out, t, "{w:?}");
+    }
+
+    /// Each pair is a sound rewrite that the guard used to answer by putting
+    /// source paragraphs back beside or over it.
+    #[test]
+    fn a_reshaped_rewrite_is_left_alone() {
+        for (original, text) in [
+            // A greeting-less opener split from one paragraph into two.
+            (
+                "We're thrilled to announce a major milestone at Waikato Harvest Analytics, a Hamilton-based agritech company helping New Zealand farmers make smarter, data-driven decisions. As of 11 November 2026, our soil monitoring platform is now live on 120 farms across the Waikato region, and we're just getting started.\n\nReaching this point has taught us a great deal about the power of collaboration, listening to customers, and iterating quickly. Every insight from our farming partners has shaped a better product.\n\nTo keep the momentum going, we're growing our team of 18 with 4 new roles in engineering, customer success, and field support, all based at our Hamilton office.\n\nIf you're passionate about sustainable agriculture and technology, we'd love to hear from you. Learn more at www.waikatoharvest.example or email careers@waikatoharvest.example today.",
+                "Waikato Harvest Analytics is an agritech company based in Hamilton, helping New Zealand farmers use data to make smarter calls. As of 11 November 2026, our soil monitoring platform's running on 120 farms in the Waikato region. And that's just the start.\n\nWe've learned a fair bit along the way about how to work together, how to listen to what customers are telling us, how to turn improvements around quickly. Every piece of feedback from our partner farms has made the product better.\n\nThere's 18 of us on the team now, and we're adding 4 new roles across engineering, customer success and field support. All at the Hamilton office.\n\nIf sustainable farming and tech are your thing, you can head to www.waikatoharvest.example to find out more, or send an email to careers@waikatoharvest.example.",
+            ),
+            (
+                "Hello,\n\nThank you for reaching out to us regarding ticket #TKT-58231. We truly appreciate your patience, and we are delighted to let you know that your refund has been approved and processed.",
+                "Hello,\n\nThe refund on ticket #TKT-58231 has been approved, and it's all processed.",
+            ),
+            (
+                "Over 14 weeks, we worked closely with the client to understand their needs and adapt to changing priorities. This outcome would not have been possible without the partners.",
+                "For 14 weeks we stuck close to the client, working out what they were after and moving when priorities moved. The partners made this possible.",
+            ),
+        ] {
+            let (out, warnings) = guard(original, text);
+            assert_eq!(out, text, "{warnings:?}");
+            assert!(warnings.is_empty(), "{warnings:?}");
+        }
+    }
+
+    #[test]
+    fn a_put_back_never_costs_a_fact() {
+        let original = "The project, valued at NZD 186,500, brought our engineers together. The client must approve each stage.\n\nInvoices go out monthly.";
+        let text = "Our engineers got it done together, and at each stage of the NZD 186,500 project the client had a say.\n\nInvoices go out monthly.";
+        let (out, warnings) = guard(original, text);
+        assert!(out.contains("186,500"), "{out}");
+        assert!(!warnings.is_empty());
     }
 
     #[test]
