@@ -21,8 +21,10 @@ Translate into language L: `translate -t L`. Translate and humanise: `translate 
 `nab lint <DRAFT|-> [--source FILE] [--format text|json] [--strict]`. `-` reads the draft from stdin. Output is JSON (`tells`, `missingFromDraft`, `newInDraft`) by default; `--format text` prints one hit per line. No network and no model.
 
 - Without `--source`: lists word, phrase, structure, spelling and punctuation tells with their line numbers.
-- With `--source`: also lists fact tokens (code spans, URLs, paths, ticket IDs, mentions, versions, numbers, names). `missing-from-draft` are tokens the draft lost; `new-in-draft` are tokens it gained. Confirm each by meaning: a number written as a word shows as missing.
-- `--strict` exits non-zero when there is any tell or any dropped fact, for scripts and CI.
+- With `--source`: also lists fact tokens (code spans, URLs, paths, ticket IDs, mentions, versions, numbers, names) and direct quotes whose wording changed (`quote:`). `missing-from-draft` are tokens the draft lost; `new-in-draft` are tokens it gained. Confirm each by meaning: a number written as a word shows as missing.
+- `--strict` exits non-zero when `dirty` is true: any dropped fact, any tell that is not weak, or a cluster of weak ones (two or more, at least one per 150 words), for scripts and CI.
+- `weak: true` (text format: `(weak alone)`) marks a pattern people also write. One of them is no reason to edit.
+- Chinese text has its own rules, and each character counts as a word.
 - Hits are prompts to look, not errors. Spelling hits matter only when the register is `uk` or `nz` (US spellings) or `us`.
 
 ## `nab rewrite`
@@ -42,6 +44,18 @@ The round trip keeps the source's register: casual or dictated text stays lowerc
 Other options: `--depth 1-3` (machine translation only, no repair hop; a third hop loses more facts than it gains), `--chain "<[engine:]lang,...>"`, `--pivot <lang>` (default: Chinese for non-Chinese text, English for Chinese text; `--pivot ja` keeps more grammar, better for precise technical English). First match wins in the order preset, depth, chain, pivot.
 
 Scoring is for tuning presets, not live requests, because a local detector loads a model on every call. Pass `--scorer "<command>"` (text on stdin, a 0-1 score on the last stdout line, higher = more AI-like), `--best-of 1-5`, `--target-score 0-1` or `--preset strong` only when the user asks for a scored run, and report the score with the detector's name. `benches/detector/` has one.
+
+### Skill pass or round trip
+
+They pull in different directions, so pick by goal and do not chain them.
+
+| 30 workplace texts, Sonnet through `claude-cli`, one run each, blind Sonnet judge | desklib P(AI) | lost fact tokens | texts with a major meaning error | natural (1-5) | sendable unedited | seconds |
+|---|---|---|---|---|---|---|
+| Skill pass, no round trip | 0.88 | 0 | 0 | 4.27 | 22 | 8 |
+| `--preset light` | 0.31 | 6 | 0 | 3.50 | 12 | 26 |
+| `--preset standard` | 0.27 | 5 | 0 | 3.27 | 5 | 59 |
+
+The skill pass reads best and keeps the meaning. The round trip buys a lower detector score and pays for it in naturalness and small meaning shifts. A skill pass after `light` took the score back to 0.89. Seconds follow the service's load that day. The skill row was measured earlier, on the same texts and scoring.
 
 ### After a round trip
 
@@ -91,3 +105,26 @@ Every failure carries `code`, `retryable`, `retryAfterSecs`, `suggestedAction`. 
 | "Lint is clean, so the facts are fine" | Lint sees tokens, not meaning. Audit each fact by hand first. |
 
 Full CLI, provider and error documentation: https://github.com/w21180239/not-a-bot
+
+## Readability (Hemingway Editor)
+
+Advisory: a flag asks for a second look, and no grade is a pass condition. On 30 workplace texts (one Sonnet rewrite each, one blind Sonnet judge, one run, 6 texts per genre), forcing grade <= 8 took naturalness from 4.27 to 3.97 of 5 and texts sendable unedited from 22 to 15; fixing only the very hard sentences gave 3.93 and 16. The desklib score did not improve (0.878, then 0.889 and 0.891). Marketing blurbs and LinkedIn posts took the loss (9 of 12 sendable, then 2 and 3); docs, email and Slack updates barely moved. The AI writing issues were not part of that measurement.
+
+`scripts/hemingway.mjs` (Node 18+) gives the hemingwayapp.com reading from the site's own code: grade, words, sentences, paragraphs, hard and very hard sentences, weakeners with subtype (adverb, passive, qualifier, intensifier, weak-verb, filler, hidden-action, negative), words with simpler alternatives, and writing issues with Hemingway's reason, category and suggested rewrite.
+
+| Run | What it does |
+| --- | --- |
+| `node scripts/hemingway.mjs draft.txt --format text` | Default `--path hybrid`: client-side results from Hemingway's JS bundle run in Node, writing issues from its API through an Orca browser tab |
+| `... --path direct` | Client-side results only; offline once the bundle is cached; no Orca needed |
+| `... --path browser` | Scrapes the editor page in an Orca tab, then the writing issues; for calibration or when the direct path breaks |
+| `... --max-grade 8 --strict` | Adds `pass` (grade <= 8 and no very hard sentence); `--strict` exits 1 when it fails |
+| `... --keep-tab`, then `--close-tab` | Reuse one browser tab across fix-and-re-run loops; close it at the end |
+| `... --raw` | Skip the markup clean-up. By default Markdown and Slack markup (code fences, link targets, images, emphasis, bullets, headings, `<@U...>` mentions, which become "Sam", `:emoji:`) is stripped first; flag offsets refer to the cleaned text |
+| `scripts/hemingway-check.sh` | Direct path against the confirmed results in `tests/fixtures/readability/*.expected.json`; a failure after a Hemingway deploy means their analysis changed |
+| `scripts/hemingway-compare.mjs a.json b.json` | Same counts and same flagged spans? Exit 0 when they match |
+
+`paths` in the result names what ran (`client`: `direct` or `browser`; `writingIssues`: `browser-api` or null). The hybrid path falls back to the browser scrape when the bundle no longer loads (`fallbackReason` says why). The bundle is cached in `~/.cache/not-a-bot/hemingway` and re-checked every 12 hours (`--refresh` forces it). Offline, a stale cache is still used and `bundleWarning` says so. `NAB_HEMINGWAY_BUNDLE_SITE` points the bundle download elsewhere, for testing the fallback.
+
+Writing issues come from an AI model on Hemingway's server: they take about 10-20 s for a short draft and about 70 s for 60 paragraphs (one request per paragraph, 8 at a time). The same text gives a different set on each run, so treat each one as a review prompt and expect the count to move. Each request needs a Cloudflare Turnstile token that only a browser can get, so they need Orca's built-in browser.
+
+Exit codes: `0` ok, `1` `--strict` failed, `2` usage error, `3` no client-side result, `4` client results but the writing-issue check failed (`writingIssuesError`).

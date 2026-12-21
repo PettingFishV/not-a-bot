@@ -6,6 +6,8 @@
 //! punctuation habits and spots a model answering "nothing to translate".
 
 use crate::core::facts::{missing_facts, FUNCTION_WORDS};
+use once_cell::sync::Lazy;
+use regex::Regex;
 use std::collections::BTreeMap;
 
 /// Words whose count must match between original and rewrite, per group.
@@ -105,6 +107,9 @@ fn tokens(text: &str) -> Vec<String> {
         ("'ve", " have"),
         ("'re", " are"),
         ("'m", " am"),
+        // Two negatives that credit someone; nothing is denied.
+        ("not have been possible without", "have been possible with"),
+        ("not be possible without", "be possible with"),
     ] {
         s = s.replace(from, to);
     }
@@ -117,6 +122,15 @@ fn tokens(text: &str) -> Vec<String> {
     for (k, w) in words.iter().enumerate() {
         if w == "think" && k > 0 && words[k - 1] == "i" {
             out.push("i_think".to_string());
+        } else if w == "needs"
+            && k > 0
+            && matches!(
+                words[k - 1].as_str(),
+                "their" | "your" | "our" | "its" | "his" | "her" | "my" | "the"
+            )
+        {
+            // "understand their needs" is a noun, not a duty.
+            out.push("needs_noun".to_string());
         } else if matches!(w.as_str(), "need" | "needs")
             && words.get(k + 1).is_some_and(|n| {
                 matches!(
@@ -146,13 +160,30 @@ fn group_counts(text: &str) -> BTreeMap<&'static str, usize> {
     counts
 }
 
-fn first_person_commitments(text: &str) -> usize {
+/// First-person promises: "we will X", "we are going to X", "we promise",
+/// "guaranteed". "We promise we will X" counts twice, being stronger than either.
+fn firm_commitments(text: &str) -> usize {
     let t = tokens(text);
-    // "we are committed to X" promises as much as "we will X".
+    let own = |w: &String| matches!(w.as_str(), "i" | "we");
     t.windows(2)
-        .filter(|w| matches!(w[0].as_str(), "i" | "we") && w[1] == "will")
+        .filter(|w| own(&w[0]) && w[1] == "will")
         .count()
-        + t.iter().filter(|w| *w == "committed").count()
+        + t.windows(4)
+            .filter(|w| own(&w[0]) && w[2] == "going" && w[3] == "to")
+            .count()
+        + t.iter()
+            .filter(|w| {
+                matches!(
+                    w.as_str(),
+                    "promise" | "promises" | "guarantee" | "guarantees" | "guaranteed"
+                )
+            })
+            .count()
+}
+
+/// Statements of intent: a standard aimed at, with no result promised.
+fn intentions(text: &str) -> usize {
+    tokens(text).iter().filter(|w| *w == "committed").count()
 }
 
 /// Logic-word disagreements between `original` and `text`, English only.
@@ -171,11 +202,11 @@ pub fn logic_issues(original: &str, text: &str) -> Vec<String> {
             out.push(format!("{name}: {x} in the original, {y} in the rewrite"));
         }
     }
-    let (x, y) = (
-        first_person_commitments(original),
-        first_person_commitments(text),
-    );
-    if y > x {
+    let (firm, aims) = (firm_commitments(original), intentions(original));
+    let (firm_now, aims_now) = (firm_commitments(text), intentions(text));
+    if firm_now > firm && aims > aims_now {
+        out.push("an intention of the original became a promise".into());
+    } else if firm_now + aims_now > firm + aims {
         out.push("a first-person commitment the original does not make".into());
     }
     out
@@ -340,7 +371,8 @@ fn is_filler(sentence: &str) -> bool {
 
 /// A courtesy-shaped sentence that routes the reader to a named contact
 /// ("reach out to Priya") or asks a real question ("let me know how ...")
-/// carries content the rewrite must keep. Names in thanks or cheer do not.
+/// carries content the rewrite must keep, and so does a credit
+/// ([`credits_someone`]). Other names in thanks or cheer do not.
 fn carries_content(sentence: &str) -> bool {
     let named = sentence
         .split_whitespace()
@@ -355,6 +387,7 @@ fn carries_content(sentence: &str) -> bool {
         "speak to",
         "speak with",
         "get in touch",
+        "be reached",
         "ask ",
         "email ",
         "call ",
@@ -391,7 +424,22 @@ fn carries_content(sentence: &str) -> bool {
     ]
     .iter()
     .any(|m| l.contains(m));
-    (named && routes) || ask || announces
+    (named && routes) || ask || announces || credits_someone(sentence)
+}
+
+/// A thank-you that says who did something: thanks addressed "to <Name>"
+/// or a named person's contribution ("Aroha Ngata, whose planning kept every
+/// stage on track", "Sam's testing"). Who did what is a claim, whatever the
+/// feeling around it.
+fn credits_someone(sentence: &str) -> bool {
+    static CREDIT: Lazy<Regex> = Lazy::new(|| {
+        let name = r"\p{Lu}\p{Ll}+(?:[ -]\p{Lu}\p{Ll}+)*";
+        Regex::new(&format!(
+            r"(?:(?i:thanks|thank you|thank-you|shout-?out|kudos|credit|grateful|props)\b[^.!?]{{0,40}}?\bto (?:our \w+,? |my \w+,? )?{name}|{name},? (?:whose|who)\b|(?:(?i:thanks|thank you|proud|appreciate)\b[^.!?]*?) {name}['\u{{2019}}]s? \p{{Ll}}+)"
+        ))
+        .expect("credit pattern")
+    });
+    CREDIT.is_match(sentence)
 }
 
 /// The original without its courtesy sentences ([`is_filler`]); the original
@@ -403,6 +451,15 @@ pub fn content(original: &str) -> String {
     } else {
         c
     }
+}
+
+/// [`content`] of a paragraph, empty when it is a greeting, a sign-off block
+/// or courtesy only.
+fn content_if_any(paragraph: &str) -> String {
+    if paragraph.split("\n\n").all(is_courtesy_paragraph) || !paragraph.contains(['.', '!', '?']) {
+        return String::new();
+    }
+    strip_filler(paragraph)
 }
 
 /// The original without its courtesy sentences.
@@ -442,7 +499,7 @@ fn guard_issues(original: &str, text: &str) -> Vec<String> {
         out.extend(
             missing_facts(&oc, text)
                 .into_iter()
-                .filter(|f| keeps_fact_missing(f))
+                .filter(|f| keeps_fact_missing(f) && !stated_elsewhere(f))
                 .map(|f| format!("fact {f} is missing")),
         );
         out.extend(logic_issues(&oc, &tc).into_iter().filter(|i| {
@@ -458,7 +515,15 @@ fn guard_issues(original: &str, text: &str) -> Vec<String> {
                 "question marks: {x} in the original, {y} in the rewrite"
             ));
         }
-        let (k, l) = (word_count(&oc) as f64, word_count(&tc) as f64);
+        // A courtesy sentence with a fact in it may shrink to the fact.
+        let plain: String = sentences(&oc)
+            .into_iter()
+            .filter(|s| {
+                let l = s.to_lowercase();
+                carries_content(s) || !FILLER_MARKERS.iter().any(|m| l.contains(m))
+            })
+            .collect();
+        let (k, l) = (word_count(&plain) as f64, word_count(&tc) as f64);
         if !longer && k >= 6.0 && l < k * MIN_KEEP {
             out.push("much shorter than the original (dropped content)".into());
         }
@@ -495,7 +560,66 @@ fn keeps_fact_missing(fact: &str) -> bool {
         && !GUARD_DOC.with(|d| only_at_starts(fact, &d.borrow()))
 }
 
+/// The rewrite states `fact` in another paragraph or sentence. A rewrite that
+/// merges or reorders paragraphs is compared with the wrong neighbour, and
+/// putting the original back would say the fact twice.
+fn stated_elsewhere(fact: &str) -> bool {
+    GUARD_TEXT.with(|d| {
+        let whole = d.borrow();
+        !whole.is_empty() && missing_facts(fact, &whole).is_empty()
+    })
+}
+
+/// `original` minus sentences the rewrite makes in another paragraph: putting
+/// those back here would say them twice.
+fn without_moved(original: &str, text: &str) -> String {
+    GUARD_TEXT.with(|d| {
+        let doc = d.borrow();
+        let elsewhere: Vec<&str> = sentences(&doc)
+            .into_iter()
+            .map(str::trim)
+            .filter(|s| !s.is_empty() && !text.contains(s))
+            .collect();
+        sentences(original)
+            .into_iter()
+            .filter(|o| {
+                let o = o.trim();
+                word_count(o) < 4
+                    || (crate::core::repair::overlap(o, text) >= 0.2
+                        && !guard_issues(o, text)
+                            .iter()
+                            .any(|i| !i.starts_with("much longer")))
+                    || !elsewhere.iter().any(|s| {
+                        crate::core::repair::overlap(o, s) >= 0.5 && guard_issues(o, s).is_empty()
+                    })
+            })
+            .collect()
+    })
+}
+
+/// `text` minus sentences that restate a sentence of another original paragraph.
+fn without_guests(original: &str, text: &str) -> String {
+    GUARD_DOC.with(|d| {
+        let doc = d.borrow();
+        let elsewhere: Vec<&str> = sentences(&doc)
+            .into_iter()
+            .map(str::trim)
+            .filter(|s| word_count(s) >= 4 && !original.contains(s))
+            .collect();
+        sentences(text)
+            .into_iter()
+            .filter(|t| {
+                !elsewhere
+                    .iter()
+                    .any(|s| crate::core::repair::overlap(s, t) >= 0.5)
+            })
+            .collect()
+    })
+}
+
 thread_local! {
+    /// The whole rewrite during [`guard`].
+    static GUARD_TEXT: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
     /// The whole original during [`guard`], so paragraph and sentence checks see every use of a word.
     static GUARD_DOC: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
 }
@@ -624,36 +748,22 @@ fn trailing_space(s: &str) -> &str {
 /// clean; else the original sentences (or aligned sentence groups) that
 /// drifted; else the whole original paragraph.
 fn guard_paragraph(original: &str, text: &str, warnings: &mut Vec<String>) -> String {
+    let own = without_moved(original, text);
+    if own.trim().is_empty() {
+        return text.to_string();
+    }
+    let original = own.as_str();
     let found = guard_issues(original, text);
-    if found.is_empty() {
+    // Longer only because it took in a sentence from another paragraph: nothing is invented.
+    if found.is_empty()
+        || (found.iter().all(|i| i.starts_with("much longer"))
+            && guard_issues(original, &without_guests(original, text)).is_empty())
+    {
         return text.to_string();
     }
     let (os, ts) = (sentences(original), sentences(text));
-    if os.len() == ts.len() && os.len() > 1 {
-        let mut out = String::new();
-        for (n, (o, t)) in os.iter().zip(&ts).enumerate() {
-            let bad = guard_issues(o.trim(), t.trim());
-            if bad.is_empty() {
-                out.push_str(t);
-            } else {
-                warnings.push(format!(
-                    "drift: kept original sentence {} ({})",
-                    n + 1,
-                    bad.join("; ")
-                ));
-                // Cutting a courtesy sentence is allowed; a fallback must not bring it back.
-                if !is_filler(o) {
-                    out.push_str(o.trim_end());
-                    out.push_str(trailing_space(t));
-                }
-            }
-        }
-        // Sentences that are fine alone can still disagree together.
-        if guard_issues(original, &out).is_empty() {
-            return out;
-        }
-    } else if os.len() > 1 && ts.len() > 1 {
-        // Counts differ (a merge or split): align sentence groups and put back only the groups that drifted.
+    if os.len() > 1 && ts.len() > 1 {
+        // Align sentence groups and put back only the groups that drifted.
         let (mut out, mut kept) = (String::new(), Vec::new());
         let mut at = 1;
         for (o, t) in align_paragraphs(&os, &ts) {
@@ -670,7 +780,12 @@ fn guard_paragraph(original: &str, text: &str, warnings: &mut Vec<String>) -> St
                 }
                 vec!["dropped from the rewrite".to_string()]
             } else {
+                // Length on its own is an alignment artefact unless the whole
+                // paragraph grew or shrank too.
                 guard_issues(oj.trim(), tj.trim())
+                    .into_iter()
+                    .filter(|i| !i.starts_with("much ") || found.contains(i))
+                    .collect()
             };
             if bad.is_empty() {
                 out.push_str(&tj);
@@ -680,6 +795,10 @@ fn guard_paragraph(original: &str, text: &str, warnings: &mut Vec<String>) -> St
                 "drift: kept original sentence {first} ({})",
                 bad.join("; ")
             ));
+            // Cutting a courtesy sentence is allowed; a fallback must not bring it back.
+            if o.iter().all(|s| is_filler(s)) {
+                continue;
+            }
             let oc = content(&oj);
             if !oc.trim().is_empty() {
                 out.push_str(oc.trim_end());
@@ -708,8 +827,19 @@ fn guard_paragraph(original: &str, text: &str, warnings: &mut Vec<String>) -> St
 /// original text. Returns the text and one warning per fallback.
 pub fn guard(original: &str, text: &str) -> (String, Vec<String>) {
     GUARD_DOC.with(|d| *d.borrow_mut() = original.to_string());
-    let (out, warnings) = guard_inner(original, text);
+    GUARD_TEXT.with(|d| *d.borrow_mut() = text.to_string());
+    let (mut out, mut warnings) = guard_inner(original, text);
+    // A put-back that overwrites facts the rewrite had is worse than the drift.
+    let facts = content(original);
+    let had = missing_facts(&facts, text);
+    if missing_facts(&facts, &out).iter().any(|f| !had.contains(f)) {
+        for w in &mut warnings {
+            *w = w.replacen("drift: kept original", "drift: check against original", 1);
+        }
+        out = text.to_string();
+    }
     GUARD_DOC.with(|d| d.borrow_mut().clear());
+    GUARD_TEXT.with(|d| d.borrow_mut().clear());
     (drop_repeats(original, &out), warnings)
 }
 
@@ -750,13 +880,9 @@ fn guard_inner(original: &str, text: &str) -> (String, Vec<String>) {
         original.split("\n\n").collect(),
         text.split("\n\n").collect(),
     );
-    let out = if op.len() == tp.len() && op.len() > 1 {
-        op.iter()
-            .zip(&tp)
-            .map(|(o, t)| guard_paragraph(o, t, &mut warnings))
-            .collect::<Vec<_>>()
-            .join("\n\n")
-    } else if op.len() > 1 && tp.len() > 1 {
+    let out = if op.len() > 1 && tp.len() > 1 {
+        // Equal counts are aligned too: one paragraph dropped and another split
+        // would shift every pair in between.
         let mut parts = Vec::new();
         let mut greeted = false;
         for (mut o, t) in align_paragraphs(&op, &tp) {
@@ -766,7 +892,21 @@ fn guard_inner(original: &str, text: &str) -> (String, Vec<String>) {
             }
             greeted = o.is_empty() && t.len() == 1 && is_salutation(t[0]);
             match (o.is_empty(), t.is_empty()) {
-                (_, true) => {}
+                (_, true) => {
+                    // Cut whole: fine for courtesy, not when its facts are nowhere else.
+                    let lost = content_if_any(&o.join("\n\n"));
+                    let missing: Vec<String> = missing_facts(&lost, text)
+                        .into_iter()
+                        .filter(|f| keeps_fact_missing(f))
+                        .collect();
+                    if !missing.is_empty() {
+                        warnings.push(format!(
+                            "drift: kept original paragraph (cut from the rewrite with {})",
+                            missing.join(", ")
+                        ));
+                        parts.push(lost.trim_end().to_string());
+                    }
+                }
                 (true, false) => parts.push(t.join("\n\n")),
                 _ => parts.push(guard_paragraph(
                     &o.join("\n\n"),
@@ -805,8 +945,31 @@ fn is_salutation(p: &str) -> bool {
 /// Returns (original group, rewrite group) pairs in order; one side may be empty.
 const MAX_MERGE: usize = 4;
 
+/// Content-word overlap, raised by the share of numbers and names the two have
+/// in common: a free rewrite keeps those when it changes every other word.
+fn likeness(a: &str, b: &str) -> f64 {
+    let anchors = |s: &str| -> std::collections::HashSet<String> {
+        s.split_whitespace()
+            .enumerate()
+            .map(|(k, w)| (k, w.trim_matches(|c: char| !c.is_alphanumeric())))
+            .filter(|(k, w)| {
+                w.chars().any(|c| c.is_ascii_digit())
+                    || (*k > 0 && w.len() > 2 && w.starts_with(char::is_uppercase))
+            })
+            .map(|(_, w)| w.to_lowercase())
+            .collect()
+    };
+    let words = crate::core::repair::overlap(a, b);
+    let (x, y) = (anchors(a), anchors(b));
+    let all = x.union(&y).count();
+    if all == 0 {
+        return words;
+    }
+    words.max((words + x.intersection(&y).count() as f64 / all as f64) / 2.0)
+}
+
 fn align_paragraphs<'a>(op: &[&'a str], tp: &[&'a str]) -> Vec<(Vec<&'a str>, Vec<&'a str>)> {
-    use crate::core::repair::overlap;
+    use likeness as overlap;
     let (n, m) = (op.len(), tp.len());
     let skip = |p: &str| if is_courtesy_paragraph(p) { 0.3 } else { 1.0 };
     let mut cost = vec![vec![f64::INFINITY; m + 1]; n + 1];
@@ -933,11 +1096,119 @@ mod tests {
         assert!(carries_content(
             "Please let me know how you want to handle the copy."
         ));
+        assert!(carries_content(
+            "If you have any questions, your account manager, Daniel Cooper, can be reached through the portal."
+        ));
         assert!(!carries_content("Let me know if you have any questions."));
         assert!(carries_content(
             "We're excited to share that the new billing dashboard is now live in staging."
         ));
         assert!(!carries_content("We're excited about this one."));
+    }
+
+    #[test]
+    fn a_credit_inside_thanks_is_content() {
+        for s in [
+            "A huge thank you to Aroha Ngata, whose meticulous planning kept every stage on track.",
+            "Thanks to Priya Raman for running the pilot.",
+            "We truly appreciate Daniel's work on the switch.",
+        ] {
+            assert!(credits_someone(s), "{s}");
+        }
+        for s in [
+            "Thanks so much for your patience, Sarah.",
+            "Thank you for choosing Harbourline Supply as your trusted partner.",
+            "We look forward to welcoming you to Queenstown soon!",
+            "Thanks to everyone who came.",
+        ] {
+            assert!(!credits_someone(s), "{s}");
+        }
+    }
+
+    #[test]
+    fn a_paragraph_cut_with_a_credit_comes_back() {
+        let o = "We closed CR-48213 on 29 October.\n\nThis would not have been possible without the team. Thank you to Aroha Ngata, whose planning kept every stage on track.\n\nWe look forward to the next phase.";
+        let t = "We closed CR-48213 on 29 October.\n\nTalk to people early.";
+        let (out, w) = guard(o, t);
+        assert!(out.contains("Aroha Ngata, whose planning"), "{out}");
+        assert!(!w.is_empty());
+        // Courtesy alone may still go.
+        let o = "We closed CR-48213 on 29 October.\n\nThe pump is fixed.\n\nWe look forward to welcoming you to Queenstown.";
+        let t = "We closed CR-48213 on 29 October.\n\nThe pump is fixed.";
+        assert_eq!(guard(o, t), (t.to_string(), vec![]));
+    }
+
+    #[test]
+    fn equal_counts_with_a_shift_do_not_paste_content_twice() {
+        // One sentence split and one cut: positions line up, content does not.
+        let o = "On 29 October we closed CR-48213 and paid INV-70452, 12% under budget. The pump was tested. Ana Reid signed it off.";
+        let t = "On 29 October we closed CR-48213. We paid INV-70452, 12% under budget. The pump was tested and Ana Reid signed it off.";
+        let (out, w) = guard(o, t);
+        assert_eq!(out, t, "{w:?}");
+        // The same shift between paragraphs.
+        let o = "Hi Sam,\n\nThe portal is ready. We hit 98% on 25 orders.\n\nAsk Daniel Cooper about access before 5 pm.\n\nThe old site closes on 3 May.";
+        let t = "Hi Sam,\n\nThe portal is ready.\n\nWe hit 98% on 25 orders.\n\nAsk Daniel Cooper about access before 5 pm. The old site closes on 3 May.";
+        let (out, w) = guard(o, t);
+        assert_eq!(out, t, "{w:?}");
+    }
+
+    /// Each pair is a sound rewrite that the guard used to answer by putting
+    /// source paragraphs back beside or over it.
+    #[test]
+    fn a_reshaped_rewrite_is_left_alone() {
+        for (original, text) in [
+            // A greeting-less opener split from one paragraph into two.
+            (
+                "We're thrilled to announce a major milestone at Waikato Harvest Analytics, a Hamilton-based agritech company helping New Zealand farmers make smarter, data-driven decisions. As of 11 November 2026, our soil monitoring platform is now live on 120 farms across the Waikato region, and we're just getting started.\n\nReaching this point has taught us a great deal about the power of collaboration, listening to customers, and iterating quickly. Every insight from our farming partners has shaped a better product.\n\nTo keep the momentum going, we're growing our team of 18 with 4 new roles in engineering, customer success, and field support, all based at our Hamilton office.\n\nIf you're passionate about sustainable agriculture and technology, we'd love to hear from you. Learn more at www.waikatoharvest.example or email careers@waikatoharvest.example today.",
+                "Waikato Harvest Analytics is an agritech company based in Hamilton, helping New Zealand farmers use data to make smarter calls. As of 11 November 2026, our soil monitoring platform's running on 120 farms in the Waikato region. And that's just the start.\n\nWe've learned a fair bit along the way about how to work together, how to listen to what customers are telling us, how to turn improvements around quickly. Every piece of feedback from our partner farms has made the product better.\n\nThere's 18 of us on the team now, and we're adding 4 new roles across engineering, customer success and field support. All at the Hamilton office.\n\nIf sustainable farming and tech are your thing, you can head to www.waikatoharvest.example to find out more, or send an email to careers@waikatoharvest.example.",
+            ),
+            (
+                "Hello,\n\nThank you for reaching out to us regarding ticket #TKT-58231. We truly appreciate your patience, and we are delighted to let you know that your refund has been approved and processed.",
+                "Hello,\n\nThe refund on ticket #TKT-58231 has been approved, and it's all processed.",
+            ),
+            (
+                "Over 14 weeks, we worked closely with the client to understand their needs and adapt to changing priorities. This outcome would not have been possible without the partners.",
+                "For 14 weeks we stuck close to the client, working out what they were after and moving when priorities moved. The partners made this possible.",
+            ),
+        ] {
+            let (out, warnings) = guard(original, text);
+            assert_eq!(out, text, "{warnings:?}");
+            assert!(warnings.is_empty(), "{warnings:?}");
+        }
+    }
+
+    #[test]
+    fn a_put_back_never_costs_a_fact() {
+        let original = "The project, valued at NZD 186,500, brought our engineers together. The client must approve each stage.\n\nInvoices go out monthly.";
+        let text = "Our engineers got it done together, and at each stage of the NZD 186,500 project the client had a say.\n\nInvoices go out monthly.";
+        let (out, warnings) = guard(original, text);
+        assert!(out.contains("186,500"), "{out}");
+        assert!(!warnings.is_empty());
+    }
+
+    #[test]
+    fn a_sentence_moved_to_another_paragraph_is_not_put_back() {
+        let o = "We closed CR-48213 on 29 October.\n\nThis would not have been possible without the dedication of our team. The pump passed on 2 May.";
+        let t = "We closed CR-48213 on 29 October. This would not have been possible without our team's dedication.\n\nThe pump passed on 2 May.";
+        let (out, w) = guard(o, t);
+        assert_eq!(out, t, "{w:?}");
+    }
+
+    #[test]
+    fn an_intention_must_not_become_a_promise() {
+        let o = "We hit 98% on 25 orders, and we are committed to maintaining this standard.";
+        for t in [
+            "We hit 98% on 25 orders. We promise we'll keep it at that level.",
+            "We hit 98% on 25 orders, and we're going to keep it there.",
+        ] {
+            assert!(
+                guard_issues(o, t).iter().any(|i| i.contains("promise")),
+                "{t}"
+            );
+        }
+        let same = "We hit 98% on 25 orders and are committed to staying there.";
+        assert!(guard_issues(o, same).is_empty());
+        assert!(guard_issues("We will ship on Monday.", "We'll ship on Monday.").is_empty());
     }
 
     #[test]

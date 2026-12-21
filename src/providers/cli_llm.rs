@@ -51,7 +51,7 @@ pub fn preserve_clause(req: &TranslateRequest) -> Option<String> {
         return None;
     }
     Some(format!(
-        "These spans must appear in your output exactly as written, character for character:\n{}",
+        "These spans must appear in your output exactly as written, character for character; a quotation among them stays untranslated and inside quotation marks:\n{}",
         spans.join("\n")
     ))
 }
@@ -161,6 +161,12 @@ fn fix_register_clause(req: &TranslateRequest) -> String {
     )
 }
 
+/// Repair-brief rule for claims that go missing or change with courtesy text.
+const CLAIM_RULE: &str = "- A thank-you that says who did what is a claim: restore the name and what they did ('Aroha Ngata\'s planning kept it on track'), without the thanks. An aim ('we are committed to', 'we want to') that became a promise ('we will', 'we promise') goes back to an aim. Take out a contact route, place to visit or option the ORIGINAL does not offer, and turn advice to the reader back into the statement it was.\n";
+
+/// Replaces Claude Code's own system prompt.
+const SYSTEM_PROMPT: &str = "You write and edit text. Output only the text asked for.";
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Cli {
     Claude,
@@ -224,6 +230,12 @@ impl CliLlm {
                     &self.model,
                     "--tools",
                     "",
+                    // The agent prompt, MCP tools and a saved session cost tokens
+                    // and time a text edit has no use for.
+                    "--strict-mcp-config",
+                    "--no-session-persistence",
+                    "--system-prompt",
+                    SYSTEM_PROMPT,
                 ])
                 .env("CLAUDE_CODE_DISABLE_CLAUDE_MDS", "1")
                 .env("CLAUDE_CODE_DISABLE_AUTO_MEMORY", "1")
@@ -420,7 +432,7 @@ pub fn build_prompt(req: &TranslateRequest) -> Result<String> {
                  Rules:\n\
                  - Each \"from\" is the shortest span that contains the error, usually one word or number; a clause only when a whole claim is missing, invented or inverted.\n\
                  - Repair meaning, not style: never restore a cut feeling, pledge or pleasantry sentence, never move wording or structure back toward the original, and leave anything already correct in meaning untouched. Fewer edits are better.\n\
-                 - Names must match the original letter for letter.\n\
+                 {CLAIM_RULE}- Names must match the original letter for letter.\n\
                  - When a fact is missing, set \"from\" to the word right before where it belongs and \"to\" to that word plus the fact, written in the REWRITE's style; a fact from a cut sentence goes into the nearest kept sentence.\n\
                  {missing}{drift}{hints}{register}\
                  ORIGINAL ({orig_lang}):\n<<<\n{original}\n>>>\nREWRITE ({target}):\n<<<\n{}\n>>>\n",
@@ -437,7 +449,7 @@ pub fn build_prompt(req: &TranslateRequest) -> Result<String> {
              - Each \"from\" is the shortest span that contains the error, usually one word or number; a clause only when a whole claim is missing, invented or inverted.\n\
              - Repair meaning, not style: never restore a cut feeling, pledge or pleasantry sentence, never move wording or structure back toward the original beyond the term, form or condition that changed, and leave anything already correct in meaning untouched. Delete an invented clause with an empty \"to\". Fewer edits are better.\n\
              - Add \"kind\": \"term\" to an edit of at most 3 words that puts back a swapped term, a changed sentence form, condition, quantifier or modality, or deletes an invented word or clause; put the ORIGINAL's own words in \"to\".\n\
-             - Names must match the original letter for letter.\n\
+             {CLAIM_RULE}- Names must match the original letter for letter.\n\
              - When a fact is missing, set \"from\" to the word right before where it belongs and \"to\" to that word plus the fact, written in the REWRITE's style; a fact from a cut sentence goes into the nearest kept sentence.\n\
              {missing}{drift}{hints}{register}\
              ORIGINAL ({orig_lang}):\n<<<\n{original}\n>>>\nREWRITE ({target}):\n<<<\n{}\n>>>\n",
@@ -477,14 +489,14 @@ First compare the text with the original. Wherever meaning was lost, changed or 
              as written. Output only the {target} translation, with no preamble or notes."
         ),
         "humanize" if voice_back(req) => format!(
-            "Translate the text below from {source} into {target} the way one particular person would write it up in their own words, for people they know. Avoid the most predictable word or phrase at each point: where an AI would write 'significant', 'crucial', 'ensure', 'foster', 'enhance', 'seamless', 'landscape', 'navigate' or 'robust', pick the plainer or more idiomatic thing a person actually says.{} Let the rhythm be uneven: a short sentence, then a long one that runs on a bit, a fragment now and then. Prefer concrete verbs and idioms over abstract nouns. Do not make every paragraph the same shape, and do not end paragraphs on a neat summarising line. Hard rules: keep every claim, caveat, condition, negation, fact, term, name, number and date (you may reorder sentences within a paragraph); copy names, IDs, paths, URLs, code spans, placeholders and markup exactly; add no new fact, example or opinion; keep the certainty. Output only the {target} text, with no preamble or notes.",
+            "Translate the text below from {source} into {target} the way one particular person would write it up in their own words, for people they know. Avoid the most predictable word or phrase at each point: where an AI would write 'significant', 'crucial', 'ensure', 'foster', 'enhance', 'seamless', 'landscape', 'navigate' or 'robust', pick the plainer or more idiomatic thing a person actually says.{} Let the rhythm be uneven: a short sentence, then a long one that runs on a bit, a fragment now and then. Prefer concrete verbs and idioms over abstract nouns. Do not make every paragraph the same shape, and do not end paragraphs on a neat summarising line. Hard rules: keep every claim, caveat, condition, negation, fact, term, name, number and date (you may reorder sentences within a paragraph); keep who did what, also inside a thank-you; keep who a sentence is about, so a statement about the writer's side never becomes advice to the reader; keep an aim an aim ('we're committed to', 'we want to' is no promise and no 'we will'); offer no contact route, place to visit or option the text does not offer; copy names, IDs, paths, URLs, code spans, placeholders and markup exactly; add no new fact, example or opinion; keep the certainty. Output only the {target} text, with no preamble or notes.",
             if register_of(req).0 == "formal" { "" } else { " Use contractions." }
         ),
         "humanize" if not_casual(req) => format!(
-            "Translate the text below from {source} into {target}, and while translating rewrite it the way a capable person writes to one reader, not the way an AI writes. Fix the shape, not just the words: state claims directly instead of 'not just X, it's Y' or 'X, not Y' foils nobody raised; drop filler openers ('In today's...', 'When it comes to', 'It's worth noting'), signpost closers and summary lines, run-ups ('Here's the thing'), deep-sounding sayings ('At its core'), inflated significance and promotional adjectives, and reflexive lists of three. Use plain words and varied sentence length. Delete sentences that only express feelings or pledges (thanks for patience or hard work, excitement, pride, 'we remain committed', 'we look forward') and closing pleasantries. Before deleting one, move any name, place, number, date or amount in it into a sentence you keep. Hard rules: keep every fact, name, number, date, currency, ID, path, URL and code span exactly as written (copy names letter for letter, do not translate or respell them); keep placeholders and markup untouched; add nothing that is not in the text; keep the meaning and certainty. Output only the rewritten {target} text, with no preamble or notes."
+            "Translate the text below from {source} into {target}, and while translating rewrite it the way a capable person writes to one reader, not the way an AI writes. Fix the shape, not just the words: state claims directly instead of 'not just X, it's Y' or 'X, not Y' foils nobody raised; drop filler openers ('In today's...', 'When it comes to', 'It's worth noting'), signpost closers and summary lines, run-ups ('Here's the thing'), deep-sounding sayings ('At its core'), inflated significance and promotional adjectives, and reflexive lists of three. Use plain words and varied sentence length. Delete sentences that only express feelings or pledges (thanks for patience or hard work, excitement, pride, 'we remain committed', 'we look forward') and closing pleasantries. Before deleting one, move any name, place, number, date or amount in it into a sentence you keep. A thank-you that says who did what is a fact: cut the thanks, keep the person and what they did ('Aroha Ngata's planning kept every stage on track'). A plan or aim stays a plan or aim, never a promise. Hard rules: keep every fact, name, number, date, currency, ID, path, URL and code span exactly as written (copy names letter for letter, do not translate or respell them); keep placeholders and markup untouched; add nothing that is not in the text; keep the meaning and certainty. Output only the rewritten {target} text, with no preamble or notes."
         ),
         "humanize" => format!(
-            "Translate the text below from {source} into {target}, and while translating rewrite it the way a capable person writes to one reader, not the way an AI writes. Fix the shape, not just the words: state claims directly instead of 'not just X, it's Y' or 'X, not Y' foils nobody raised; drop filler openers ('In today's...', 'When it comes to', 'It's worth noting'), signpost closers and summary lines, run-ups ('Here's the thing'), deep-sounding sayings ('At its core'), inflated significance and promotional adjectives, and reflexive lists of three. Use plain words and varied sentence length. Delete boilerplate sentences that only express feelings or pledges (thanks for patience or hard work, excitement, pride, 'we remain committed', 'we look forward') and closing pleasantries. Before deleting one, move any name, place, number, date or amount in it into a sentence you keep. Hard rules: keep every fact, name, number, date, currency, ID, path, URL and code span exactly as written (copy names letter for letter, do not translate or respell them); keep placeholders and markup untouched; add nothing that is not in the text (no clause, detail, example, reason or commitment of your own); keep the meaning and certainty. Keep every domain term as written and never swap it for a synonym ('attempts' stays 'attempts', 'rollback line' stays 'rollback line', 'page' stays 'page'). Keep conditions, quantifiers, negations, order and modality exactly: 'not before', 'within', 'at least', 'any of', 'will' versus 'may', and add no hedge. Keep the sentence form and mood: a leading verb stays ('Gives the times' is not 'Times are shown'), a request or question stays one, an imperative stays one. Keep the source's punctuation, plain ASCII hyphens and quotes included. Output only the rewritten {target} text, with no preamble or notes."
+            "Translate the text below from {source} into {target}, and while translating rewrite it the way a capable person writes to one reader, not the way an AI writes. Fix the shape, not just the words: state claims directly instead of 'not just X, it's Y' or 'X, not Y' foils nobody raised; drop filler openers ('In today's...', 'When it comes to', 'It's worth noting'), signpost closers and summary lines, run-ups ('Here's the thing'), deep-sounding sayings ('At its core'), inflated significance and promotional adjectives, and reflexive lists of three. Use plain words and varied sentence length. Delete boilerplate sentences that only express feelings or pledges (thanks for patience or hard work, excitement, pride, 'we remain committed', 'we look forward') and closing pleasantries. Before deleting one, move any name, place, number, date or amount in it into a sentence you keep. A thank-you that says who did what is a fact: cut the thanks, keep the person and what they did ('Aroha Ngata's planning kept every stage on track'). A plan or aim stays a plan or aim, never a promise. Hard rules: keep every fact, name, number, date, currency, ID, path, URL and code span exactly as written (copy names letter for letter, do not translate or respell them); keep placeholders and markup untouched; add nothing that is not in the text (no clause, detail, example, reason or commitment of your own); keep the meaning and certainty. Keep every domain term as written and never swap it for a synonym ('attempts' stays 'attempts', 'rollback line' stays 'rollback line', 'page' stays 'page'). Keep conditions, quantifiers, negations, order and modality exactly: 'not before', 'within', 'at least', 'any of', 'will' versus 'may', and add no hedge. Keep the sentence form and mood: a leading verb stays ('Gives the times' is not 'Times are shown'), a request or question stays one, an imperative stays one. Keep the source's punctuation, plain ASCII hyphens and quotes included. Output only the rewritten {target} text, with no preamble or notes."
         ),
         other => {
             return Err(Error::InvalidInput(format!(
@@ -695,7 +707,7 @@ mod tests {
         );
         let p = build_prompt(&r).unwrap();
         assert!(p.contains(
-            "These spans must appear in your output exactly as written, character for character:\n`make test`\nhttps://x.io\n\nText:\n<<<\nRun `make test` now.\n>>>\n"
+            "These spans must appear in your output exactly as written, character for character; a quotation among them stays untranslated and inside quotation marks:\n`make test`\nhttps://x.io\n\nText:\n<<<\nRun `make test` now.\n>>>\n"
         ));
         assert!(!build_prompt(&req(Some("humanize"), None))
             .unwrap()
@@ -723,6 +735,21 @@ mod tests {
             build_prompt(&req(None, Some(history))).unwrap_err().code(),
             "INVALID_INPUT"
         );
+    }
+
+    #[test]
+    fn claude_runs_without_the_agent_prompt_mcp_or_a_saved_session() {
+        let cmd = CliLlm::claude(&ProviderSettings::default()).command(Path::new("claude"));
+        let args: Vec<_> = cmd
+            .as_std()
+            .get_args()
+            .map(|a| a.to_string_lossy())
+            .collect();
+        let at = args.iter().position(|a| a == "--system-prompt").unwrap();
+        assert_eq!(args[at + 1], SYSTEM_PROMPT);
+        for flag in ["--strict-mcp-config", "--no-session-persistence"] {
+            assert!(args.iter().any(|a| a == flag), "{flag}");
+        }
     }
 
     fn with(mut r: TranslateRequest, key: &str, value: &str) -> TranslateRequest {

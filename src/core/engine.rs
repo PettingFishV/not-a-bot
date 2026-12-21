@@ -364,6 +364,15 @@ impl Engine {
             "markers": profile.markers,
         });
 
+        // Direct speech travels verbatim. The quotes go first so a code span inside
+        // one is masked with it, not twice.
+        let quotes: Vec<String> = crate::core::quotes::direct_quotes(&req.text)
+            .iter()
+            .map(|q| q.trim_end_matches(['.', ',']).to_string())
+            .collect();
+        let mut preserve: Vec<String> = quotes.iter().map(|q| regex::escape(q)).collect();
+        preserve.extend(req.preserve.iter().cloned());
+
         let mut hops: Vec<Hop> = Vec::new();
         // Languages visited; a repair pass shows as `fix`.
         let mut chain: Vec<String> = Vec::new();
@@ -446,7 +455,7 @@ impl Engine {
                 target_lang: to.clone(),
                 provider: spec.engine.clone().or_else(|| req.provider.clone()),
                 fallback_chain: req.fallback_chain.clone(),
-                preserve: req.preserve.clone(),
+                preserve: preserve.clone(),
                 timeout_ms: req.timeout_ms,
                 idempotency_key: Some(request_id.clone()),
                 metadata,
@@ -562,6 +571,12 @@ impl Engine {
             } else {
                 (out.response.text.clone(), None)
             };
+            // Back in the source language: undo a reworded quote before a later hop builds on it.
+            let hop_text = if to == detected {
+                crate::core::quotes::restore(&req.text, &hop_text).0
+            } else {
+                hop_text
+            };
             llm_history = (llm_hop && !fix).then(|| (text.clone(), hop_text.clone()));
             chain.push(if fix { "fix".into() } else { to.clone() });
             hops.push(Hop {
@@ -659,6 +674,17 @@ impl Engine {
         } else {
             crate::core::register::restore_surface(&req.text, &text)
         };
+        // Last word on quotes: every step above may have touched one.
+        let (finished, lost_quotes) = crate::core::quotes::restore(&req.text, &finished);
+        // A hop that dropped a quote no longer matters once the text is settled.
+        warnings.retain(|w: &String| {
+            !(w.starts_with("preserve: ") && quotes.iter().any(|q| w.ends_with(q.as_str())))
+        });
+        warnings.extend(
+            lost_quotes
+                .iter()
+                .map(|q| format!("quote check: no longer quoted verbatim: {q:?}")),
+        );
         if finished != text {
             if let Some(last) = hops.last_mut() {
                 last.text.clone_from(&finished);
@@ -2293,6 +2319,81 @@ mod tests {
             test_settings(),
         );
         (engine, seen)
+    }
+
+    const QUOTE_TEXT: &str =
+        "The app shipped on Monday. \"We built it to make farming simple,\" says Ana.";
+
+    /// Rewords everything, quotation included; a fix hop proposes no edit.
+    fn reworder(req: &TR) -> R<String> {
+        let fix = req.metadata.get("not-a-bot.style").and_then(|v| v.as_str()) == Some("fix");
+        Ok(if fix {
+            "[]".into()
+        } else {
+            "They shipped the app Monday. \"We made it so farming is easy,\" says Ana.".into()
+        })
+    }
+
+    #[tokio::test]
+    async fn a_reworded_quote_is_restored_at_the_end_of_the_round_trip() {
+        let (engine, seen) = spy_engine(vec![("llm-a", ProviderKind::Llm, reworder)]);
+        let mut req = rewrite_req("en", "auto");
+        req.text = QUOTE_TEXT.into();
+        req.chain = vec!["llm-a:zh".into(), "llm-a:en".into(), "llm-a:fix".into()];
+        let out = engine.rewrite(&req).await.expect("rewrite").response;
+        assert_eq!(
+            out.text,
+            "They shipped the app Monday. \"We built it to make farming simple,\" says Ana."
+        );
+        assert!(
+            !out.warnings.iter().any(|w| w.contains("farming simple")),
+            "{:?}",
+            out.warnings
+        );
+        let sent = seen.lock().unwrap();
+        assert_eq!(
+            sent[0].metadata["not-a-bot.preserve"][0],
+            "We built it to make farming simple"
+        );
+        assert!(
+            sent[2].text.contains("We built it to make farming simple"),
+            "the fix hop already sees the original quote: {}",
+            sent[2].text
+        );
+    }
+
+    #[tokio::test]
+    async fn machine_hops_get_the_quote_masked() {
+        let (engine, seen) = spy_engine(vec![("mt", ProviderKind::Web, echo)]);
+        let mut req = rewrite_req("en", "auto");
+        req.text = QUOTE_TEXT.into();
+        req.chain = vec!["mt:zh".into(), "mt:en".into()];
+        let out = engine.rewrite(&req).await.expect("rewrite").response;
+        assert_eq!(out.text, QUOTE_TEXT);
+        assert!(!seen.lock().unwrap()[0].text.contains("farming"));
+    }
+
+    #[tokio::test]
+    async fn a_quote_that_vanished_is_reported() {
+        fn paraphrase(req: &TR) -> R<String> {
+            Ok(if reworder(req)? == "[]" {
+                "[]".into()
+            } else {
+                "The app shipped on Monday. Ana says it was built to make farming simple.".into()
+            })
+        }
+        let (engine, _) = spy_engine(vec![("llm-a", ProviderKind::Llm, paraphrase)]);
+        let mut req = rewrite_req("en", "auto");
+        req.text = QUOTE_TEXT.into();
+        req.chain = vec!["llm-a:zh".into(), "llm-a:en".into(), "llm-a:fix".into()];
+        let out = engine.rewrite(&req).await.expect("rewrite").response;
+        assert!(
+            out.warnings
+                .iter()
+                .any(|w| w.starts_with("quote check: no longer quoted verbatim")),
+            "{:?}",
+            out.warnings
+        );
     }
 
     const CODE_TEXT: &str = "Run `make test` before `git push`.";

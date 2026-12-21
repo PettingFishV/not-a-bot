@@ -2,6 +2,47 @@
 
 文档修订历史。1.0 之前，应用变更也记录在此。
 
+## 未发布
+
+### 新增
+
+- `rewrite` 保持直接引语逐字不变。五个词以上（中文十个字以上）的引语，或更短但旁边有“说”一类动词的引语，在每一跳都受保护；被改写的放回原话，不再引用的加一条 `quote check:` 警告。带引号的单词和短术语可以改。
+- `lint --source` 报告被改动的引语：`missingFromDraft` 里是 `quote:<原话>`，`newInDraft` 里是 `quote:<新话>`。
+- `lint` 新增中文规则：开场套话、先立后破、总结收尾、套话词、“首先……其次……最后”、“进行”加动词、四字词排比。思路参考 [op7418/Humanizer-zh](https://github.com/op7418/Humanizer-zh)（MIT）。中文每个字算一个词，全角标点能断句。
+- `lint` 新增英文规则：设问碎片、拆成两句的对比、"not because X, but because Y"、"here's the kicker"、"the takeaway:"、"highlighting the need"、"load-bearing"、"heavy lifting"、"rather than merely"、"is not simply" 和防御性声明。
+- `lint` 输出里，人也常写的 tell 带 `weak`，整个结果带 `dirty`。
+- 配置项 `rewrite_parallel`（默认 5）：`--best-of` 同时在跑的次数。
+- `NOT_A_BOT_SCORER_BATCH`：打分器可以只加载一次模型就给整批候选打分。自带的打分器都支持，其他打分器照旧从 stdin 逐篇打分。
+- `scripts/sync-skill.sh` 把 skill 同步到 Claude Code 插件，副本过期时 CI 失败。
+
+### 变更
+
+- 单独一个弱 tell 不再让 `lint --strict` 失败。会失败的是：非弱 tell、丢失的事实或被改的引语、至少两个且平均每 150 词至少一个的弱 tell。
+- 说明谁做了什么的感谢句算论断：改写可以删感谢，不能删人和他做的事。整段被删时，如果其中的事实在别处都没有，这段会放回来。
+- 漂移检查不再放过“我们致力于”变成“我们会”“我们保证”的改写。
+- skill 的 Hemingway 步骤改为参考：被标出的句子重读一遍，确实难懂才拆，任何分数都不是通过条件。营销和社交文案不为分数改写。
+- `--best-of` 和 `strong` 并发跑候选，挑选结果与谁先跑完无关。
+- `claude-cli` 改用一句话的系统提示，不加载 MCP，不保存会话，每次调用的提示从约 3076 token 降到 863。
+
+### 修复
+
+- 改写拆分、合并或调换段落后，漂移保护不再把原段落放回正文，内容因此不再重复。放回会丢事实时拒绝放回，并提示 `drift: check against original ...`。
+- Claude Code 插件里的 skill 是旧版，缺 Hemingway 步骤和脚本。
+- `AGENTS.md` 里写的还是 0.2 的预设。
+
+### 实测
+
+30 篇职场文本，经 `claude-cli` 用 Sonnet，每篇跑一次，由一个 Sonnet 盲评。漂移保护的调整用到了其中几篇。
+
+| | desklib P(AI) | 丢失的事实词 | 有重大语义错误的篇数 | 自然度（1-5） | 不改就能发 | 引语逐字保留 |
+|---|---|---|---|---|---|---|
+| `light` 0.4.0 | 0.380 | 5 | 2 | 3.50 | 12 | 1/4 |
+| `light` 现在 | 0.305 | 6 | 0 | 3.50 | 12 | 4/4 |
+| `standard` 0.4.0 | 0.274 | 11 | 6 | 3.30 | 8 | 0/4 |
+| `standard` 现在 | 0.266 | 5 | 0 | 3.27 | 5 | 4/4 |
+
+语义和引语有改善，自然度没有提高。`strong` 在两篇上从 168 秒和 208 秒降到 67 秒和 48 秒。
+
 ## 0.4.0 — 2026-11-19
 
 ### 调整（破坏性）

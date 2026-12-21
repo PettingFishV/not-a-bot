@@ -77,6 +77,15 @@ jobs:
 
       - run: cargo check --all-targets --locked
 
+  skill:
+    name: skill
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: The plugin ships the current skill
+        run: scripts/sync-skill.sh --check
+
   npm:
     name: npm
     runs-on: ubuntu-latest

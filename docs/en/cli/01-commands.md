@@ -85,14 +85,20 @@ Offline check for AI tells and dropped facts: no network, no model, no config or
 | --- | --- | --- |
 | `DRAFT` | required | Draft file, or `-` for stdin |
 | `--source FILE` | — | Original text; adds the fact diff |
-| `--strict` | off | Exit `1` when there is any tell or any `missingFromDraft` entry (CI, pre-commit) |
+| `--strict` | off | Exit `1` when `dirty` is true: any `missingFromDraft` entry, any tell that is not weak, or a cluster of weak tells (CI, pre-commit) |
 
-Tells carry a `kind`: `vocab` (word with its plain replacement), a phrase family (`deep saying`, `run-up`, `arguing with no one`, `dramatic closer`, `about the document`, `chatbot residue`, `meta wrapper`, `knowledge-limit`), `staged-contrast`, `us-spelling`, `bold-label-bullet`, `horizontal-rule`, `repeated-openings` (line 0), `punctuation` (em dash, spaced en dash, spaced `--`, curly double quotes) and, with `--source`, `introduced-script`. The fact diff compares code spans, URLs, paths, ticket IDs, `@mentions`, numbers and names: `missingFromDraft` holds `kind:value` tokens in the source but not the draft, `newInDraft` the reverse (names are not reported as new). A number written as a word (`3` to `three`) counts as missing.
+Tells carry a `kind`: `vocab` (word with its plain replacement), a phrase family (`deep saying`, `run-up`, `arguing with no one`, `dramatic closer`, `about the document`, `chatbot residue`, `meta wrapper`, `knowledge-limit`), `staged-contrast`, `us-spelling`, `bold-label-bullet`, `horizontal-rule`, `repeated-openings` (line 0), `punctuation` (em dash, spaced en dash, spaced `--`, curly double quotes) , `fragment-question`, `significance clause`, `metaphor`, `defensive caveat`, for Chinese also `landscape opener`, `filler`, `closer`, `scaffold`, `nominalised verb`, `four-character run`, and, with `--source`, `introduced-script`.
+
+A tell with `"weak": true` (`(weak alone)` in text format) is a pattern people write too, such as "load-bearing", "should not be confused with" or 不是…而是. It is always shown; `--strict` fails on weak tells only when there are two or more and at least one per 150 words. In Chinese text each character counts as a word, and the long dash and curly quotes are standard punctuation (weak and unflagged).
+
+False positives on text written by people: on the human answers of [HC3](https://huggingface.co/datasets/Hello-SimpleAI/HC3) the rules for fragment questions, split contrasts, significance clauses, metaphors and caveats hit 0 of 750 English texts. All English rules together hit 29%, mostly US spelling (20%) and dashes (7%), and 45% of the ChatGPT answers. In Chinese, 12% of 945 human answers have a hit and 3% fail `--strict`, against 24% and 8% of 1050 ChatGPT answers; four-character runs are more common in the human ones (3.6% against 0.5%), which is why they are weak. These are web answers from 2023, so rates on other genres will differ.
+
+The fact diff compares code spans, URLs, paths, ticket IDs, `@mentions`, numbers and names: `missingFromDraft` holds `kind:value` tokens in the source but not the draft, `newInDraft` the reverse (names are not reported as new). A direct quotation whose wording changed appears as `quote:<original>` in `missingFromDraft` and `quote:<new>` in `newInDraft`. A number written as a word (`3` to `three`) counts as missing.
 
 `--format json` (the global default) prints `LintResponse`:
 
 ```json
-{"tells":[{"kind":"vocab","line":1,"match":"delve","hint":"look at / dig into"}],"missingFromDraft":["number:5"],"newInDraft":[]}
+{"tells":[{"kind":"vocab","line":1,"match":"delve","hint":"look at / dig into"}],"missingFromDraft":["number:5"],"newInDraft":[],"dirty":true}
 ```
 
 `--format text` prints the lines of the humanizer `lint.py`: `N: kind: detail` per tell, then `missing-from-draft:` and `new-in-draft:` lines, a `-- source ...` summary (word recall, length ratio) and a `-- N words, ... N hits` footer. A missing draft or source file returns `INVALID_INPUT` (exit `1`).

@@ -168,6 +168,17 @@ a preset or `--provider`.
 - For a later LLM hop, the previous LLM hop as history.
 - The protected spans, as-is. An LLM hop gets no placeholders; the prompt lists the spans to keep, and not-a-bot checks the output afterwards. A dropped span adds a `preserve: <provider> dropped <span>` warning. Machine-translation hops still mask spans.
 
+Direct quotes are protected without a flag. A quotation of five or more words
+(ten or more Chinese characters), or a shorter one that ends in sentence
+punctuation next to a speech verb ("No comment," said Ana), travels as a
+protected span, and its original wording is put back if a hop changed it. When
+the rewrite no longer quotes it at all, `warnings` has `quote check: no longer
+quoted verbatim: "..."`. Scare quotes and short quoted terms may change.
+
+A thank-you that says who did what ("thank you to Aroha Ngata, whose planning
+kept every stage on track") counts as a claim: the thanks may go, the person and
+the deed stay. "We are committed to X" may not come back as "we promise X".
+
 Name patterns instead of writing regexes: `--preserve @code` (inline and fenced
 code) and `--preserve @url`. On Windows the npm `.cmd` shim runs through
 cmd.exe, which strips `^` from a regex such as `` `[^`]*` `` when Python or Node
@@ -249,6 +260,8 @@ not-a-bot rewrite "<text>" --from en --target-score 0.4 --scorer "python score.p
 ```
 
 - `--scorer "<command>"` (config `rewrite_scorer`): not-a-bot writes each result to the command's stdin and reads a score from 0 to 1 (higher = more AI-like) from the last non-empty line of stdout. The command is split into words (quotes group, backslashes stay literal) and run without a shell; programs on `PATH` resolve the same way as the CLI providers, `.cmd` shims included. Each call has the `--timeout-ms` budget, but never less than 120 s, since local detectors load a model per call.
+- For several runs the command also gets `NOT_A_BOT_SCORER_BATCH`, the path of a JSON Lines file (`{"text": ...}` per line) that is deleted afterwards. A scorer that reads it prints `not-a-bot-batch <count>` and one score per line, all from one model load; the bundled scorers do. A scorer that ignores it scores the first text from stdin and is called again for each of the others.
+- The runs of `--best-of` go `rewrite_parallel` at a time (config, default 5; each holds one CLI process). Selection is by run number, so finishing order does not matter.
 - A scorer that fails, times out or prints something other than a number in [0, 1] adds a `scorer: run <n> (<preset>) unscored: <reason>` warning, and that run is unscored. When no run gets a score, the result is the same as without a scorer.
 - `--best-of N` (1-5, default 1; default 5 for the `strong` preset) runs the planned chain N times. Selection: no missing facts first (else the fewest), then the lowest score, with unscored runs after scored ones. Above 1 it needs a scorer and fails with `INVALID_INPUT` otherwise; `strong` always needs one.
 - `--target-score X` (0-1, needs a scorer) tries the requested chain first, with `--best-of`, then each preset of `rewrite_ladder` (default `["light", "standard"]`) not yet tried. It stops at the first rung where the best run so far scores at or below X; otherwise it returns the best run overall with a `target score not met` warning.

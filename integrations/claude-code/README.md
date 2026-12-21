@@ -32,8 +32,9 @@ The plugin bundles the same skill so a team can install it in one command:
 ```
 
 The marketplace entry is [`.claude-plugin/marketplace.json`](../../.claude-plugin/marketplace.json);
-the plugin lives in [`plugin/`](plugin/) and contains only
-`skills/not-a-bot/SKILL.md`.
+the plugin lives in [`plugin/`](plugin/) and holds a copy of
+[`integrations/skill/not-a-bot`](../skill/not-a-bot/). Edit the skill there,
+then run `scripts/sync-skill.sh`; CI fails when the copy is stale.
 
 ## Project instructions instead of a skill
 

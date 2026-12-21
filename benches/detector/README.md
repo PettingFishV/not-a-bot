@@ -31,7 +31,7 @@ python benches/skill-evals/grade.py benches/skill-evals/runs/<ts> --detector-onl
 
 ## Stdin scorer
 
-`scorer.cmd` (Windows) and `scorer.sh` run the venv python on `detect.py --stdin` with no shell needed. They read UTF-8 from stdin, log to stderr and print `p_ai` (4 decimals) as the last stdout line. Each call reloads the model.
+`scorer.cmd` (Windows) and `scorer.sh` run the venv python on `detect.py --stdin` with no shell needed. They read UTF-8 from stdin, log to stderr and print `p_ai` (4 decimals) as the last stdout line. Each call reloads the model, so `nab` also names a JSON Lines file (`{"text": ...}` per line) with every candidate of a `--best-of` batch in `NOT_A_BOT_SCORER_BATCH`. A scorer that reads it prints `not-a-bot-batch <count>`, then one score per line in file order, from one model load; the bundled scripts do. A scorer that ignores the variable scores the first text from stdin and is called again for each of the others.
 
 ```sh
 echo "some text" | benches/detector/scorer.sh

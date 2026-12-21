@@ -251,7 +251,7 @@ mod tests {
             crate::providers::cli_llm::PRESERVE_KEY.into(),
             serde_json::json!(["`a.php`"]),
         );
-        assert!(build_prompt(&r).ends_with("character for character:\n`a.php`"));
+        assert!(build_prompt(&r).ends_with("inside quotation marks:\n`a.php`"));
     }
 
     #[tokio::test]
