@@ -28,7 +28,7 @@
 | `AUTH_FAILED` | 否 | `refresh_credentials` | 凭据错误或过期 |
 | `NETWORK_ERROR` | 是 | `retry_with_backoff` | DNS、TLS、连接重置 |
 | `TIMEOUT` | 是 | `increase_timeout_and_retry` | 预算耗尽 |
-| `UPSTREAM_ERROR` | 仅 5xx | `retry_later` / `fix_request` | Provider 返回错误状态 |
+| `UPSTREAM_ERROR` | 仅 5xx | `retry_later` / `fix_request` | Provider 返回错误状态，或 `rewrite` 某一跳连续两次给出不可用的回答 |
 | `BAD_RESPONSE` | 否 | `report_bug_or_upgrade` | 响应体不符合预期结构 |
 | `CHAIN_EXHAUSTED` | 否 | `check_credentials_or_network` | 每一跳都失败 |
 | `NO_PROVIDER` | 否 | `configure_a_provider` | 已注册的 Provider 没有一个能服务这次请求 |

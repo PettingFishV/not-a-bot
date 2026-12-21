@@ -1041,13 +1041,16 @@ pub fn ascii_habits(original: &str, text: &str) -> String {
 }
 
 /// Phrases of a model answering that it received no text.
-const REFUSALS: &[&str] = &[
+const NO_TEXT: &[&str] = &[
     "nothing came through",
     "nothing to translate",
     "no text to",
     "text is empty",
     "is empty, so",
-    "paste the",
+    "paste the text",
+    "paste the content",
+    "paste the passage",
+    "paste the source",
     "please provide the text",
     "please share the text",
     "there's no text",
@@ -1055,11 +1058,31 @@ const REFUSALS: &[&str] = &[
     "no content to",
 ];
 
-/// Whether `output` is a "nothing to translate" style answer rather than the
-/// rewrite: it carries a refusal phrase that the `input` does not.
-pub fn looks_like_refusal(input: &str, output: &str) -> bool {
-    let (i, o) = (input.to_lowercase(), output.to_lowercase());
-    REFUSALS.iter().any(|p| o.contains(p) && !i.contains(p))
+/// The phrase that marks `output` as a "nothing to translate" answer rather
+/// than the hop's text. The phrase alone proves little: a document may say it
+/// too, in `original` or, when `input` is in the pivot language, in words no
+/// comparison can match. An output that carries most of the input's facts had
+/// the text, so it is never such an answer.
+pub fn no_text_answer(original: &str, input: &str, output: &str) -> Option<&'static str> {
+    let (r, i, o) = (
+        original.to_lowercase(),
+        input.to_lowercase(),
+        output.to_lowercase(),
+    );
+    let phrase = NO_TEXT
+        .iter()
+        .find(|p| has_phrase(&o, p) && !has_phrase(&i, p) && !has_phrase(&r, p))?;
+    let facts = missing_facts(input, "").len();
+    let kept = facts - missing_facts(input, output).len().min(facts);
+    (facts == 0 || kept * 2 < facts).then_some(*phrase)
+}
+
+/// `phrase` in `text` as whole words: "paste the text" is not in "paste the texture".
+fn has_phrase(text: &str, phrase: &str) -> bool {
+    text.match_indices(phrase).any(|(at, _)| {
+        let edge = |c: Option<char>| !c.is_some_and(char::is_alphanumeric);
+        edge(text[..at].chars().next_back()) && edge(text[at + phrase.len()..].chars().next())
+    })
 }
 
 #[cfg(test)]
@@ -1401,20 +1424,41 @@ mod tests {
     }
 
     #[test]
-    fn refusals_are_spotted_only_when_the_input_lacks_them() {
+    fn no_text_answers_are_spotted_only_when_the_input_lacks_them() {
         let out = "Nothing came through to translate. The space between <<< and >>> is empty.";
-        assert!(looks_like_refusal(
-            "Steps 5 and 6 run after the freeze.",
-            out
-        ));
-        assert!(!looks_like_refusal(
-            "Nothing came through to translate, he said.",
-            out
-        ));
-        assert!(!looks_like_refusal(
-            "Steps 5 and 6 run after the freeze.",
-            "Steps 5 and 6 run later."
-        ));
+        let steps = "Steps 5 and 6 run after the freeze.";
+        assert!(no_text_answer(steps, steps, out).is_some());
+        let said = "Nothing came through to translate, he said.";
+        assert!(no_text_answer(said, said, out).is_none());
+        assert!(no_text_answer(steps, steps, "Steps 5 and 6 run later.").is_none());
+        assert!(no_text_answer("Hi all.", "大家好。", "Please paste the text here.").is_some());
+    }
+
+    #[test]
+    fn a_rewrite_that_mentions_pasting_or_empty_text_is_not_a_no_text_answer() {
+        // The hop back to English: the input is Chinese, so it never holds the phrase.
+        let original =
+            "You must not commit keys to source control or paste them into support tickets.";
+        assert!(no_text_answer(
+            original,
+            "禁止将密钥提交到源代码管理系统，也不要粘贴到支持工单里。",
+            "Don't commit keys to source control, and don't paste them into support tickets either.",
+        )
+        .is_none());
+        // The very phrase, in text that carries the input's facts.
+        assert!(no_text_answer(
+            "Copy the draft into the box on page 3. INV-20481 needs it by 14 May.",
+            "把草稿文字粘贴到第 3 页的框里。INV-20481 在 5 月 14 日前需要它。",
+            "Paste the text into the box on page 3. INV-20481 needs it by 14 May.",
+        )
+        .is_none());
+        // Said by the original in the same words.
+        assert!(no_text_answer(
+            "Show a hint when the text is empty.",
+            "文本为空时显示提示。",
+            "If the text is empty, show a hint.",
+        )
+        .is_none());
     }
 
     #[test]

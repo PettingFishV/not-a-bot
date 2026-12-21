@@ -27,6 +27,8 @@ Documentation history. Application changes are recorded here as well while the p
 ### Fixed
 
 - The drift guard no longer puts source paragraphs back when the rewrite split, merged or reordered them, which repeated content. A put-back that would cost a fact is refused and reported as `drift: check against original ...`.
+- `rewrite` failed with `upstream claude-cli returned 502` on a sound rewrite that said "paste them", because the check for a "please paste the text" answer matched part of a word. It now matches whole phrases and accepts any output that carries the input's facts.
+- A hop that ends in an unusable answer names the hop, the reason and the start of the answer. The code stays `UPSTREAM_ERROR`. A failed CLI call reports its exit code and its own reason ahead of startup warnings.
 - The Claude Code plugin shipped an old skill without the Hemingway step and its scripts.
 - `AGENTS.md` described the presets of 0.2.
 
