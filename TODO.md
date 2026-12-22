@@ -30,6 +30,8 @@ These sites could not be opened from the main development machine, so nobody has
 
 GPTZero called all 32 machine texts 100% AI: 8 AI drafts and 8 each from the skill, `--preset light`, and the skill followed by a local rewrite model. It called all 4 human texts 100% human. Pangram gave the skill and `light` "AI" on the one text tried for each. Low local detector scores did not carry over: one text scored 0.01 on desklib and 100% AI on both sites. Judge a site by GPTZero and Pangram, not by local scores.
 
+These are all AI-drafted scenarios. Text that starts from a person's own message behaves differently: see `benches/external-sites/README.md`.
+
 ### Rules
 
 - Reject a rewrite with a serious error: a wrong number, name, date or amount; a reversed meaning; a dropped deadline, condition or required action; an invented claim or promise. Small losses and changes of tone are fine.
