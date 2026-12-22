@@ -10,7 +10,7 @@ These sites could not be opened from the main development machine, so nobody has
 
 - [ ] QuillBot, Undetectable, StealthWriter, WriteHuman, Walter Writes, Phrasly, HIX, Smodin
 - [ ] BypassGPT, Netus, AIHumanize (`aihumanize.io`), Humanize AI Pro (`humanizeai.pro`), SemiHuman, Wordtune
-- [ ] Paraphraser.io, NoteGPT, Monica, JustDone, Decopy
+- [ ] Paraphraser.io, NoteGPT, Monica, JustDone, Decopy, LanguageTool, Editpad, Humbot, Grubby, `humanize.io`
 
 **Detector sites.** What do they say about the same texts, and is there a free API or request we can call from a script?
 
