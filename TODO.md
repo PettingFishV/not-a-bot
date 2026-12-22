@@ -2,22 +2,30 @@
 
 ## Try the detector and rewriting sites one of our networks blocks
 
-These sites could not be opened from the main development machine, so nobody has tested them. They need a machine on another network. Everything else is being tested on the main machine.
+All sites below were tried from a second network on 2026-12-22 and 2026-12-23, using free sign-ups. Results are in `benches/external-sites/README.md`. **No site qualifies for `nab`.**
 
 **Goal:** find free sites that help lower AI-detector scores. "Free" means usable after a free sign-up, with no payment.
 
 **Rewriting sites (try first).** Does the output pass a detector?
 
-- [ ] QuillBot, Undetectable, StealthWriter, WriteHuman, Walter Writes, Phrasly, HIX, Smodin
-- [ ] BypassGPT, Netus, AIHumanize (`aihumanize.io`), Humanize AI Pro (`humanizeai.pro`), SemiHuman, Wordtune
-- [ ] Paraphraser.io, NoteGPT, Monica, JustDone, Decopy, LanguageTool, Editpad, Humbot, Grubby, `humanize.io`
+
+- [x] Undetectable, Netus, NoteGPT, SemiHuman, `humanize.io`: AI drafts still score as AI
+- [x] Humanize AI Pro, AIHumanize, Walter Writes, Decopy, JustDone, HIX, Phrasly, Monica, StealthWriter: rejected for serious errors
+- [x] WriteHuman: best wording, but Originality still calls `h07` and `h11` AI; the 3 free requests are used up
+- [ ] Optional: score the saved WriteHuman outputs on Pangram (6 of the 20 daily credits)
+- [x] QuillBot: free output stops at 125 words, so only `mail20` fits; it passed GPTZero
+- [x] Quota too small for one test text: Wordtune, LanguageTool, BypassGPT
+- [x] Behind payment or a CAPTCHA: Smodin, Grubby, Paraphraser.io, Humbot
+- Editpad is gone (redirects to iLoveNote)
 
 **Detector sites.** What do they say about the same texts, and is there a free API or request we can call from a script?
 
-- [ ] Copyleaks, ZeroGPT, Sapling (free API key), Winston (free API key), Originality
-- [ ] Grammarly, Writer, isgen, ContentDetector.ai
-- [ ] Hive (`hivemoderation.com`) and Fast-DetectGPT (`fastdetect.net`): the connection failed, cause not confirmed
-- [ ] Detector demos on Hugging Face Spaces (`*.hf.space`)
+- [x] ZeroGPT, Sapling, isgen: passed the 2 human texts, browser only
+- [x] Hugging Face RADAR: scriptable, but calls AI drafts human
+- [x] Copyleaks, Originality, Winston, Grammarly: told the 2 human texts from the AI ones, though Winston gave `homebrew5` only 63% human; free quotas are small
+- [ ] Fast-DetectGPT (`fastdetect.net`): TCP connect to 443 still fails on 2026-12-23; retry if it comes back
+- [x] Winston: has a REST API with 2,000 free credits and no card (`dev.gowinston.ai`); not called yet
+- Gone or no text tool: Writer, ContentDetector.ai, Hive (demo is image, video and audio only)
 
 ### How to test
 
