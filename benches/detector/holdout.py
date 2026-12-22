@@ -6,10 +6,12 @@ result only counts if a detector that took no part in it agrees.
 
 Usage: .venv/bin/python holdout.py --batch rows.jsonl --out scored.jsonl [--model fakespot]
        echo text | .venv/bin/python holdout.py --stdin [--model hc3]   # last stdout line = p_ai
+TROPA_MODEL=<dir> loads tropa from a local copy instead of the Hugging Face id.
 Rows need a "text" field; every other field is copied through, plus "p_ai" and "detector".
 """
 import argparse, json, os, re, sys
 from html import unescape
+from types import SimpleNamespace
 
 MODELS = {
     # name: (repo, index of the AI label)
@@ -21,6 +23,9 @@ MODELS = {
     "e5raid": ("MayZhou/e5-small-lora-ai-generated-detector", 1),
     # RoBERTa-base on HC3 (ChatGPT, 2023). Scores every corpus source as human; kept only as a record.
     "hc3": ("Hello-SimpleAI/chatgpt-detector-roberta", 1),
+    # DeBERTa-v3-large fine-tuned from desklib (so desklib is not independent of it), Apache-2.0.
+    # Four classes, 0 = human: p_ai = 1 - P(human).
+    "tropa": ("wasitaigeneratedcom/tropa-mini-ai-text-detector", 0),
 }
 
 
@@ -45,18 +50,47 @@ def clean_text(t):
     return re.sub(" +", " ", t).strip()
 
 
+def load_tropa(path):
+    """The model's custom head (mean pooling, linear layer), which no Auto class loads."""
+    import torch.nn as nn
+    from transformers import AutoConfig, AutoModel, PreTrainedModel
+
+    class TropaModel(PreTrainedModel):
+        config_class = AutoConfig
+
+        def __init__(self, config):
+            super().__init__(config)
+            self.model = AutoModel.from_config(config)
+            self.classifier = nn.Linear(config.hidden_size, config.detector_num_labels)
+            self.init_weights()
+
+        def forward(self, input_ids, attention_mask=None, **kwargs):
+            hidden = self.model(input_ids, attention_mask=attention_mask)[0]
+            mask = attention_mask.unsqueeze(-1).float()
+            return SimpleNamespace(logits=self.classifier((hidden * mask).sum(1) / mask.sum(1)))
+
+    return TropaModel.from_pretrained(path)
+
+
 def scorer(name):
     import torch
     from transformers import AutoTokenizer, AutoModelForSequenceClassification
     dev = torch.device("cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu")
-    tok = AutoTokenizer.from_pretrained(MODELS[name][0])
-    model = AutoModelForSequenceClassification.from_pretrained(MODELS[name][0]).to(dev).eval()
+    repo, label = MODELS[name]
+    if name == "tropa":
+        repo = os.environ.get("TROPA_MODEL") or repo
+        load, max_len = load_tropa, 768
+    else:
+        load, max_len = AutoModelForSequenceClassification.from_pretrained, 512
+    tok = AutoTokenizer.from_pretrained(repo)
+    model = load(repo).to(dev).eval()
 
     def score(text):
-        enc = tok(clean_text(text) if name == "fakespot" else text, truncation=True, max_length=512,
+        enc = tok(clean_text(text) if name == "fakespot" else text, truncation=True, max_length=max_len,
                   return_tensors="pt").to(dev)
         with torch.no_grad():
-            return round(torch.softmax(model(**enc).logits, dim=-1)[0, MODELS[name][1]].item(), 4)
+            p = torch.softmax(model(**enc).logits, dim=-1)[0, label].item()
+        return round(1 - p if name == "tropa" else p, 4)
     return score
 
 

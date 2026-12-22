@@ -43,7 +43,7 @@ The round trip keeps the source's register: casual or dictated text stays lowerc
 
 Other options: `--depth 1-3` (machine translation only, no repair hop; a third hop loses more facts than it gains), `--chain "<[engine:]lang,...>"`, `--pivot <lang>` (default: Chinese for non-Chinese text, English for Chinese text; `--pivot ja` keeps more grammar, better for precise technical English). First match wins in the order preset, depth, chain, pivot.
 
-Scoring is for tuning presets, not live requests, because a local detector loads a model on every call. Pass `--scorer "<command>"` (text on stdin, a 0-1 score on the last stdout line, higher = more AI-like), `--best-of 1-5`, `--target-score 0-1` or `--preset strong` only when the user asks for a scored run, and report the score with the detector's name. `benches/detector/` has one.
+Scoring is for tuning presets, not live requests, because a local detector loads a model on every call. Pass `--scorer "<command>"` (text on stdin, a 0-1 score on the last stdout line, higher = more AI-like), `--best-of 1-5`, `--target-score 0-1` or `--preset strong` only when the user asks for a scored run, and report the score with the detector's name. `benches/detector/` has them; use `scorer-e5raid.sh`. `scorer-tropa.sh` also works (1.6 GB model), but in a 6-text comparison its picks scored higher on desklib (0.72 against 0.55, same facts lost), and it is fine-tuned from desklib, so desklib cannot check it independently.
 
 ### Skill pass or round trip
 

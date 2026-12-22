@@ -46,4 +46,26 @@ nab rewrite "<text>" --from en --preset standard --scorer benches/detector/score
 nab rewrite --from en --preset strong --scorer benches/detector/scorer-e5raid.sh < draft.md
 ```
 
+### tropa-mini as selector
+
+`scorer-tropa.sh` and `scorer-tropa.cmd` run `holdout.py --model tropa`: `wasitaigeneratedcom/tropa-mini-ai-text-detector` (Apache-2.0, about 1.6 GB, max 768 tokens, about 2.7 GB peak memory on macOS). The score is 1 - P(human) over its four classes. To load a local copy of the model folder, set `TROPA_MODEL` to its path.
+
+```sh
+nab rewrite --from en --preset strong --scorer benches/detector/scorer-tropa.sh < draft.md
+```
+
+tropa-mini is fine-tuned from desklib (its model card and NOTICE say so), so desklib is not a held-out check on text that tropa selected.
+
+It is not the recommended selector. On 6 AI-written workplace texts, 5 `standard` candidates each (`claude-cli`, Sonnet, one run), each scorer picked from the same candidates with the rule `strong` uses:
+
+| Set | desklib P(AI), mean | texts over 0.5 | lost fact tokens (`missingFacts`) | quotes verbatim | selector's own score, mean |
+| --- | --- | --- | --- | --- | --- |
+| e5raid picks | 0.55 | 4/6 | 1 | 1/1 | e5raid 0.78 |
+| tropa picks | 0.72 | 5/6 | 1 | 1/1 | tropa 0.34 |
+| First run of each text (no selection) | 0.73 | 5/6 | 1 | 1/1 | - |
+
+The two picked the same candidate for 2 of the 6 texts, and two texts account for the desklib gap. Six texts is a small sample.
+
+On human-written text tropa rarely raises a false alarm. Share of 40 pre-2021 commit messages scored over 0.5: tropa 0/40, desklib 1/40, fakespot 1/40, e5raid 30/40. AUROC against those messages, `standard` output: tropa 0.96, desklib 0.80, e5raid 0.80; skill-pass output: desklib 0.99, tropa 0.96, e5raid 0.91. The human control is commit messages, a different genre from the workplace texts, so these figures do not show how the detectors treat human workplace writing.
+
 If `detector-human.jsonl` (same format) sits in a run directory, `grade.py` adds a `human-control` row. Keep human-written control texts outside the repo and commit only scores.
