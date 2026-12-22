@@ -21,9 +21,9 @@ These sites could not be opened from the main development machine, so nobody has
 
 ### How to test
 
-1. Use `benches/external-sites/texts.json`. Keys are `src/*` (AI draft), `skill/*` (our skill's rewrite) and `human/*` (public commit messages from before 2021).
-2. Detector site: run `human/homebrew2`, `human/homebrew5`, `src/h07`, `skill/h07`, `src/h11`, `skill/h11`. Drop the site if it calls the human texts AI.
-3. Rewriting site: feed it `skill/h07`, `skill/h11` and `skill/h04`, then check the output on GPTZero and Pangram.
+1. Use `benches/external-sites/texts.json`. Keys are `src/*` (AI draft), `skill/*` (our skill's rewrite), `human/*` (public commit messages from before 2021, and two public Enron emails) and `from-human/*` (Sonnet with our skill, writing from notes on the matching `human/*` text).
+2. Detector site: run `human/homebrew2`, `human/homebrew5`, `src/h07`, `skill/h07`, `src/h11`, `skill/h11`, then all three `from-human/*`. Drop the site if it calls the human texts AI.
+3. Rewriting site: feed it `skill/h07`, `skill/h11` and `skill/h04`, plus `from-human/mail20` (GPTZero: 95% mixed) and `from-human/mail5` (36% AI), then check the output on GPTZero and Pangram.
 4. Record for each site: scores, free quota, login needed or not, CAPTCHA or not, and the request behind the button if a script can call it.
 
 ### Baseline to beat (2026-12-22)
