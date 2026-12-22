@@ -2,6 +2,12 @@
 
 文档修订历史。1.0 之前，应用变更也记录在此。
 
+## 未发布
+
+### 新增
+
+- 打分器脚本 `benches/detector/scorer-tropa.sh` 和 `scorer-tropa.cmd`：stdin 打分器，通过 `benches/detector/holdout.py --model tropa` 使用 `wasitaigeneratedcom/tropa-mini-ai-text-detector`（Apache-2.0），支持批量协议。`TROPA_MODEL` 可指向本地副本。推荐的选择器仍是 e5raid：6 篇文本上 e5raid 挑出的结果 desklib 均分 0.55，tropa 挑出的是 0.72，事实丢失相同。tropa-mini 是从 desklib 微调出来的。
+
 ## 0.5.0 — 2026-12-22
 
 ### 新增

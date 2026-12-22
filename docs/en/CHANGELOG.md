@@ -2,6 +2,12 @@
 
 Documentation history. Application changes are recorded here as well while the project is pre-1.0.
 
+## Unreleased
+
+### Added
+
+- Scorer scripts `benches/detector/scorer-tropa.sh` and `scorer-tropa.cmd`: a stdin scorer that uses `wasitaigeneratedcom/tropa-mini-ai-text-detector` (Apache-2.0) through `benches/detector/holdout.py --model tropa`, with the batch protocol. `TROPA_MODEL` points it at a local copy. e5raid stays the recommended selector: on 6 texts its picks averaged 0.55 on desklib against 0.72 for tropa's, with the same facts lost. tropa-mini is fine-tuned from desklib.
+
 ## 0.5.0 — 2026-12-22
 
 ### Added
