@@ -1,0 +1,91 @@
+{
+  "notes": {
+    "aeslc-14": "- Alert: host of your Outlook mail faces planned downtime this evening\n- Email access lost temporarily, from any point past 8pm\n- Disruption could last to 12 a.m., by which time all upkeep on server is finished\n- OWA (Outlook Web Access) likewise down for that period\n- Blackberry holders: messages might arrive a few minutes late\n- Queries: phone Resolution Center, x31411",
+    "aeslc-30": "- Forwarded note, sender: Kevin Sweeney\n- Addressee: Sally\n- Follows prior-day talk between them\n- Contains roster of EGM staff sought for rehire\n- Sally to apply it to budget revisions\n- Rationale memo due from writer before midday today\n- #1: Bill Kasemervisz, role Manager\n- #2: Marilyn Schoppe, role Staff\n- #3: Tara Bryce, Staff/Specialist\n- #4: Paula Lacour, Staff/Specialist\n- #5: Elizabeth Hernandez, Sr. Specialist\n- #6: Linda Ewing, Specialist\n- Closes with thanks",
+    "aeslc-49": "- Sender requested a recent recruit to put forward acquaintances worth weighing as hires\n- Recruit's reply is below/included\n- Tony Vasut had also phoned her seeking the same roster\n- Question: is Tony looped into our risk staff recruiting blitz?\n- Or is he on a separate project?\n- Sender hasn't yet closely examined the names or Shona's remarks\n- Forwarding them anyway so they feed into our push\n- Signed: Sally",
+    "aeslc-66": "- Management Committee now formed; Enron Executive Committee being scrapped\n- Old format: Executive Committee met weekly with some of Enron's Managing Directors\n- Replacement: quarterly sessions attended by every Enron Managing Director\n- Aim: broader sharing of info + opinions\n- Also allows deeper talks on firm's prospects + hurdles\n- Management Committee members still gather Mondays, 11:00 a.m. Houston time",
+    "aeslc-97": "- ect.enron.com, ei.enron.com, ees.enron.com mail domains: retiring by COB Fri, Jan 18th\n- Message serves as reminder of this\n- Users of name@ect.enron.com, name@ei.enron.com or name@ees.enron.com: must tell contacts to write to firstname.lastname@enron.com\n- Change = initial stage of multiple toward uniform firstname.lastname@enron.com addresses for all\n- Queries on this notice: mail enron.messaging.administration@enron.com\n- Thanks given for taking part, cooperating, backing\n- Sender: Enron Messaging Administration"
+  },
+  "scans": {
+    "human/aeslc-14": {
+      "pangram": "human",
+      "text": "This is a notice to inform you that the server where your Outlook mailbox resides is scheduled for an outage tonight.\nYour mailbox will be temporarily unavailable starting anytime after 8pm and may continue to be unavailable until 12 a.m., when all server maintenance work have been completed.\nOutlook Web Access (OWA) will also be unavailable during this time.\nBlackberry users:  Message delivery may be delayed for a few minutes.\nIf you have any questions, please call the Resolution Center at x31411."
+    },
+    "plain/aeslc-14": {
+      "pangram": "human",
+      "text": "Subject: Planned Downtime This Evening: Outlook Email and OWA\n\nHello,\n\nThe host of your Outlook mail faces planned downtime this evening. You will temporarily lose email access from any point past 8pm. The disruption could last to 12 a.m., by which time all upkeep on the server is finished.\n\nOWA (Outlook Web Access) will likewise be down for that period.\n\nIf you are a Blackberry holder, messages might arrive a few minutes late.\n\nIf you have any queries, please phone the Resolution Center at x31411.\n\nThank you"
+    },
+    "skill/aeslc-14": {
+      "pangram": "human",
+      "text": "Subject: Planned email server downtime this evening\n\nHi all,\n\nThe server that hosts your Outlook mail has planned downtime this evening. You will temporarily lose access to email from any point after 8pm. The disruption could last until 12 a.m., by which time all server upkeep will be finished.\n\nOutlook Web Access (OWA) will also be unavailable during this period. If you use a BlackBerry, messages might arrive a few minutes late.\n\nIf you have any questions, please phone the Resolution Center on x31411."
+    },
+    "human/aeslc-30": {
+      "pangram": "human",
+      "text": "Please see the below message from Kevin Sweeney.\nSally  Per our conversation yesterday, below is a list of EGM employees that we would like to reinstate.\nPlease use this for changes to the budget and I will provide a justification memo by lunch time today.\n1.)\nBill Kasemervisz - Manager  2.)\nMarilyn Schoppe - Staff  3.)\nTara Bryce - Staff or Specialist 4.)\nPaula Lacour - Staff or Specialist  5.)\nElizabeth Hernandez - Sr.\nSpecialist   6.)\nLinda Ewing - Specialist   Thanks"
+    },
+    "plain/aeslc-30": {
+      "pangram": "human",
+      "text": "Subject: EGM Staff Sought for Rehire, for Budget Revisions\n\nSally,\n\nFollowing our talk yesterday, here is the roster of EGM staff sought for rehire. Please apply it to the budget revisions.\n\n1. Bill Kasemervisz, Manager\n2. Marilyn Schoppe, Staff\n3. Tara Bryce, Staff/Specialist\n4. Paula Lacour, Staff/Specialist\n5. Elizabeth Hernandez, Sr. Specialist\n6. Linda Ewing, Specialist\n\nI owe a rationale memo before midday today.\n\nThanks,\nKevin Sweeney"
+    },
+    "skill/aeslc-30": {
+      "pangram": "human",
+      "text": "Subject: EGM staff for rehire: roster for budget revisions\n\nSally,\n\nFollowing our talk yesterday, here is the roster of EGM staff sought for rehire, for you to apply to the budget revisions:\n\n1. Bill Kasemervisz, Manager\n2. Marilyn Schoppe, Staff\n3. Tara Bryce, Staff/Specialist\n4. Paula Lacour, Staff/Specialist\n5. Elizabeth Hernandez, Sr. Specialist\n6. Linda Ewing, Specialist\n\nI owe you the rationale memo before midday today.\n\nThanks,\nKevin Sweeney"
+    },
+    "human/aeslc-49": {
+      "pangram": "human",
+      "text": "I asked my new hire to suggest names of people that she knows that would be  good for to consider hiring.\nHere is her response.\nTony Vasut had called  her and asked for this list as well.\nDo you have him keyed in on our blitz  effort for hiring of risk personnel?\nOr is he working on some other  initiative?\nI have not reviewed the names nor Shona's comments in detail  yet, but I wanted to pass these along for inclusion in our efforts.\n--Sally"
+    },
+    "plain/aeslc-49": {
+      "pangram": "48% AI",
+      "text": "Subject: Names for our risk staff recruiting blitz\n\nHi,\n\nI asked one of our recent recruits to put forward acquaintances we might consider as hires, and her reply is included below. She mentioned that Tony Vasut had also phoned her looking for the same list.\n\nIs Tony looped into our risk staff recruiting blitz, or is he working on a separate project?\n\nI haven't yet looked closely at the names or at Shona's remarks, but I'm forwarding them anyway so they can feed into our push.\n\nThanks,\nSally"
+    },
+    "skill/aeslc-49": {
+      "pangram": "89% AI",
+      "text": "Subject: Is Tony part of our risk recruiting blitz?\n\nHi,\n\nIs Tony looped into our risk staff recruiting blitz, or is he working on a separate project?\n\nI asked a recent recruit to put forward acquaintances worth weighing as hires, and her reply is below. Tony Vasut had also phoned her asking for the same list.\n\nI haven't looked closely at the names or Shona's remarks yet, but I'm forwarding them anyway so they feed into our push.\n\nSally"
+    },
+    "skill2/aeslc-49": {
+      "pangram": "38% AI",
+      "text": "Subject: Is Tony Vasut part of our risk recruiting push?\n\nHi,\n\nIs Tony Vasut looped into our recruiting blitz for risk staff, or is he working on a separate project?\n\nI asked a recent recruit to suggest people she knows who would be worth considering as hires, and her reply is below. Tony had also phoned her asking for the same list.\n\nI haven't looked closely at the names or Shona's comments yet, but I'm forwarding them so they can feed into our push.\n\nSally"
+    },
+    "no_intro/aeslc-49": {
+      "pangram": "50% AI",
+      "text": "Subject: Shona's suggested hires and Tony Vasut\n\nHi,\n\nI asked Shona, a recent recruit, to put forward acquaintances we should consider hiring, and her reply is below. Tony Vasut had also phoned her asking for the same list of names.\n\nIs Tony looped into our recruiting blitz for risk staff, or is he working on a separate project?\n\nI haven't yet looked closely at the names or Shona's remarks, but I'm forwarding them anyway so they can feed into our push.\n\nSally"
+    },
+    "no_invariants/aeslc-49": {
+      "pangram": "48% AI",
+      "text": "Subject: Recruit suggestions for our risk staff hiring push\n\nHi,\n\nI asked a recent recruit to put forward acquaintances we should consider hiring, and her reply is below. She mentioned that Tony Vasut had also phoned her asking for the same list.\n\nIs Tony looped into our risk staff recruiting blitz, or is he working on a separate project?\n\nI haven't looked closely at the names or Shona's remarks yet, but I'm forwarding them now so they can feed into our push.\n\nSally"
+    },
+    "no_process/aeslc-49": {
+      "pangram": "36% AI",
+      "text": "Subject: Is Tony part of our risk recruiting push?\n\nDo you know whether Tony Vasut is looped into our recruiting blitz for risk staff, or is he working on a separate project?\n\nI asked a recent recruit to put forward people she knows who might be worth considering as hires, and her reply is below. Tony had also phoned her asking for the same list.\n\nI haven't looked closely at the names or Shona's comments yet, but I'm forwarding them anyway so they feed into our push.\n\nSally"
+    },
+    "no_how/aeslc-49": {
+      "pangram": "human",
+      "text": "Subject: Shona's hiring suggestions, and a question about Tony Vasut\n\nHi,\n\nI asked Shona, one of our recent recruits, to suggest people she knows who might be worth considering as hires. Her reply is below.\n\nShe mentioned that Tony Vasut had also phoned her asking for the same list of names. Is Tony looped into our risk staff recruiting blitz, or is he working on a separate project?\n\nI haven't looked closely at the names or Shona's comments yet, but I'm forwarding them now so they can feed into our push.\n\nSally"
+    },
+    "no_register/aeslc-49": {
+      "pangram": "human",
+      "text": "Subject: Is Tony part of our risk recruiting push?\n\nHi,\n\nIs Tony Vasut looped into our risk staff recruiting blitz, or is he working on a separate project? I ask because he had also phoned our recent recruit, looking for the same list of names I requested from her: people she knows who are worth considering as hires.\n\nHer reply is below. I haven't looked closely at the names or Shona's comments yet, but I'm forwarding them anyway so they can feed into our push.\n\nSally"
+    },
+    "plain/aeslc-66": {
+      "pangram": "mixed",
+      "text": "Subject: New Management Committee and Quarterly Managing Director Sessions\n\nAll,\n\nA Management Committee has now been formed, and the Enron Executive Committee is being scrapped.\n\nUnder the old format, the Executive Committee met weekly with some of Enron's Managing Directors. It is being replaced by quarterly sessions attended by every Enron Managing Director.\n\nThe aim is broader sharing of information and opinions. These sessions will also allow deeper talks on the firm's prospects and hurdles.\n\nManagement Committee members will still gather Mondays at 11:00 a.m. Houston time."
+    },
+    "skill/aeslc-66": {
+      "pangram": "48% AI",
+      "text": "Subject: New Management Committee and quarterly Managing Director sessions\n\nAll,\n\nWe have now formed a Management Committee, and the Enron Executive Committee is being scrapped.\n\nUnder the old format, the Executive Committee met weekly with some of Enron's Managing Directors. In its place, we will hold quarterly sessions attended by every Enron Managing Director. The aim is to share information and opinions more broadly. These sessions will also allow deeper discussion of the firm's prospects and hurdles.\n\nManagement Committee members will still gather on Mondays at 11:00 a.m. Houston time.\n\nRegards,"
+    },
+    "no_how/aeslc-66": {
+      "pangram": "human",
+      "text": "**Subject: Management Committee formed; quarterly Managing Director sessions to replace Executive Committee**\n\nAll,\n\nWe have now formed a Management Committee, and the Enron Executive Committee is being scrapped.\n\nUnder the old format, the Executive Committee met weekly with some of Enron's Managing Directors. It will be replaced by quarterly sessions attended by every Enron Managing Director. The aim is to share information and opinions more broadly. The sessions will also allow deeper talks on the firm's prospects and hurdles.\n\nManagement Committee members will still gather on Mondays at 11:00 a.m. Houston time."
+    },
+    "no_register/aeslc-66": {
+      "pangram": "mixed",
+      "text": "Subject: Management Committee replaces the Enron Executive Committee\n\nWe have now formed a Management Committee and are scrapping the Enron Executive Committee.\n\nUnder the old format, the Executive Committee met weekly with some of Enron's Managing Directors. In its place, we will hold quarterly sessions attended by every Enron Managing Director. The aim is to share information and opinions more broadly, and the sessions also allow deeper talks on the firm's prospects and hurdles.\n\nManagement Committee members will still gather Mondays at 11:00 a.m. Houston time."
+    },
+    "skill/aeslc-97": {
+      "pangram": "human",
+      "text": "Subject: Reminder: ect.enron.com, ei.enron.com and ees.enron.com domains retire by COB Friday, Jan 18th\n\nHello,\n\nThis is a reminder that the ect.enron.com, ei.enron.com and ees.enron.com mail domains will be retired by COB Friday, Jan 18th.\n\nIf you use a name@ect.enron.com, name@ei.enron.com or name@ees.enron.com address, you must tell your contacts to write to you at firstname.lastname@enron.com.\n\nThis change is the initial stage of several toward uniform firstname.lastname@enron.com addresses for everyone.\n\nIf you have any questions about this notice, please email enron.messaging.administration@enron.com.\n\nThank you for your participation, cooperation and support.\n\nEnron Messaging Administration"
+    }
+  }
+}
