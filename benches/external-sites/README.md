@@ -27,6 +27,27 @@ Scores are GPTZero's AI / mixed / human percentages, one run per text.
 - Three of the human sources are old public emails and commits that GPTZero may have trained on. The other two are forum comments from November and December 2026.
 - The notes were written in deliberately different words, which left some odd phrasing. That may have helped the score.
 
+# Pangram on emails written from human notes, by skill rule group (2026-12-23)
+
+Real public emails (AESLC, 81 to 85 words) were turned into notes, and Sonnet wrote each email back from the notes. The skill arms use `SKILL.md` alone; each `no_*` arm drops one group of its sections. Every scan came back marked "short text, less accurate". Texts and scores are in `pangram-rule-groups.json`. "Mixed" means only the label was read.
+
+| Arm | `aeslc-14` | `aeslc-30` | `aeslc-49` | `aeslc-66` | `aeslc-97` |
+|---|---|---|---|---|---|
+| human original | human | human | human | - | - |
+| plain prompt | human | human | 48% AI | mixed | - |
+| full skill | human | human | 89% AI, 38% AI (two samples) | 48% AI | human |
+| no opening section | - | - | 50% AI | - | - |
+| no Invariants | - | - | 48% AI | - | - |
+| no Process | - | - | 36% AI | - | - |
+| no Register, no Leave alone | - | - | human | mixed | - |
+| no "How to write it" | - | - | human | human | - |
+
+- The skill and the plain prompt land in the same place: both pass on `aeslc-14` and `aeslc-30`, both are flagged on `aeslc-49` and `aeslc-66`.
+- "How to write it" is the only group whose removal passed on both flagged texts. That is a lead, not a result: two samples of the same skill prompt on `aeslc-49` differ by 51 points.
+- Dropping it also cost quality: the `aeslc-49` email says Shona is the recruit, which the notes do not state, and the `aeslc-66` subject line is in bold.
+- No rule was changed. The next test is full skill against no "How to write it" on new texts, two samples each.
+- The GPTZero gap from 2026-12-22 (54% against 0% AI) was not retested: the monthly quota was used up.
+
 # Free rewriting and detector sites (2026-12-22 and 2026-12-23)
 
 No free site passes on all three AI drafts (`h07`, `h11`, `h04`). WriteHuman `h04` is the only rewrite of an AI draft that passed every detector it was run on, and it has no GPTZero or Pangram score. The two short emails, which started from a person's text, are easier: some sites moved them to human.
