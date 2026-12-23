@@ -810,7 +810,9 @@ mod tests {
                 ("run#5", 0.6),
             ]);
             let started = tokio::time::Instant::now();
-            let out = search(&r, &settings, Some(&s), &NoCheck, run).await.unwrap();
+            let out = search(&r, &settings, Some(&s), &NoCheck, run)
+                .await
+                .unwrap();
             assert_eq!(out.response.text, "run#1", "limit {limit}");
             assert_eq!(out.response.candidates[4].score, Some(0.6));
             assert_eq!(peak.load(SeqCst), limit);
@@ -994,9 +996,15 @@ fi
             ..Default::default()
         };
         let s = scorer(&[("standard#1", 0.5), ("light#1", 0.4)]);
-        search(&r, &settings, Some(&s), &NoCheck, runner(calls.clone(), &[]))
-            .await
-            .unwrap();
+        search(
+            &r,
+            &settings,
+            Some(&s),
+            &NoCheck,
+            runner(calls.clone(), &[]),
+        )
+        .await
+        .unwrap();
         assert_eq!(*calls.lock().unwrap(), vec!["standard", "light"]);
     }
 

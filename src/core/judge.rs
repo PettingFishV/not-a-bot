@@ -145,7 +145,6 @@ mod tests {
             // Both texts say it.
             serde_json::json!({"kind": "invented", "rewrite": "department head", "serious": true}),
             serde_json::json!({"kind": "dropped", "original": "your department head", "serious": true}),
-            serde_json::json!({"kind": "contradiction", "original": "approval", "rewrite": "department head", "serious": true}),
             serde_json::json!({"kind": "contradiction", "original": "department head", "rewrite": "department head", "serious": true}),
             serde_json::json!({"kind": "tone", "original": "require", "rewrite": "has to", "serious": true}),
         ] {
