@@ -74,15 +74,9 @@ pub struct RewriteRequest {
     pub metadata: BTreeMap<String, serde_json::Value>,
     /// Detector command: reads the candidate on stdin and prints a score in
     /// [0,1] (higher = more AI-like) as its last line. Split into program and
-    /// args without a shell. A list asks several detectors, which weigh the
-    /// same in the choice. Overrides the configured `rewrite_scorer`.
-    #[serde(
-        default,
-        deserialize_with = "one_or_many",
-        skip_serializing_if = "Vec::is_empty"
-    )]
-    #[schemars(with = "Option<OneOrMany>")]
-    pub scorer: Vec<String>,
+    /// args without a shell. Overrides the configured `rewrite_scorer`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scorer: Option<String>,
     /// Independent runs of the planned chain (1-10); above 1 needs a scorer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub best_of: Option<u8>,
@@ -92,51 +86,19 @@ pub struct RewriteRequest {
     pub target_score: Option<f64>,
 }
 
-/// `"a"` or `["a", "b"]`.
-#[derive(Deserialize, JsonSchema)]
-#[serde(untagged)]
-pub enum OneOrMany {
-    One(String),
-    Many(Vec<String>),
-}
-
-/// Reads [`OneOrMany`] (or null) as a list, without blank entries.
-pub fn one_or_many<'de, D>(d: D) -> std::result::Result<Vec<String>, D::Error>
-where
-    D: serde::Deserializer<'de>,
-{
-    let list = match Option::<OneOrMany>::deserialize(d)? {
-        None => Vec::new(),
-        Some(OneOrMany::One(s)) => vec![s],
-        Some(OneOrMany::Many(v)) => v,
-    };
-    Ok(list.into_iter().filter(|s| !s.trim().is_empty()).collect())
-}
-
 /// One finished run of a round trip, as scored for selection.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Candidate {
     /// Preset name or comma-joined chain that produced it.
     pub preset_or_chain: String,
-    /// Highest score any detector gave; `null` when none scored it.
+    /// `null` when no scorer ran or the scorer failed.
     pub score: Option<f64>,
-    /// Score per detector, in the order they were given.
-    pub scores: Vec<DetectorScore>,
     /// Number of facts the candidate lost.
     pub missing_facts: usize,
     /// Meaning errors that rejected it, empty when it passed. `null` when it
     /// was not checked: runs are checked best first until one passes.
     pub rejected: Option<Vec<String>>,
-}
-
-/// What one detector said about one candidate.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct DetectorScore {
-    pub scorer: String,
-    /// `null` when the detector failed.
-    pub score: Option<f64>,
 }
 
 /// One translation step of a round trip.
@@ -207,11 +169,10 @@ pub struct RewriteResponse {
     pub chars: Option<usize>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub warnings: Vec<String>,
-    /// Detector score of the returned text, the highest when several scored it;
-    /// `null` without a usable scorer.
+    /// Detector score of the returned text; `null` without a usable scorer.
     #[serde(default)]
     pub score: Option<f64>,
-    /// Scorer program names (no arguments), comma-joined, when configured.
+    /// Scorer program name (no arguments) when one was configured.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub scorer: Option<String>,
     /// Every run, in order, when more than one ran. Texts are not included.
@@ -294,18 +255,6 @@ pub struct ErrorResponse {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn a_request_takes_one_scorer_or_a_list() {
-        let read = |scorer: &str| {
-            serde_json::from_str::<RewriteRequest>(&format!(r#"{{"text":"hi","scorer":{scorer}}}"#))
-                .map(|r| r.scorer)
-        };
-        assert_eq!(read(r#""a --x""#).unwrap(), ["a --x"]);
-        assert_eq!(read(r#"["a", "b"]"#).unwrap(), ["a", "b"]);
-        assert!(read("null").unwrap().is_empty());
-        assert!(read("3").is_err());
-    }
 
     #[test]
     fn request_uses_camel_case_and_defaults() {

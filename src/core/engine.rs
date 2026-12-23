@@ -325,38 +325,38 @@ impl Engine {
         Err(ChainFailure { error, attempts })
     }
 
-    /// Round trip with the request's scoring options: the scorer commands
-    /// come from the request, else the configured `rewrite_scorer`.
+    /// Round trip with the request's scoring options: the scorer command
+    /// comes from the request, else the configured `rewrite_scorer`.
     pub async fn rewrite(&self, req: &RewriteRequest) -> Result<RewriteOutcome> {
         use crate::core::scoring::{CommandScorer, Scorer};
-        let own: Vec<&String> = req.scorer.iter().filter(|s| !s.trim().is_empty()).collect();
-        let commands = if own.is_empty() {
-            self.settings.rewrite_scorer.iter().collect()
-        } else {
-            own
-        };
+        let command = req
+            .scorer
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string)
+            .or_else(|| self.settings.rewrite_scorer());
         // Local detectors load a model per call (10+ s on CPU), so the scorer
         // gets the same kind of floor as the local agent CLIs.
         let timeout_ms = req
             .timeout_ms
             .unwrap_or_else(|| self.settings.timeout().as_millis() as u64)
             .max(SCORER_TIMEOUT_FLOOR_MS);
-        let scorers = commands
-            .into_iter()
-            .map(|c| CommandScorer::parse(c, timeout_ms))
-            .collect::<Result<Vec<_>>>()?;
-        let scorers: Vec<&dyn Scorer> = scorers.iter().map(|s| s as &dyn Scorer).collect();
-        self.rewrite_scored(req, &scorers).await
+        let scorer = command
+            .map(|c| CommandScorer::parse(&c, timeout_ms))
+            .transpose()?;
+        self.rewrite_scored(req, scorer.as_ref().map(|s| s as &dyn Scorer))
+            .await
     }
 
-    /// Round trip scored by `scorers`: `bestOf` runs per rung, meaning first,
+    /// Round trip scored by `scorer`: `bestOf` runs per rung, meaning first,
     /// then facts, then lowest score; `targetScore` climbs the configured ladder.
     pub async fn rewrite_scored(
         &self,
         req: &RewriteRequest,
-        scorers: &[&dyn crate::core::scoring::Scorer],
+        scorer: Option<&dyn crate::core::scoring::Scorer>,
     ) -> Result<RewriteOutcome> {
-        crate::core::scoring::search(req, &self.settings, scorers, self, |r| async move {
+        crate::core::scoring::search(req, &self.settings, scorer, self, |r| async move {
             self.rewrite_once(&r).await
         })
         .await
@@ -1696,7 +1696,7 @@ mod tests {
             timeout_ms: None,
             idempotency_key: Some("rt-1".into()),
             metadata: Default::default(),
-            scorer: Vec::new(),
+            scorer: None,
             best_of: None,
             target_score: None,
         }
@@ -2469,7 +2469,7 @@ mod tests {
         req.chain = vec!["llm-a:zh".into(), "llm-a:en".into()];
         req.best_of = Some(2);
         let out = engine
-            .rewrite_scored(&req, &[&Flat])
+            .rewrite_scored(&req, Some(&Flat))
             .await
             .unwrap()
             .response;

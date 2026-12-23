@@ -334,10 +334,10 @@ async fn best_of_scores_each_run_with_an_external_command() {
     req.chain = vec!["libretranslate:zh".into(), "libretranslate:en".into()];
     req.best_of = Some(2);
     req.timeout_ms = Some(30_000);
-    req.scorer = vec![format!(
+    req.scorer = Some(format!(
         "\"{}\" scorer_helper --exact --nocapture --test-threads=1 --skip {SCORER_SENTINEL}",
         exe.display()
-    )];
+    ));
 
     let out = engine(registry, CredentialStore::default(), settings())
         .rewrite(&req)
