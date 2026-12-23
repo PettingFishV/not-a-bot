@@ -4,7 +4,7 @@
 
 # not-a-bot
 
-**让 AI 辅助写出来的文字经得住读者、评审和 AI 检测器的审视，事实一个不丢。**
+**把 AI 辅助写出的草稿改成读起来自然的文字，事实保持不变。**
 
 [快速开始](#快速开始) · [实测结果](#实测结果) · [Agent skill](#安装) · [文档](./docs/README.md) · [English](./README.md) | 简体中文
 
@@ -16,6 +16,8 @@
 </div>
 
 not-a-bot 把 AI 辅助写出的文字改到读起来像同一个人写的，再核对每个人名、数字和路径是否还在。它用你自己的 Claude Code 或 OpenCode 订阅，不需要 API Key，也没有额外账单。离线 lint 和 agent skill 负责在读者发现之前把 AI 味挑出来。
+
+> **目标与限制。** 目标是读起来自然、事实完整的文字。输出过不了 GPTZero：我们送检的 AI 草稿改写，`light` 的 8 篇和 skill 的 8 篇全部是 100% AI，其他模型和网站改写的 25 篇也一样（[数据](./benches/external-sites/README.md)）。`strong` 会写出多个版本、保留最好的一个，在一些较弱的检测器上能降低分数，但不对任何文本或检测器作保证。
 
 ## 改写前后
 
@@ -43,7 +45,7 @@ nab rewrite --from en --format json --quiet --preserve @code < draft.txt
 
 <table>
 <tr>
-<td align="center" width="25%"><a href="#从-030-到-040"><b>0.985 → 0.39</b><br/><sub>检测器平均得分，30 篇文本，<code>strong</code> 对比 0.3.0</sub></a></td>
+<td align="center" width="25%"><a href="#从-030-到-040"><b>0.985 → 0.39</b><br/><sub>单个开源检测器（desklib）的平均得分，30 篇文本，<code>strong</code> 对比 0.3.0</sub></a></td>
 <td align="center" width="25%"><a href="#实测结果"><b>98%</b><br/><sub>的文本没有严重语义错误</sub></a></td>
 <td align="center" width="25%"><a href="#lint离线且结果确定"><b>0</b><br/><sub><code>nab lint</code> 的网络请求数</sub></a></td>
 <td align="center" width="25%"><a href="#安装"><b>1</b><br/><sub>个二进制，无运行时依赖</sub></a></td>
@@ -189,7 +191,7 @@ flowchart LR
 
 这些数据没有说明的事：
 
-- 这只是一个检测器。检测器之间会有分歧，版本之间也会变，没有任何工具能让文本稳定地检测不出。在这个检测器上低于 0.5，不代表在别的检测器上也低。
+- 这只是一个开源检测器。检测器之间会有分歧，版本之间也会变，在这里低于 0.5 说明不了别的检测器：desklib 得分低的改写，在 GPTZero 上仍是 100% AI（[数据](./benches/external-sites/README.md)）。
 - 语料是合成的，只有英文。LLM 跳会缩短文本，因为它们删掉了客套和表态。
 - 延迟取决于你的模型和套餐。`light` 调用 3 次 LLM，`standard` 5 次，`strong` 最多 25 次，所以 `strong` 可能要数分钟。
 

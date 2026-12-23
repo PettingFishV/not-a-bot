@@ -94,8 +94,10 @@ fix hop, one LLM rewrite back, a final fix hop) is removed and has no alias. The
 new `light` is the old `standard` chain, and the new `standard` is the two-round-trip
 chain.
 
-No method makes text reliably undetectable, and not-a-bot does not promise it.
-The aim is prose that reads like a person wrote it, with the facts intact.
+The goal is prose that reads naturally, with the facts intact. The output does not
+pass GPTZero: all 8 `light` rewrites of AI drafts scanned there scored 100% AI
+([benches/external-sites](../../../benches/external-sites/README.md)). `strong`
+lowers scores on some weaker detectors, with no guarantee.
 `--depth 1-3` and `--chain` build other chains by hand; machine-translation-only
 depth paths have no repair hop unless a chain adds `<llm>:fix`. Any other preset
 name fails with `INVALID_INPUT`, listing `light, standard, strong`.

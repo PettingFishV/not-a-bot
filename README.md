@@ -4,7 +4,7 @@
 
 # not-a-bot
 
-**Get AI-assisted writing past readers, reviewers and AI detectors, with every fact intact.**
+**Rewrite AI-assisted drafts into text that reads naturally, with the facts intact.**
 
 [Quick start](#quick-start) · [Measured results](#measured-results) · [Agent skill](#install) · [Docs](./docs/README.md) · English | [简体中文](./README.zh-cn.md)
 
@@ -15,7 +15,9 @@
 
 </div>
 
-not-a-bot rewrites AI-assisted text until it reads like one person wrote it, then checks that every name, number and path survived. It runs on your own Claude Code or OpenCode subscription, so there is no API key and no extra bill. An offline linter and an agent skill catch the tells before a reader does.
+not-a-bot rewrites AI-assisted text so it reads like one person wrote it, then checks that every name, number and path survived. It runs on your own Claude Code or OpenCode subscription, so there is no API key and no extra bill. An offline linter and an agent skill catch the tells before a reader does.
+
+> **Goal and limit.** The goal is text that reads naturally with the facts intact. The output does not pass GPTZero: all 8 `light` rewrites and all 8 skill rewrites of AI drafts we scanned there scored 100% AI, and so did 25 rewrites by other models and sites ([data](./benches/external-sites/README.md)). `strong` lowers scores on some weaker detectors by writing several versions and keeping the best one, with no guarantee for any text or detector.
 
 ## Before and after
 
@@ -43,7 +45,7 @@ The three stock words are gone, and so is the closing pledge, which says nothing
 
 <table>
 <tr>
-<td align="center" width="25%"><a href="#from-030-to-040"><b>0.985 → 0.39</b><br/><sub>mean detector score, 30 texts, <code>strong</code> vs 0.3.0</sub></a></td>
+<td align="center" width="25%"><a href="#from-030-to-040"><b>0.985 → 0.39</b><br/><sub>mean score on one open detector (desklib), 30 texts, <code>strong</code> vs 0.3.0</sub></a></td>
 <td align="center" width="25%"><a href="#measured-results"><b>98%</b><br/><sub>of texts with no major meaning error</sub></a></td>
 <td align="center" width="25%"><a href="#lint-offline-and-deterministic"><b>0</b><br/><sub>network calls for <code>nab lint</code></sub></a></td>
 <td align="center" width="25%"><a href="#install"><b>1</b><br/><sub>binary, no runtime</sub></a></td>
@@ -189,7 +191,7 @@ Against 0.3.0 on desklib, `standard` is 48% lower on corpus30, 35% lower on aesl
 
 What this does not show:
 
-- It is one detector. Detectors disagree with each other and change between versions, and no tool makes text reliably undetectable. A score under 0.5 on this detector says nothing about another.
+- It is one open detector. Detectors disagree with each other and change between versions, and a score under 0.5 here says nothing about another: rewrites with low desklib scores were 100% AI on GPTZero ([data](./benches/external-sites/README.md)).
 - The corpus is synthetic and in English only. The LLM hops shorten text because they cut pleasantries and pledges.
 - Latency depends on your model and plan. `light` makes 3 LLM calls, `standard` 5 and `strong` up to 25, so `strong` can take minutes.
 

@@ -15,7 +15,7 @@ not-a-bot providers --format json
 - Read `text` from the JSON. `detectedSource` and `provider` come from the tool.
 - Protect code, paths, identifiers and URLs with `--preserve @code` and `--preserve @url`, or a regex.
 - `--preset standard` (your Claude or OpenCode subscription, no API key) rebuilds the
-  sentences and scores lowest on the detector. `--preset light` rewrites least and keeps
+  sentences most. `--preset light` rewrites least and keeps
   the most meaning. Both end with a meaning-repair hop; report what the result lost.
 - Read `missingFacts` and `warnings` after a round trip and report them. Never
   round-trip legal text or numbers the user will check.

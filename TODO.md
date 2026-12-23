@@ -11,8 +11,8 @@ All sites below were tried from a second network on 2026-12-22 and 2026-12-23, u
 
 - [x] Undetectable, Netus, NoteGPT, SemiHuman, `humanize.io`: AI drafts still score as AI
 - [x] Humanize AI Pro, AIHumanize, Walter Writes, Decopy, JustDone, HIX, Phrasly, Monica, StealthWriter: rejected for serious errors
-- [x] WriteHuman: best wording, but Originality still calls `h07` and `h11` AI; the 3 free requests are used up
-- [ ] Optional: score the saved WriteHuman outputs on Pangram (6 of the 20 daily credits)
+- [x] WriteHuman: best wording, but Originality calls `h07` and `h11` AI and GPTZero calls `h11` and `h04` 100% AI; the 3 free requests are used up
+- [x] Five open rewriting models, 20 rewrites: all 100% AI on GPTZero
 - [x] QuillBot: free output stops at 125 words, so only `mail20` fits; it passed GPTZero
 - [x] Quota too small for one test text: Wordtune, LanguageTool, BypassGPT
 - [x] Behind payment or a CAPTCHA: Smodin, Grubby, Paraphraser.io, Humbot

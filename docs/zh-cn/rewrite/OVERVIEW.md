@@ -22,7 +22,7 @@
 
 实测 10 段文本、各跑一次：两跳机器翻译链还剩 5 段带 AI 腔句式、丢了 5 个事实；“LLM 出去、LLM 自由回来”这条链（0.4.0 之前叫 `standard`，现在是 `light`）剩 0 段、丢 0 个事实。完整表格见 [01-pivot-choice.md](01-pivot-choice.md#选择跳数)。
 
-目标是让文字读起来像人写的，同时事实不丢。not-a-bot 对 AI 检测器不做任何承诺，也不保证文本"检测不出"。
+目标是读起来自然的文字，事实保持不变。输出过不了 GPTZero：送检的 8 篇 `light` 改写（原文是 AI 草稿）全部是 100% AI（[benches/external-sites](../../../benches/external-sites/README.md)）。较弱的检测器得分可能下降，但不作保证。
 
 ## 与翻译的先后
 

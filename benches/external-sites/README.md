@@ -50,7 +50,7 @@ Real public emails (AESLC, 81 to 85 words) were turned into notes, and Sonnet wr
 
 # Free rewriting and detector sites (2026-12-22 and 2026-12-23)
 
-No free site passes on all three AI drafts (`h07`, `h11`, `h04`). WriteHuman `h04` is the only rewrite of an AI draft that passed every detector it was run on, and it has no GPTZero or Pangram score. The two short emails, which started from a person's text, are easier: some sites moved them to human.
+No free site passes on all three AI drafts (`h07`, `h11`, `h04`). WriteHuman `h04` passed Originality (8) and ZeroGPT (0) and scored 100 / 0 / 0 on GPTZero; it has no Pangram score. The two short emails, which started from a person's text, are easier: some sites moved them to human.
 
 Sites were tried first without an account, then with a free Google sign-up. Nothing was paid, no card was added and no CAPTCHA was solved. One run per text. Rewrites are in `blocked-sites-outputs.json`, keyed `site/text`.
 
@@ -71,10 +71,10 @@ GPTZero ran signed in, one new document per text, with human control `human/home
 | Netus `mail20` | 0 / 0 / 100 | human | 2 | 0 | 0 |
 | Netus `mail5` | 0 / 0 / 100 | human | 8 | 0 | 0 |
 | WriteHuman `h07` | - | - | 91 | - | 0 |
-| WriteHuman `h11` | - | - | 86 | - | 100 |
-| WriteHuman `h04` | - | - | 8 | - | 0 |
+| WriteHuman `h11` | 100 / 0 / 0 | - | 86 | - | 100 |
+| WriteHuman `h04` | 100 / 0 / 0 | - | 8 | - | 0 |
 | QuillBot `mail20` | 0 / 0 / 100 | - | - | - | 0 |
-| Undetectable `h07` | - | AI | 96 | - | 100 |
+| Undetectable `h07` | 100 / 0 / 0 | AI | 96 | - | 100 |
 | Undetectable `mail20` | - | mixed | - | 0 | 77.2 |
 | Undetectable `mail5` | - | mixed | - | - | 100 |
 
@@ -87,7 +87,7 @@ ZeroGPT and Copyleaks each passed rewrites that GPTZero and Pangram called AI (N
 | Site | Free quota seen | Text quality | Verdict |
 |---|---|---|---|
 | Netus (`netus.ai`) | 3 texts a day without an account; 50 credits on sign-up, 1 per 10 words | broken grammar, stray filler ("You know"), changed a direct quote in `h07`, "by December 23" became "before December 23" in `h11` | fails the AI drafts |
-| WriteHuman (`writehuman.ai`) | 3 requests signed in, 250 words each | the best wording of the group; changed a direct quote in `h07`, dropped "root cause unknown" in `h11` | fails `h07` and `h11`; `h04` not run on GPTZero or Pangram |
+| WriteHuman (`writehuman.ai`) | 3 requests signed in, 250 words each | the best wording of the group; changed a direct quote in `h07`, dropped "root cause unknown" in `h11` | fails all three: `h07` on Originality, `h11` and `h04` on GPTZero |
 | QuillBot (`quillbot.com`) | 125 words a request; longer output is scrambled | `mail20` faithful | only `mail20` fits the cap; AI drafts not testable |
 | NoteGPT (`notegpt.io`) | 15 a month | the most faithful on all 5; small edits, adds notes about its changes | fails the AI drafts on ZeroGPT |
 | StealthWriter (`stealthwriter.ai`) | daily limit (count not shown), 1,000 words | invented "Monday" for November 13, repeated and contradicted a step in `h04`, broken sentences in `h07` | reject |
@@ -150,3 +150,22 @@ RADAR scored 30 and 1 on the two human texts, but only 3, 5, 38 and 17 on the fo
 ## Outcome
 
 Nothing was added to `nab`. No site beat the baseline on all three AI drafts, and the sites that moved the emails to human either damage the text (Netus) or cap it at 125 words (QuillBot, one text). This matches the first section: the source of the text matters more than the rewriting tool.
+
+# Rewrites of AI drafts on GPTZero (2026-12-23)
+
+Every rewrite of an AI draft scanned here scored 100 / 0 / 0 (AI / mixed / human), whichever model or site wrote it. Signed in, one scan per text. The human controls `human/mail5` and `human/homebrew3` scored 0 / 0 / 100.
+
+| Rewriter | Texts scanned | GPTZero |
+|---|---|---|
+| HIP, 8 or 10 rounds with a fact gate | `h07` (2), `h11`, `h04`, `h05`, `h09` | 6 of 6 at 100 / 0 / 0 |
+| `jialinyyzz/humanizer` (12B) | `h07`, `h04`, `h05`, `h11`, `h09` | 5 of 5 at 100 / 0 / 0 |
+| `wiltodelta/ai-text-humanizer` (12B) | `h07`, `h05` | 2 of 2 at 100 / 0 / 0 |
+| `abacusai/Smaug-Humanizer` (12B) | `h07`, `h11`, `h04`, `h05`, `h02` | 5 of 5 at 100 / 0 / 0 |
+| `abacusai/Smaug-Humanizer-Dial` (9B) | `h07`, `h09` | 2 of 2 at 100 / 0 / 0 |
+| Commercial free tiers: WriteHuman, Undetectable, StealthWriter, Walter Writes | `h04` and `h11`; `h07`; `h07`; `h04` | 5 of 5 at 100 / 0 / 0 |
+
+- The open models rewrote `src/*`; the sites rewrote `skill/*`.
+- Low scores elsewhere did not carry over: two of the HIP texts scored 0.04 and 0.02 on desklib.
+- One of the 6 HIP texts, an `h07`, had a scrambled meaning, and still scored 100% AI.
+- The four newer models (all but HIP) have no Pangram score: the daily credits were used up.
+- One scan per text on a small set. Other texts and later versions of GPTZero are untested.

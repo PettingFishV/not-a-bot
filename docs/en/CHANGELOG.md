@@ -2,6 +2,12 @@
 
 Documentation history. Application changes are recorded here as well while the project is pre-1.0.
 
+## Unreleased
+
+### Changed
+
+- README, docs, package descriptions and the skill state the goal (text that reads naturally with the facts intact) and the limit (output does not pass GPTZero).
+
 ## 0.5.1 — 2026-12-23
 
 ### Added

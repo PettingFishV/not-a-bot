@@ -32,9 +32,10 @@ Measured on 10 texts, one run: a two-hop machine-translation chain left 5 of 10 
 facts; the LLM-out, free-LLM-back chain (`standard` before 0.4.0, `light` now) left 0 tells and lost 0 facts. Details and the full table:
 [01-pivot-choice.md](01-pivot-choice.md#choosing-the-depth).
 
-The goal is prose that reads like a person wrote it, with the facts intact.
-not-a-bot makes no claim about AI detectors and does not promise undetectable
-text.
+The goal is prose that reads naturally, with the facts intact. The output does not
+pass GPTZero: all 8 `light` rewrites of AI drafts scanned there scored 100% AI
+([benches/external-sites](../../../benches/external-sites/README.md)). Scores on
+weaker detectors can drop, with no guarantee.
 
 ## Ordering with translation
 

@@ -7,7 +7,7 @@
     {
       "name": "not-a-bot",
       "source": "./integrations/claude-code/plugin",
-      "description": "Get AI-assisted writing past readers, reviewers and AI detectors, with every fact intact. Rewrites on your own Claude Code or OpenCode subscription, checks that names and numbers survived, and lints for AI tells offline."
+      "description": "Rewrite AI-assisted drafts into text that reads naturally, with the facts intact. Rewrites on your own Claude Code or OpenCode subscription, checks that names and numbers survived, and lints for AI tells offline."
     }
   ]
 }

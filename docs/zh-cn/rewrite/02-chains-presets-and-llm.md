@@ -59,7 +59,7 @@ not-a-bot rewrite --from en --preset strong --scorer benches/detector/scorer-e5r
 
 从 0.4.0 之前升级：旧的 `light`（Google 机器翻译译出、一跳修复、一次 LLM 改写译回、最后一跳修复）已移除，没有别名。新的 `light` 是旧 `standard` 的链，新的 `standard` 是两次往返的链。
 
-没有任何方法能让文本稳定地检测不出，not-a-bot 也不做这个承诺。目标是读起来像人写的文字，事实保持不变。`--depth 1-3` 和 `--chain` 可以手动搭出其他链；只用机器翻译的 depth 路径没有修复跳，除非链里加上 `<llm>:fix`。其他预设名会返回 `INVALID_INPUT`，并列出 `light, standard, strong`。
+目标是读起来自然的文字，事实保持不变。输出过不了 GPTZero：送检的 8 篇 `light` 改写（原文是 AI 草稿）全部是 100% AI（[benches/external-sites](../../../benches/external-sites/README.md)）。`strong` 在一些较弱的检测器上能降低分数，但不作保证。`--depth 1-3` 和 `--chain` 可以手动搭出其他链；只用机器翻译的 depth 路径没有修复跳，除非链里加上 `<llm>:fix`。其他预设名会返回 `INVALID_INPUT`，并列出 `light, standard, strong`。
 
 0.4.0 之前的真实二进制实测（30 段英文 x 2 次采样、desklib 检测器、原文 0.999，`benches/prompt-lab`）：“LLM 译出，LLM 自由译回，修复”这条链（0.4.0 之前叫 `standard`，现在是 `light`）平均 `p_ai` 0.364，30 段中平均 0.5 段丢事实片段，98% 的文本没有严重语义错误；“Google 译出，修复，LLM 译回，修复”（0.4.0 之前的 `light`，已移除）为 0.489、0、97%。机器翻译只换词、保留句子结构，所以纯机器翻译的链即使加上修复，得分也接近原文；得分下降来自 LLM 改写跳。在那次测试中，成本高于“LLM 译出、LLM 译回、修复”这条链的链没有一条得分更低；下面的 0.4.0 表格会再测一次。
 
