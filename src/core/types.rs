@@ -77,7 +77,7 @@ pub struct RewriteRequest {
     /// args without a shell. Overrides the configured `rewrite_scorer`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub scorer: Option<String>,
-    /// Independent runs of the planned chain (1-5); above 1 needs a scorer.
+    /// Independent runs of the planned chain (1-10); above 1 needs a scorer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub best_of: Option<u8>,
     /// Climb the preset ladder until the selected score is at or below this
@@ -96,6 +96,9 @@ pub struct Candidate {
     pub score: Option<f64>,
     /// Number of facts the candidate lost.
     pub missing_facts: usize,
+    /// Meaning errors that rejected it, empty when it passed. `null` when it
+    /// was not checked: runs are checked best first until one passes.
+    pub rejected: Option<Vec<String>>,
 }
 
 /// One translation step of a round trip.

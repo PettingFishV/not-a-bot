@@ -38,6 +38,9 @@ pub const DRIFT_KEY: &str = "not-a-bot.drift";
 /// sent unmasked because LLMs mangle opaque placeholders).
 pub const PRESERVE_KEY: &str = "not-a-bot.preserve";
 
+/// Metadata: number of the best-of run, which picks one of the configured `models`.
+pub const RUN_KEY: &str = "not-a-bot.run";
+
 /// Prompt clause listing [`PRESERVE_KEY`] spans; `None` when there are none.
 pub fn preserve_clause(req: &TranslateRequest) -> Option<String> {
     let spans: Vec<&str> = req
@@ -164,6 +167,37 @@ fn fix_register_clause(req: &TranslateRequest) -> String {
 /// Repair-brief rule for claims that go missing or change with courtesy text.
 const CLAIM_RULE: &str = "- A thank-you that says who did what is a claim: restore the name and what they did ('Aroha Ngata\'s planning kept it on track'), without the thanks. An aim ('we are committed to', 'we want to') that became a promise ('we will', 'we promise') goes back to an aim. Take out a contact route, place to visit or option the ORIGINAL does not offer, and turn advice to the reader back into the statement it was.\n";
 
+/// Brief of the meaning check (style `judge`): the text is a rewrite of
+/// [`ORIGINAL_KEY`], the answer the JSON [`crate::core::judge::parse`] reads.
+/// `None` for any other request.
+pub fn judge_prompt(req: &TranslateRequest) -> Option<String> {
+    if req.metadata.get(STYLE_KEY).and_then(|v| v.as_str()) != Some("judge") {
+        return None;
+    }
+    let original = req.metadata.get(ORIGINAL_KEY)?.as_str()?;
+    Some(format!(
+        "Below are an ORIGINAL text and a REWRITE of it. The rewrite deliberately changed wording, structure and order, and cut greetings, thanks and sentences that only express feelings or pledges; none of that is an error.\n\
+         Find the places where a reader of the REWRITE would believe something that the ORIGINAL contradicts or does not say, or would miss a rule or fact. Go through every rule, condition and claim of the ORIGINAL, then every claim of the REWRITE, and check who does what to whom.\n\
+         Report only these kinds:\n\
+         - \"contradiction\": the REWRITE states the opposite or something incompatible: a swapped actor or object (\"Dana approves the request\" became \"staff must approve Dana\"), a requirement that became a promise or a fact (\"needs written consent\" became \"will be consented to\"), a flipped negation, a changed number, limit, date or order.\n\
+         - \"dropped\": a condition, exception, limit, deadline or claim of the ORIGINAL is nowhere in the REWRITE.\n\
+         - \"invented\": the REWRITE adds a fact, role, reason, offer or commitment that the ORIGINAL does not state or imply.\n\
+         Set \"serious\" to true when a reader acting on the REWRITE would do the wrong thing, miss a duty, limit or condition, or believe a false fact; false for a nuance.\n\
+         A synonym, a looser or tighter phrasing with the same practical effect, a change of tone, and anything implied by the ORIGINAL are not errors.\n\
+         Answer with ONLY a JSON array, no prose and no code fence:\n\
+         [{{\"kind\": \"contradiction|dropped|invented\", \"original\": \"<exact words of ORIGINAL, empty when invented>\", \"rewrite\": \"<exact words of REWRITE, empty when dropped>\", \"why\": \"<few words>\", \"serious\": true|false}}]\n\
+         Answer [] when there is no such error.\n\
+         ORIGINAL:\n\
+         <<<\n\
+         {original}\n\
+         >>>\n\
+         REWRITE:\n\
+         <<<\n{}\n\
+         >>>\n",
+        req.text
+    ))
+}
+
 /// Replaces Claude Code's own system prompt.
 const SYSTEM_PROMPT: &str = "You write and edit text. Output only the text asked for.";
 
@@ -176,7 +210,23 @@ enum Cli {
 pub struct CliLlm {
     cli: Cli,
     bin: Option<String>,
-    model: String,
+    /// Never empty; best-of runs take them in turn.
+    models: Vec<String>,
+}
+
+/// `models`, else `model`, else `default`.
+fn models(cfg: &ProviderSettings, default: &str) -> Vec<String> {
+    let listed: Vec<String> = cfg
+        .models
+        .iter()
+        .map(|m| m.trim().to_string())
+        .filter(|m| !m.is_empty())
+        .collect();
+    if listed.is_empty() {
+        vec![cfg.model.clone().unwrap_or_else(|| default.into())]
+    } else {
+        listed
+    }
 }
 
 impl CliLlm {
@@ -184,7 +234,7 @@ impl CliLlm {
         Self {
             cli: Cli::Claude,
             bin: cfg.bin.clone(),
-            model: cfg.model.clone().unwrap_or_else(|| "haiku".into()),
+            models: models(cfg, "haiku"),
         }
     }
 
@@ -192,11 +242,14 @@ impl CliLlm {
         Self {
             cli: Cli::OpenCode,
             bin: cfg.bin.clone(),
-            model: cfg
-                .model
-                .clone()
-                .unwrap_or_else(|| "opencode-go/deepseek-v4.1-flash".into()),
+            models: models(cfg, "opencode-go/deepseek-v4.1-flash"),
         }
+    }
+
+    /// One best-of run keeps one model for all its hops.
+    fn model(&self, req: &TranslateRequest) -> &str {
+        let run = req.metadata.get(RUN_KEY).and_then(|v| v.as_u64());
+        &self.models[run.unwrap_or(0) as usize % self.models.len()]
     }
 
     fn name(&self) -> &'static str {
@@ -218,7 +271,7 @@ impl CliLlm {
         crate::process::resolve_on_path(wanted)
     }
 
-    fn command(&self, bin: &Path) -> tokio::process::Command {
+    fn command(&self, bin: &Path, model: &str) -> tokio::process::Command {
         let mut cmd = crate::process::command(bin);
         match self.cli {
             Cli::Claude => {
@@ -227,7 +280,7 @@ impl CliLlm {
                     "--setting-sources",
                     "",
                     "--model",
-                    &self.model,
+                    model,
                     "--tools",
                     "",
                     // The agent prompt, MCP tools and a saved session cost tokens
@@ -243,17 +296,23 @@ impl CliLlm {
             }
             // The message comes from stdin: Windows caps a .cmd command line near 8 KB.
             Cli::OpenCode => {
-                cmd.args(["run", "--archived", "-m", &self.model, "--format", "json"]);
+                cmd.args(["run", "--archived", "-m", model, "--format", "json"]);
             }
         }
         cmd.current_dir(std::env::temp_dir());
         cmd
     }
 
-    async fn run(&self, bin: &Path, prompt: String, timeout_ms: u64) -> Result<String> {
+    async fn run(
+        &self,
+        bin: &Path,
+        model: &str,
+        prompt: String,
+        timeout_ms: u64,
+    ) -> Result<String> {
         use crate::process::{run_with_input, RunError};
         let asked = prompt.clone();
-        let output = match run_with_input(self.command(bin), prompt, timeout_ms).await {
+        let output = match run_with_input(self.command(bin, model), prompt, timeout_ms).await {
             Ok(out) => out,
             Err(RunError::Spawn(e)) => {
                 tracing::warn!("{}: cannot start {}: {e}", self.name(), bin.display());
@@ -347,16 +406,22 @@ impl Provider for CliLlm {
             name: self.name().into(),
         })?;
         let prompt = build_prompt(req)?;
+        let model = self.model(req);
         let started = Instant::now();
         let text = self
-            .run(&bin, prompt, req.timeout_ms.unwrap_or(DEFAULT_TIMEOUT_MS))
+            .run(
+                &bin,
+                model,
+                prompt,
+                req.timeout_ms.unwrap_or(DEFAULT_TIMEOUT_MS),
+            )
             .await?;
         Ok(TranslateResponse {
             text,
             detected_source: req.source_lang.clone(),
             target_lang: req.target_lang.clone(),
             provider: self.name().into(),
-            engine: self.model.clone(),
+            engine: model.to_string(),
             latency_ms: started.elapsed().as_millis() as u64,
             request_id: String::new(),
             chars: Some(req.text.chars().count()),
@@ -386,6 +451,9 @@ fn not_casual(req: &TranslateRequest) -> bool {
 
 /// The full prompt sent on stdin. Pure, so tests need no process.
 pub fn build_prompt(req: &TranslateRequest) -> Result<String> {
+    if let Some(judge) = judge_prompt(req) {
+        return Ok(judge);
+    }
     let source = match req.source_lang.as_str() {
         "auto" => "its original language".to_string(),
         code => language_label(code),
@@ -509,7 +577,7 @@ First compare the text with the original. Wherever meaning was lost, changed or 
         ),
         other => {
             return Err(Error::InvalidInput(format!(
-                "{STYLE_KEY} must be translate, humanize or fix, got {other}"
+                "{STYLE_KEY} must be translate, humanize, fix or judge (with {ORIGINAL_KEY}), got {other}"
             )))
         }
     };
@@ -748,6 +816,15 @@ mod tests {
     #[test]
     fn bad_style_or_history_is_invalid_input() {
         assert_eq!(
+            build_prompt(&req(Some("judge"), None)).unwrap_err().code(),
+            "INVALID_INPUT",
+            "nothing to compare with"
+        );
+        let r = with(req(Some("judge"), None), ORIGINAL_KEY, "Dana approves it.");
+        let p = build_prompt(&r).unwrap();
+        assert!(p.contains("ORIGINAL:\n<<<\nDana approves it.\n>>>\nREWRITE:\n<<<\n"));
+        assert!(p.contains("[{\"kind\": \"contradiction|dropped|invented\""));
+        assert_eq!(
             build_prompt(&req(Some("poem"), None)).unwrap_err().code(),
             "INVALID_INPUT"
         );
@@ -759,8 +836,31 @@ mod tests {
     }
 
     #[test]
+    fn best_of_runs_take_the_models_in_turn() {
+        let cfg = |toml: &str| toml::from_str::<ProviderSettings>(toml).unwrap();
+        let run = |llm: &CliLlm, n: Option<u64>| {
+            let mut r = req(None, None);
+            if let Some(n) = n {
+                r.metadata.insert(RUN_KEY.into(), n.into());
+            }
+            llm.model(&r).to_string()
+        };
+        let two = CliLlm::opencode(&cfg(r#"model = "x"
+models = ["a", " ", "b"]"#));
+        assert_eq!(run(&two, None), "a", "outside best-of");
+        let turns: Vec<_> = (0..4).map(|n| run(&two, Some(n))).collect();
+        assert_eq!(turns, ["a", "b", "a", "b"]);
+        // One model, or blanks only: every run uses `model`, else the default.
+        let one = CliLlm::opencode(&cfg(r#"model = "x"
+models = [""]"#));
+        assert_eq!(run(&one, Some(3)), "x");
+        assert_eq!(run(&CliLlm::claude(&cfg("")), Some(1)), "haiku");
+    }
+
+    #[test]
     fn claude_runs_without_the_agent_prompt_mcp_or_a_saved_session() {
-        let cmd = CliLlm::claude(&ProviderSettings::default()).command(Path::new("claude"));
+        let cmd =
+            CliLlm::claude(&ProviderSettings::default()).command(Path::new("claude"), "haiku");
         let args: Vec<_> = cmd
             .as_std()
             .get_args()

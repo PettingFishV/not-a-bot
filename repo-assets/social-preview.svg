@@ -17,12 +17,12 @@
     <rect x="68" y="64" width="7" height="20" rx="2" fill="#FBBF24"/>
   </g>
   <text x="176" y="124" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="76" font-weight="700" fill="#FFFFFF">not-a-bot</text>
-  <text x="68" y="198" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="32" fill="#C7CBE8">Get AI-assisted writing past readers, reviewers and AI detectors,</text>
-  <text x="68" y="240" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="32" fill="#C7CBE8">with every fact intact.</text>
+  <text x="68" y="198" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="32" fill="#C7CBE8">Rewrite AI-assisted drafts into text that reads naturally,</text>
+  <text x="68" y="240" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="32" fill="#C7CBE8">with the facts intact.</text>
 
   <g font-family="Segoe UI, Helvetica, Arial, sans-serif">
     <text x="1216" y="112" text-anchor="end" font-size="64" font-weight="700" fill="#FBBF24">0.999 → 0.39</text>
-    <text x="1216" y="146" text-anchor="end" font-size="20" fill="#9AA0C8">mean detector score, 30 texts, one detector</text>
+    <text x="1216" y="146" text-anchor="end" font-size="20" fill="#9AA0C8">mean desklib score, 30 texts, one open detector</text>
   </g>
 
   <g font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="18">

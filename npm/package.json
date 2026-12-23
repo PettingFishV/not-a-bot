@@ -1,7 +1,7 @@
 {
   "name": "not-a-bot-cli",
   "version": "0.1.0",
-  "description": "Get AI-assisted writing past readers, reviewers and AI detectors, with every fact intact. Rewrites on your own Claude Code or OpenCode subscription, checks that names and numbers survived, and lints for AI tells offline. One binary, JSON output.",
+  "description": "Rewrite AI-assisted drafts into text that reads naturally, with the facts intact. Rewrites on your own Claude Code or OpenCode subscription, checks that names and numbers survived, and lints for AI tells offline. One binary, JSON output.",
   "license": "MIT OR Apache-2.0",
   "author": "w21180239",
   "homepage": "https://github.com/w21180239/not-a-bot",

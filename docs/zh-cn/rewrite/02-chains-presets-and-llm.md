@@ -39,19 +39,19 @@ not-a-bot rewrite "<text>" --from en --chain "opencode-cli:zh,google:ja,edge:en"
 | --- | --- | --- | --- |
 | `light` | 一次往返：LLM 译到 zh，LLM 自由改写回 en，最后一跳修复（`<llm>:fix`）；3 次 LLM 调用 | `["zh","en","fix"]` | 几十秒 |
 | `standard` | 两次往返：LLM 译到 zh，LLM 改写回 en，LLM 再译到 zh，LLM 再改写回 en，最后一跳修复；5 次 LLM 调用，成本约为 `light` 的 1.7 倍 | `["zh","en","zh","en","fix"]` | 比 `light` 长 |
-| `strong` | 把 `standard` 的链在打分器下跑 best-of-5，保留得分最低的一次；最多 25 次 LLM 调用，成本约为 `light` 的 8.5 倍 | `["zh","en","zh","en","fix"]`（选中的那次运行） | 数分钟 |
+| `strong` | 把 `standard` 的链在打分器下跑 best-of-5，保留通过[语义检查](#语义检查)的运行里得分最低的一次；25 次 LLM 调用，外加 1 到 2 次核对，成本约为 `light` 的 8.5 倍 | `["zh","en","zh","en","fix"]`（选中的那次运行） | 数分钟 |
 
 每个 LLM 跳都"像人一样翻译并改写"。所有译回跳都拿不到原文，只有修复跳能看到。译回跳可以在段内调整句子顺序（0.4.0 之前它保持论证顺序）。没有任何预设使用机器翻译。
 
 中文原文的出去语言是 en。`light` 是成本最低的预设，`standard` 是默认预设。
 
-`strong` 必须配打分器（`--scorer` 或配置项 `rewrite_scorer`）。没有打分器时，不论是请求里指定还是 `rewrite_preset` 设成了 `strong`，都会在运行任何一跳之前返回 `INVALID_INPUT`。请求没有设置 `bestOf` 时 `strong` 用 5；显式的 `--best-of` 会覆盖它。挑选规则同[多次取优](#检测器打分多次取优与目标分)：先看没丢事实的，再看分数最低的。仓库附带了配套打分器：
+`strong` 必须配打分器（`--scorer` 或配置项 `rewrite_scorer`）。没有打分器时，不论是请求里指定还是 `rewrite_preset` 设成了 `strong`，都会在运行任何一跳之前返回 `INVALID_INPUT`。请求没有设置 `bestOf` 时 `strong` 用 5；显式的 `--best-of` 会覆盖它。挑选规则同[多次取优](#检测器打分多次取优与目标分)：先看没有严重语义错误的，再看没丢事实的，最后看分数最低的。仓库附带了配套打分器：
 
 ```bash
 not-a-bot rewrite --from en --preset strong --scorer benches/detector/scorer-e5raid.sh < draft.md
 ```
 
-`benches/detector/scorer-e5raid.sh` 和 `scorer-e5raid.cmd` 从 stdin 读文本，通过 `benches/detector/holdout.py --model e5raid --stdin`，用 e5-small RAID 检测器 `MayZhou/e5-small-lora-ai-generated-detector` 打分，与 desklib 的 `scorer.sh` 共用同一个 venv。`strong` 针对的是检测器：收益主要体现在参与择优的那个检测器上。换一个留出（held-out）的检测器，降幅小得多，语义错误也略多。
+`benches/detector/scorer-e5raid.sh` 和 `scorer-e5raid.cmd` 从 stdin 读文本，通过 `benches/detector/holdout.py --model e5raid --stdin`，用 e5-small RAID 检测器 `MayZhou/e5-small-lora-ai-generated-detector` 打分，与 desklib 的 `scorer.sh` 共用同一个 venv。想要分数最低，给它[两个模型](#多个模型)。
 
 每个预设都以一跳 LLM 最小语义修复（`<llm>:fix`）收尾。它能看到原文，只返回小的 JSON 片段编辑，恢复前面各跳丢失或改变的含义：缺失或被改动的名字、数字、日期、金额、ID 和代码片段；被翻转的否定；被改动的限定词或确定程度；被改动的行为主体、原因或顺序；被丢掉或凭空添加的论断。它会对照原文逐段检查有没有丢掉的论断。它还会收到事实检查列出的缺失 token。事实类编辑一律应用，其他编辑共用一份回填额度。它不会恢复被有意删掉的感受、承诺或客套句，也不会把措辞或结构往原文方向改回去。跳与跳之间也可以插入修复，例如 `--chain "google:zh,opencode-cli:fix,opencode-cli:en,opencode-cli:fix"`。
 
@@ -59,7 +59,7 @@ not-a-bot rewrite --from en --preset strong --scorer benches/detector/scorer-e5r
 
 从 0.4.0 之前升级：旧的 `light`（Google 机器翻译译出、一跳修复、一次 LLM 改写译回、最后一跳修复）已移除，没有别名。新的 `light` 是旧 `standard` 的链，新的 `standard` 是两次往返的链。
 
-没有任何方法能让文本稳定地检测不出，not-a-bot 也不做这个承诺。目标是读起来像人写的文字，事实保持不变。`--depth 1-3` 和 `--chain` 可以手动搭出其他链；只用机器翻译的 depth 路径没有修复跳，除非链里加上 `<llm>:fix`。其他预设名会返回 `INVALID_INPUT`，并列出 `light, standard, strong`。
+目标是在较弱的检测器上降低得分，同时事实正确、文字自然。在 6 篇未参与调参的文本上，`strong` 配两个模型把留出检测器 desklib 的均分从 0.90 降到 0.43（[数据](#多个模型)），但不对任何文本或检测器作保证。输出过不了 GPTZero：送检的 8 篇 `light` 改写（原文是 AI 草稿）全部是 100% AI（[benches/external-sites](../../../benches/external-sites/README.md)）。`--depth 1-3` 和 `--chain` 可以手动搭出其他链；只用机器翻译的 depth 路径没有修复跳，除非链里加上 `<llm>:fix`。其他预设名会返回 `INVALID_INPUT`，并列出 `light, standard, strong`。
 
 0.4.0 之前的真实二进制实测（30 段英文 x 2 次采样、desklib 检测器、原文 0.999，`benches/prompt-lab`）：“LLM 译出，LLM 自由译回，修复”这条链（0.4.0 之前叫 `standard`，现在是 `light`）平均 `p_ai` 0.364，30 段中平均 0.5 段丢事实片段，98% 的文本没有严重语义错误；“Google 译出，修复，LLM 译回，修复”（0.4.0 之前的 `light`，已移除）为 0.489、0、97%。机器翻译只换词、保留句子结构，所以纯机器翻译的链即使加上修复，得分也接近原文；得分下降来自 LLM 改写跳。在那次测试中，成本高于“LLM 译出、LLM 译回、修复”这条链的链没有一条得分更低；下面的 0.4.0 表格会再测一次。
 
@@ -103,6 +103,26 @@ bin = "opencode"
 ```
 
 它们比网页端点慢（每跳几秒），每跳会花一点额度。`auto` 从不选它们：只有被点名时才运行，即出现在链的某一跳、预设或 `--provider` 里。
+
+### 多个模型
+
+`models` 用一个列表代替 `model`。`--best-of` 和 `strong` 的多次运行轮流使用：第 1 次的所有跳都用第一个模型，第 2 次用第二个，依此类推。其他场合用第一个。
+
+```toml
+[provider.opencode-cli]
+models = ["opencode-go/deepseek-v4.1-flash", "<provider/another-model>"]
+```
+
+请选不同家族的模型：它们的草稿之间，比同一个模型反复写出的草稿差别更大，打分器可挑的余地也更大。下表是 3 次 DeepSeek V4 Flash 加 2 次 gpt-oss-120b 与 5 次 DeepSeek 的对比，由 e5raid 挑选，6 篇文本的平均 P(AI)：
+
+| 检测器 | 未参与调参，一个模型 | 两个模型 | 调参文本，一个模型 | 两个模型 |
+| --- | --- | --- | --- | --- |
+| desklib（留出） | 0.529 | 0.429 | 0.521 | 0.517 |
+| SuperAnnotate（留出） | 0.411 | 0.305 | 0.521 | 0.372 |
+| fakespot（留出） | 0.033 | 0.103 | 0.080 | 0.020 |
+| e5raid（负责挑选） | 0.826 | 0.737 | 0.881 | 0.843 |
+
+gpt-oss-120b 的草稿得分更低，也更常改坏意思：语义检查在它的 48 次运行里否决了 16 次，DeepSeek 的 57 次里否决 2 次。它的措辞也更粗糙。多跑几次还能再降一点：各 4 次（`--best-of 8`，40 次调用）在未参与调参的文本上，desklib 为 0.374，SuperAnnotate 为 0.269。
 
 ## LLM 跳收到什么
 
@@ -149,7 +169,7 @@ not-a-bot 只应用精确且很小的编辑：
 
 每次往返，不论哪种链，都会拿结果与原文比对，并把缺失的片段列在 `missingFacts`：
 
-- 代码片段、URL、路径、工单 ID、@提及和数字：总是检查。数字按数位比较，`18,900` 与 `18900` 相同，`4:50pm` 与 `4:50 PM` 相同。
+- 代码片段、URL、路径、工单 ID、@提及和数字：总是检查。数字按数位比较，`18,900` 与 `18900` 相同，`4:50pm` 与 `4:50 PM` 相同。`SAVE15` 这样的代码不能证明单独的“15%”还在。
 - 大写开头的人名：仅在两段文本都是拉丁字母时检查，按整词匹配，所以 `Tomi` 不能证明 `Tom` 还在。句中人名区分大小写；句首人名按不区分大小写检查，但若它是常见句首词，或在原文别处以小写出现，则不检查，所以与这类词同形的人名可能漏检。
 
 列表非空时还会加一条 `fact check: missing <list>` 警告。事实检查只报告，不修复。读完后再用修复跳重跑，或手动补回。
@@ -166,7 +186,7 @@ LLM 跳从不回退：换一个模型会改变结果，所以失败时直接返�
 
 ## 检测器打分、多次取优与目标分
 
-LLM 跳每次输出都不一样，所以再跑一次可能读起来不同。配上打分器后，not-a-bot 按检测器分数在多次运行之间挑选，但有一条硬规则：保住全部事实的运行永远胜过丢了事实的运行，分数再低也不行。它用来做 benchmark 和调 preset；本地检测器每次调用都要加载模型，放在实时请求里太慢太重。
+LLM 跳每次输出都不一样，所以再跑一次可能读起来不同。配上打分器后，not-a-bot 按检测器分数在多次运行之间挑选，但有一条硬规则：意思没变、事实齐全的运行永远胜过做不到的运行，分数再低也不行。它用来做 benchmark 和调 preset；本地检测器每次调用都要加载模型，放在实时请求里太慢太重。
 
 ```bash
 not-a-bot rewrite "<text>" --from en --preset standard --best-of 3 --scorer "python score.py" --format json
@@ -178,10 +198,10 @@ not-a-bot rewrite "<text>" --from en --target-score 0.4 --scorer "python score.p
 - 多次运行时，命令还会收到环境变量 `NOT_A_BOT_SCORER_BATCH`：一个 JSON Lines 文件的路径（每行 `{"text": ...}`），用完即删。读它的打分器先输出 `not-a-bot-batch <数量>`，再每行一个分数，全程只加载一次模型；仓库自带的打分器都支持。不认识它的打分器照旧给 stdin 里的第一篇打分，其余各篇再逐次调用。
 - `--best-of` 的多次运行同时跑 `rewrite_parallel` 个（配置项，默认 5，每个占一个 CLI 进程）。挑选按运行编号，与谁先跑完无关。
 - 打分器失败、超时，或输出的不是 [0, 1] 内的数字时，加一条 `scorer: run <n> (<preset>) unscored: <reason>` 警告，这次运行记为未打分。所有运行都没有分数时，结果与不配打分器相同。
-- `--best-of N`（1-5，默认 1；`strong` 预设默认 5）把规划好的链独立跑 N 次。挑选顺序：先看没有丢事实的（都丢了就看丢得最少的），再看分数最低的，未打分的排在已打分的后面。N 大于 1 时必须配打分器，否则返回 `INVALID_INPUT`；`strong` 始终需要打分器。
+- `--best-of N`（1-10，默认 1；`strong` 预设默认 5）把规划好的链独立跑 N 次。挑选顺序：先看通过[语义检查](#语义检查)的，再看没有丢事实的（都丢了就看丢得最少的），最后看分数最低的，未打分的排在已打分的后面。N 大于 1 时必须配打分器，否则返回 `INVALID_INPUT`；`strong` 始终需要打分器。
 - `--target-score X`（0-1，需要打分器）：先跑请求的链（带上 `--best-of`），再依次跑 `rewrite_ladder`（默认 `["light", "standard"]`）里还没试过的预设。只要目前最好的运行分数不高于 X 就停下；全部试完仍未达到，就返回总体最好的运行，并加一条 `target score not met` 警告。
 
-响应新增 `score`（选中运行的分数，没有可用打分器时为 `null`）、`scorer`（程序名，不含参数），运行多于一次时还有 `candidates`：每次运行一条 `{presetOrChain, score, missingFacts}`，其中 `missingFacts` 是个数。只返回选中运行的文本和各跳。
+响应新增 `score`（选中运行的分数，没有可用打分器时为 `null`）、`scorer`（程序名，不含参数），运行多于一次时还有 `candidates`：每次运行一条 `{presetOrChain, score, missingFacts, rejected}`，其中 `missingFacts` 是个数，`rejected` 见下文。只返回选中运行的文本和各跳。
 
 ```toml
 rewrite_scorer = "python score.py"
@@ -190,13 +210,24 @@ rewrite_ladder = ["light", "standard"]
 
 分数只是某一个检测器对某一段文本的测量结果。汇报时注明检测器名称；换一个检测器结论可能不同，分数低也不代表文本无法被检测出来。
 
+### 语义检查
+
+`--best-of` 或 `--target-score` 有多次运行可挑时，由该次运行最后一个 LLM 跳所用的 LLM，拿最优的一次与原文核对，列出矛盾、丢掉的条件和凭空添加的论断。有严重问题就否决这一次，再核对下一个最优的，直到有一次通过。它指出的问题必须引用文本里确实有的词句，其余忽略。每核对一次是一次 LLM 调用，用两个模型时平均每篇 1.4 次。
+
+- 候选的 `rejected`：否决原因；通过时为 `[]`，没核对过时为 `null`。
+- `meaning check: run <n> (<preset>) not checked: <reason>`：核对失败；有通过的运行时优先用通过的。
+- `meaning check: every run was rejected; returning run <n>, the safest: <reasons>`：使用前请先读一遍。
+- 没有 LLM 跳的链不做这项检查。
+
+核对结果是 LLM 的判断，可能漏掉错误，也可能误伤没问题的运行。内容重要时，请自己对照原文再读一遍。
+
 ## 怎么选
 
 | 场景 | 选择 |
 | --- | --- |
 | 把 AI 味的文字改得像人写的 | `--preset standard`（默认） |
 | 成本最低，3 次 LLM 调用 | `--preset light` |
-| 检测器得分最低，且能运行打分器 | `--preset strong --scorer benches/detector/scorer-e5raid.sh`（best-of-5；收益主要体现在参与择优的检测器上） |
+| 检测器得分最低，且能运行打分器 | `--preset strong --scorer benches/detector/scorer-e5raid.sh`（best-of-5；`models` 里写两个模型） |
 | 只用机器翻译，不用 LLM | `--depth 1-3`；得分接近原文，事实丢失随深度上升 |
 | 带代码或 URL 的文本 | 任何预设都加 `--preserve @code --preserve @url` |
 | 合同、法律、读者要核对的数字 | 不要往返 |

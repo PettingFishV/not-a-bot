@@ -1,6 +1,6 @@
 # not-a-bot
 
-**Get AI-assisted writing past readers, reviewers and AI detectors, with every fact intact.**
+**Rewrite AI-assisted drafts into text that reads naturally, with the facts intact.**
 
 `npm install -g not-a-bot-cli` puts a 6 MB static binary on `PATH`. `rewrite`
 rewrites AI-generated text to read like a person wrote it, on your own Claude or

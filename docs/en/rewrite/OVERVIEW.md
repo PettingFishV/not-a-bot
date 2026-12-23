@@ -32,9 +32,13 @@ Measured on 10 texts, one run: a two-hop machine-translation chain left 5 of 10 
 facts; the LLM-out, free-LLM-back chain (`standard` before 0.4.0, `light` now) left 0 tells and lost 0 facts. Details and the full table:
 [01-pivot-choice.md](01-pivot-choice.md#choosing-the-depth).
 
-The goal is prose that reads like a person wrote it, with the facts intact.
-not-a-bot makes no claim about AI detectors and does not promise undetectable
-text.
+The goal is lower scores on weaker detectors, with the facts right and the text
+natural. On 6 unseen texts `strong` with two models took the mean on desklib, a
+detector with no part in the choice, from 0.90 to 0.43
+([numbers](02-chains-presets-and-llm.md#several-models)), with no guarantee for
+any text or detector. The output does not pass GPTZero: all 8 `light` rewrites of
+AI drafts scanned there scored 100% AI
+([benches/external-sites](../../../benches/external-sites/README.md)).
 
 ## Ordering with translation
 
@@ -133,7 +137,7 @@ Override per request with `--pivot` / `"pivot"`, or for every request with
 
 ## Cost
 
-One round trip costs one provider call per hop: three for the `light` preset, five for `standard`, up to 25 for `strong`
+One round trip costs one provider call per hop: three for the `light` preset, five for `standard`, 25 for `strong` plus one per meaning check
 (more for Chinese input detected under `auto`, see
 [01-pivot-choice.md](01-pivot-choice.md#the-auto-pivot-retry)). Latency is
 roughly the sum of the hops, not the maximum. LLM hops take seconds each and

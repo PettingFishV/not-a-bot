@@ -43,7 +43,7 @@ Precedence, first match wins: `--chain`, `--preset`, `--depth`, `--pivot`, then
 | --- | --- | --- | --- |
 | `light` | One round trip: LLM to zh, LLM back to en rewriting freely, then the final repair hop (`<llm>:fix`); 3 LLM calls | `["zh","en","fix"]` | tens of seconds |
 | `standard` | Two round trips: LLM to zh, LLM back to en, LLM to zh, LLM back to en, then the final repair hop; 5 LLM calls, about 1.7x the cost of `light` | `["zh","en","zh","en","fix"]` | longer than `light` |
-| `strong` | The `standard` chain run best-of-5 under a scorer, keeping the lowest-scoring run; up to 25 LLM calls, about 8.5x the cost of `light` | `["zh","en","zh","en","fix"]` (selected run) | minutes |
+| `strong` | The `standard` chain run best-of-5 under a scorer, keeping the lowest-scoring run that passes the [meaning check](#meaning-check); 25 LLM calls plus 1 or 2 checks, about 8.5x the cost of `light` | `["zh","en","zh","en","fix"]` (selected run) | minutes |
 
 Every LLM hop "translates and rewrites like a person". No return hop is given
 the original; only the repair hops see it. A return hop may reorder sentences
@@ -57,8 +57,8 @@ preset. `standard` is the default.
 it fails with `INVALID_INPUT` before running anything, whether it is named on
 the request or set as `rewrite_preset`. When the request sets no `bestOf`, `strong`
 uses 5; an explicit `--best-of` overrides it. Selection works as in
-[best of N](#detector-score-best-of-n-and-target-score): no missing facts first,
-then the lowest score. The repo ships a scorer for it:
+[best of N](#detector-score-best-of-n-and-target-score): no serious meaning error
+first, then no missing facts, then the lowest score. The repo ships a scorer for it:
 
 ```bash
 not-a-bot rewrite --from en --preset strong --scorer benches/detector/scorer-e5raid.sh < draft.md
@@ -68,9 +68,7 @@ not-a-bot rewrite --from en --preset strong --scorer benches/detector/scorer-e5r
 stdin and score it with the e5-small RAID detector
 `MayZhou/e5-small-lora-ai-generated-detector`, through
 `benches/detector/holdout.py --model e5raid --stdin`, in the same venv as the
-desklib `scorer.sh`. `strong` is detector-targeted: its gains are mostly against
-the detector that selects. A second, held-out detector moves much less, and
-meaning errors are somewhat higher.
+desklib `scorer.sh`. For the lowest scores give it [two models](#several-models).
 
 Every preset ends with an LLM minimal meaning-repair hop (`<llm>:fix`). It sees
 the original and returns small JSON span edits that restore meaning lost or
@@ -94,8 +92,12 @@ fix hop, one LLM rewrite back, a final fix hop) is removed and has no alias. The
 new `light` is the old `standard` chain, and the new `standard` is the two-round-trip
 chain.
 
-No method makes text reliably undetectable, and not-a-bot does not promise it.
-The aim is prose that reads like a person wrote it, with the facts intact.
+The goal is lower scores on weaker detectors, with the facts right and the text
+natural. On 6 unseen texts `strong` with two models took the held-out desklib
+mean from 0.90 to 0.43 ([numbers](#several-models)), with no guarantee for any
+text or detector. The output does not pass GPTZero: all 8 `light` rewrites of AI
+drafts scanned there scored 100% AI
+([benches/external-sites](../../../benches/external-sites/README.md)).
 `--depth 1-3` and `--chain` build other chains by hand; machine-translation-only
 depth paths have no repair hop unless a chain adds `<llm>:fix`. Any other preset
 name fails with `INVALID_INPUT`, listing `light, standard, strong`.
@@ -160,6 +162,34 @@ bin = "opencode"
 They are slower than a web endpoint (seconds per hop) and each hop spends a
 little quota. `auto` never picks them: they run only when named, in a chain hop,
 a preset or `--provider`.
+
+### Several models
+
+`models` replaces `model` with a list. The runs of `--best-of` and `strong` take
+turns: run 1 uses the first model for all its hops, run 2 the second, and so on.
+Everything else uses the first.
+
+```toml
+[provider.opencode-cli]
+models = ["opencode-go/deepseek-v4.1-flash", "<provider/another-model>"]
+```
+
+Choose models from different families: their drafts differ more than repeated
+drafts of one model, so the scorer has more to choose from. Measured with 3 runs
+of DeepSeek V4 Flash and 2 of gpt-oss-120b against 5 of DeepSeek, e5raid
+selecting, mean P(AI) of 6 texts:
+
+| Detector | Unseen texts, one model | two models | Tuning texts, one model | two models |
+| --- | --- | --- | --- | --- |
+| desklib (held out) | 0.529 | 0.429 | 0.521 | 0.517 |
+| SuperAnnotate (held out) | 0.411 | 0.305 | 0.521 | 0.372 |
+| fakespot (held out) | 0.033 | 0.103 | 0.080 | 0.020 |
+| e5raid (selects) | 0.826 | 0.737 | 0.881 | 0.843 |
+
+gpt-oss-120b drafts score lower and break the meaning more often: the check
+flagged 16 of its 48 runs and 2 of DeepSeek's 57. Its wording is also rougher.
+More runs help a little more: 4 of each (`--best-of 8`, 40 calls) gave desklib
+0.374 and SuperAnnotate 0.269 on the unseen texts.
 
 ## What an LLM hop receives
 
@@ -226,7 +256,7 @@ On the benchmark corpus the repair hop cut the fact loss of the same chain witho
 Every round trip, whatever the chain, compares the result with the source and
 lists in `missingFacts` the tokens that are absent:
 
-- code spans, URLs, paths, ticket IDs, @mentions and numbers: always. Numbers compare by digits, so `18,900` matches `18900` and `4:50pm` matches `4:50 PM`.
+- code spans, URLs, paths, ticket IDs, @mentions and numbers: always. Numbers compare by digits, so `18,900` matches `18900` and `4:50pm` matches `4:50 PM`. A code such as `SAVE15` does not vouch for a separate "15%".
 - capitalised names, when both texts are in Latin script: as whole words, so `Tomi` does not vouch for `Tom`. Mid-sentence names are case-sensitive. A sentence-initial name is checked case-insensitively unless it is a common sentence-starting word or also appears in lowercase in the source, so a name that doubles as such a word can slip through.
 
 A non-empty list also adds a `fact check: missing <list>` warning. The guard
@@ -251,7 +281,7 @@ failure there is returned as the error.
 
 LLM hops vary between runs, so a second run can read differently. A scorer lets
 not-a-bot pick between runs by a detector's score, under a hard rule: a run that
-keeps every fact always beats one that lost a fact, whatever the scores. Use it to benchmark and tune presets; a local detector loads a model on every call, which is too slow and heavy for live requests.
+keeps the meaning and every fact always beats one that does not, whatever the scores. Use it to benchmark and tune presets; a local detector loads a model on every call, which is too slow and heavy for live requests.
 
 ```bash
 not-a-bot rewrite "<text>" --from en --preset standard --best-of 3 --scorer "python score.py" --format json
@@ -263,13 +293,13 @@ not-a-bot rewrite "<text>" --from en --target-score 0.4 --scorer "python score.p
 - For several runs the command also gets `NOT_A_BOT_SCORER_BATCH`, the path of a JSON Lines file (`{"text": ...}` per line) that is deleted afterwards. A scorer that reads it prints `not-a-bot-batch <count>` and one score per line, all from one model load; the bundled scorers do. A scorer that ignores it scores the first text from stdin and is called again for each of the others.
 - The runs of `--best-of` go `rewrite_parallel` at a time (config, default 5; each holds one CLI process). Selection is by run number, so finishing order does not matter.
 - A scorer that fails, times out or prints something other than a number in [0, 1] adds a `scorer: run <n> (<preset>) unscored: <reason>` warning, and that run is unscored. When no run gets a score, the result is the same as without a scorer.
-- `--best-of N` (1-5, default 1; default 5 for the `strong` preset) runs the planned chain N times. Selection: no missing facts first (else the fewest), then the lowest score, with unscored runs after scored ones. Above 1 it needs a scorer and fails with `INVALID_INPUT` otherwise; `strong` always needs one.
+- `--best-of N` (1-10, default 1; default 5 for the `strong` preset) runs the planned chain N times. Selection: runs that pass the [meaning check](#meaning-check) first, then no missing facts (else the fewest), then the lowest score, with unscored runs after scored ones. Above 1 it needs a scorer and fails with `INVALID_INPUT` otherwise; `strong` always needs one.
 - `--target-score X` (0-1, needs a scorer) tries the requested chain first, with `--best-of`, then each preset of `rewrite_ladder` (default `["light", "standard"]`) not yet tried. It stops at the first rung where the best run so far scores at or below X; otherwise it returns the best run overall with a `target score not met` warning.
 
 The response adds `score` (the selected run's score, `null` without a usable
 scorer), `scorer` (program name, no arguments) and, when more than one run
-happened, `candidates`: one `{presetOrChain, score, missingFacts}` per run,
-`missingFacts` as a count. Only the selected run's text and hops are returned.
+happened, `candidates`: one `{presetOrChain, score, missingFacts, rejected}` per
+run, `missingFacts` as a count and `rejected` as below. Only the selected run's text and hops are returned.
 
 ```toml
 rewrite_scorer = "python score.py"
@@ -280,13 +310,29 @@ A score is a measurement from one detector on one text. Report it with the
 detector's name; another detector can disagree, and a low score is no claim that
 the text is undetectable.
 
+### Meaning check
+
+When `--best-of` or `--target-score` has runs to choose from, the LLM of the run's
+last LLM hop compares the best one with the source and lists contradictions,
+dropped conditions and invented claims. A serious finding rejects the run and the
+next best is checked, until one passes. Findings must quote words that are in the
+texts; the rest are ignored. Each check is one LLM call, 1.4 per text on average
+with two models.
+
+- `rejected` on a candidate: the reasons, `[]` when it passed, `null` when it was not checked.
+- `meaning check: run <n> (<preset>) not checked: <reason>`: the check failed; a run that passed is preferred to this one.
+- `meaning check: every run was rejected; returning run <n>, the safest: <reasons>`: read the text before you use it.
+- A chain without an LLM hop has no check.
+
+The check is an LLM's reading and can miss an error or reject a sound run. Read the result against the source when it matters.
+
 ## When to use which
 
 | Situation | Choose |
 | --- | --- |
 | Humanise AI-sounding prose | `--preset standard` (default) |
 | Cheapest rewrite, 3 LLM calls | `--preset light` |
-| Lowest detector score, and you can run a scorer | `--preset strong --scorer benches/detector/scorer-e5raid.sh` (best of 5; gains are mostly against the selecting detector) |
+| Lowest detector score, and you can run a scorer | `--preset strong --scorer benches/detector/scorer-e5raid.sh` (best of 5; list two `models`) |
 | Machine translation only, no LLM | `--depth 1-3`; the score stays near the source and fact loss rises with depth |
 | Text with code or URLs | add `--preserve @code --preserve @url` to any preset |
 | Legal text, contracts, numbers someone will check | do not round-trip |

@@ -33,6 +33,41 @@ pub struct Outcome {
     pub attempts: Vec<AttemptRecord>,
 }
 
+#[async_trait::async_trait(?Send)]
+impl crate::core::scoring::MeaningCheck for Engine {
+    /// Asks the LLM that served the run's last LLM hop.
+    async fn check(
+        &self,
+        original: &RewriteRequest,
+        run: &crate::core::types::RewriteResponse,
+    ) -> Option<std::result::Result<Vec<String>, String>> {
+        use crate::providers::cli_llm::{ORIGINAL_KEY, STYLE_KEY};
+        let llm = run.hops.iter().rev().map(|h| &h.provider).find(|name| {
+            self.registry
+                .get(name)
+                .is_some_and(|p| p.info().kind == ProviderKind::Llm)
+        })?;
+        let mut metadata = original.metadata.clone();
+        metadata.insert(STYLE_KEY.into(), "judge".into());
+        metadata.insert(ORIGINAL_KEY.into(), original.text.clone().into());
+        let req = TranslateRequest {
+            text: run.text.clone(),
+            source_lang: "auto".into(),
+            target_lang: run.detected_source.clone(),
+            provider: Some(llm.clone()),
+            fallback_chain: Vec::new(),
+            preserve: Vec::new(),
+            timeout_ms: original.timeout_ms,
+            idempotency_key: Some(run.request_id.clone()),
+            metadata,
+        };
+        Some(match self.translate(&req).await {
+            Ok(out) => crate::core::judge::parse(&out.response.text, &original.text, &run.text),
+            Err(err) => Err(format!("{llm} failed ({})", err.code())),
+        })
+    }
+}
+
 /// A chain that produced no translation, with the hops that were tried.
 #[derive(Debug)]
 pub struct ChainFailure {
@@ -314,14 +349,14 @@ impl Engine {
             .await
     }
 
-    /// Round trip scored by `scorer`: `bestOf` runs per rung, facts first,
-    /// then lowest score; `targetScore` climbs the configured ladder.
+    /// Round trip scored by `scorer`: `bestOf` runs per rung, meaning first,
+    /// then facts, then lowest score; `targetScore` climbs the configured ladder.
     pub async fn rewrite_scored(
         &self,
         req: &RewriteRequest,
         scorer: Option<&dyn crate::core::scoring::Scorer>,
     ) -> Result<RewriteOutcome> {
-        crate::core::scoring::search(req, &self.settings, scorer, |r| async move {
+        crate::core::scoring::search(req, &self.settings, scorer, self, |r| async move {
             self.rewrite_once(&r).await
         })
         .await
@@ -2399,6 +2434,58 @@ mod tests {
             "{:?}",
             out.warnings
         );
+    }
+
+    #[tokio::test]
+    async fn best_of_asks_the_chain_llm_to_reject_a_changed_meaning() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        static RUN: AtomicUsize = AtomicUsize::new(0);
+        fn llm(req: &TR) -> R<String> {
+            let style = req.metadata["not-a-bot.style"].as_str().unwrap();
+            Ok(match style {
+                "judge" if req.text.contains("Staff must") => r#"[{"kind": "contradiction",
+                    "original": "Dana approves the request", "rewrite": "Staff must authorise Dana",
+                    "why": "approver swapped", "serious": true}]"#
+                    .into(),
+                "judge" | "fix" => "[]".into(),
+                _ if req.target_lang == "zh" => "Dana 批准请求。".into(),
+                _ if RUN.fetch_add(1, Ordering::SeqCst) == 0 => "Staff must authorise Dana.".into(),
+                _ => "The request needs a yes from Dana.".into(),
+            })
+        }
+        struct Flat;
+        #[async_trait::async_trait]
+        impl crate::core::scoring::Scorer for Flat {
+            fn name(&self) -> &str {
+                "flat"
+            }
+            async fn score(&self, _: &str) -> std::result::Result<f64, String> {
+                Ok(0.5)
+            }
+        }
+        let (engine, seen) = spy_engine(vec![("llm-a", ProviderKind::Llm, llm)]);
+        let mut req = rewrite_req("en", "auto");
+        req.text = "Dana approves the request.".into();
+        req.chain = vec!["llm-a:zh".into(), "llm-a:en".into()];
+        req.best_of = Some(2);
+        let out = engine
+            .rewrite_scored(&req, Some(&Flat))
+            .await
+            .unwrap()
+            .response;
+        assert_eq!(out.text, "The request needs a yes from Dana.");
+        assert_eq!(
+            out.candidates[0].rejected.as_deref().unwrap(),
+            ["contradiction: \"Dana approves the request\" became \"Staff must authorise Dana\" (approver swapped)"]
+        );
+        assert_eq!(out.candidates[1].rejected.as_deref().unwrap().len(), 0);
+        let sent = seen.lock().unwrap();
+        let judge = sent.last().unwrap();
+        assert_eq!(
+            judge.metadata["not-a-bot.original"],
+            "Dana approves the request."
+        );
+        assert_eq!(judge.text, "The request needs a yes from Dana.");
     }
 
     const CODE_TEXT: &str = "Run `make test` before `git push`.";

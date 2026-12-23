@@ -171,9 +171,9 @@ pub enum Command {
         #[arg(long)]
         scorer: Option<String>,
 
-        /// Run the chain N times (1-5) and keep the run with the most facts,
-        /// then the lowest score. Needs a scorer above 1.
-        #[arg(long, value_parser = clap::value_parser!(u8).range(1..=5))]
+        /// Run the chain N times (1-10) and keep the run that passes the meaning
+        /// check, then the most facts, then the lowest score. Needs a scorer above 1.
+        #[arg(long, value_parser = clap::value_parser!(u8).range(1..=10))]
         best_of: Option<u8>,
 
         /// Climb the preset ladder (rewrite_ladder) until the score is at or

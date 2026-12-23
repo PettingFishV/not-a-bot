@@ -1,10 +1,10 @@
-//! Detector scores for rewrite candidates: best-of selection and the preset
-//! ladder behind `targetScore`. Fact preservation outranks the score.
+//! Best-of selection among rewrite candidates and the preset ladder behind
+//! `targetScore`. Meaning outranks facts, and facts outrank detector scores.
 
 use crate::core::config::Settings;
 use crate::core::engine::RewriteOutcome;
 use crate::core::error::{Error, Result};
-use crate::core::types::{Candidate, RewriteRequest};
+use crate::core::types::{Candidate, RewriteRequest, RewriteResponse};
 use async_trait::async_trait;
 use futures::StreamExt;
 use std::cmp::Ordering;
@@ -12,7 +12,7 @@ use std::future::Future;
 use std::path::Path;
 use std::time::Instant;
 
-pub const MAX_BEST_OF: u8 = 5;
+pub const MAX_BEST_OF: u8 = 10;
 /// Runs `strong` makes when the request sets no `bestOf`.
 pub const STRONG_BEST_OF: u8 = 5;
 
@@ -31,6 +31,18 @@ pub trait Scorer: Send + Sync {
         }
         out
     }
+}
+
+/// Compares a finished run with the source text.
+#[async_trait(?Send)]
+pub trait MeaningCheck {
+    /// Reasons to reject the run, empty when it keeps the meaning. `None` when
+    /// there is nothing to ask, `Err` with a short reason when asking failed.
+    async fn check(
+        &self,
+        original: &RewriteRequest,
+        run: &RewriteResponse,
+    ) -> Option<std::result::Result<Vec<String>, String>>;
 }
 
 /// Names a JSON Lines file (`{"text": ...}` per line) with every text of a
@@ -227,21 +239,68 @@ pub fn parse_score(stdout: &str) -> std::result::Result<f64, String> {
     Ok(score)
 }
 
-/// Index of the best candidate: fewest missing facts, then scored before
-/// unscored, then lowest score; ties keep the earliest run.
+/// Index of the best candidate: fewest meaning errors (unchecked counts as
+/// none), then fewest missing facts, then the lowest score; ties keep the
+/// earliest run.
 pub fn select(candidates: &[Candidate]) -> Option<usize> {
-    (0..candidates.len()).min_by(|&a, &b| rank(&candidates[a], &candidates[b]))
+    (0..candidates.len()).min_by(|&a, &b| {
+        let (x, y) = (&candidates[a], &candidates[b]);
+        errors(x)
+            .cmp(&errors(y))
+            .then(x.missing_facts.cmp(&y.missing_facts))
+            .then(by_score(x.score, y.score))
+    })
 }
 
-fn rank(a: &Candidate, b: &Candidate) -> Ordering {
-    a.missing_facts
-        .cmp(&b.missing_facts)
-        .then_with(|| match (a.score, b.score) {
-            (Some(x), Some(y)) => x.total_cmp(&y),
-            (Some(_), None) => Ordering::Less,
-            (None, Some(_)) => Ordering::Greater,
-            (None, None) => Ordering::Equal,
-        })
+fn errors(c: &Candidate) -> usize {
+    c.rejected.as_ref().map_or(0, Vec::len)
+}
+
+/// Lowest first, scored before unscored.
+fn by_score(a: Option<f64>, b: Option<f64>) -> Ordering {
+    match (a, b) {
+        (Some(x), Some(y)) => x.total_cmp(&y),
+        (Some(_), None) => Ordering::Less,
+        (None, Some(_)) => Ordering::Greater,
+        (None, None) => Ordering::Equal,
+    }
+}
+
+/// Check candidates best first until one passes and return its index. When
+/// none does: the best unchecked one (its check failed), else the one with the
+/// fewest errors.
+async fn settle(
+    req: &RewriteRequest,
+    checker: &dyn MeaningCheck,
+    runs: &[RewriteOutcome],
+    candidates: &mut [Candidate],
+    failed: &mut Vec<usize>,
+    notes: &mut Vec<String>,
+) -> Option<usize> {
+    loop {
+        let open: Vec<usize> = (0..candidates.len())
+            .filter(|i| !failed.contains(i) && errors(&candidates[*i]) == 0)
+            .collect();
+        let subset: Vec<Candidate> = open.iter().map(|&i| candidates[i].clone()).collect();
+        let Some(best) = select(&subset).map(|i| open[i]) else {
+            return select(candidates);
+        };
+        if candidates[best].rejected.is_some() {
+            return Some(best);
+        }
+        match checker.check(req, &runs[best].response).await {
+            Some(Ok(reasons)) => candidates[best].rejected = Some(reasons),
+            Some(Err(reason)) => {
+                notes.push(format!(
+                    "meaning check: run {} ({}) not checked: {reason}",
+                    best + 1,
+                    candidates[best].preset_or_chain
+                ));
+                failed.push(best);
+            }
+            None => failed.push(best),
+        }
+    }
 }
 
 /// Name of what a request runs: the comma-joined chain, the preset, or the
@@ -265,6 +324,7 @@ pub fn label(req: &RewriteRequest, settings: &Settings) -> String {
 
 /// Validate the scoring options, then run the request `bestOf` times per rung
 /// and return the selected run. Without a scorer this is a single `run`.
+/// With more than one run to choose from, `checker` vets the choice.
 ///
 /// The runs of a rung go `rewrite_parallel` at a time and are kept in start
 /// order, so the selection does not depend on which finishes first.
@@ -272,6 +332,7 @@ pub async fn search<F, Fut>(
     req: &RewriteRequest,
     settings: &Settings,
     scorer: Option<&dyn Scorer>,
+    checker: &dyn MeaningCheck,
     mut run: F,
 ) -> Result<RewriteOutcome>
 where
@@ -335,9 +396,18 @@ where
     let mut runs: Vec<RewriteOutcome> = Vec::new();
     let mut candidates: Vec<Candidate> = Vec::new();
     let mut notes = Vec::new();
+    let mut failed = Vec::new();
+    let mut best = None;
     let mut first_err = None;
     for (rung_label, rung) in rungs {
-        let pending: Vec<Fut> = (0..best_of).map(|_| run(rung.clone())).collect();
+        let pending: Vec<Fut> = (0..best_of)
+            .map(|i| {
+                let mut one = rung.clone();
+                one.metadata
+                    .insert(crate::providers::cli_llm::RUN_KEY.into(), i.into());
+                run(one)
+            })
+            .collect();
         let results: Vec<Result<RewriteOutcome>> = futures::stream::iter(pending)
             .buffered(settings.rewrite_parallel())
             .collect()
@@ -353,38 +423,53 @@ where
             }
         }
         let texts: Vec<&str> = done.iter().map(|o| o.response.text.as_str()).collect();
-        let scores = scorer.score_all(&texts).await;
-        for (out, score) in done.into_iter().zip(scores) {
-            let score = score
-                .map_err(|reason| {
-                    notes.push(format!(
-                        "scorer: run {} ({rung_label}) unscored: {reason}",
-                        candidates.len() + 1
-                    ));
-                })
-                .ok();
+        let first = candidates.len();
+        for out in &done {
             candidates.push(Candidate {
                 preset_or_chain: rung_label.clone(),
-                score,
+                score: None,
                 missing_facts: out.response.missing_facts.len(),
+                rejected: None,
             });
-            runs.push(out);
         }
+        for (i, result) in scorer.score_all(&texts).await.into_iter().enumerate() {
+            match result {
+                Ok(score) => candidates[first + i].score = Some(score),
+                Err(reason) => notes.push(format!(
+                    "scorer: run {} ({rung_label}) unscored: {reason}",
+                    first + i + 1
+                )),
+            }
+        }
+        runs.extend(done);
+        best = if best_of > 1 || req.target_score.is_some() {
+            settle(
+                req,
+                checker,
+                &runs,
+                &mut candidates,
+                &mut failed,
+                &mut notes,
+            )
+            .await
+        } else {
+            select(&candidates)
+        };
         let Some(target) = req.target_score else {
             break;
         };
         // The requested chain failing outright is the answer, as without a scorer.
-        let Some(best) = select(&candidates) else {
+        let Some(best) = best.map(|i| &candidates[i]) else {
             break;
         };
         if candidates.iter().all(|c| c.score.is_none())
-            || candidates[best].score.is_some_and(|s| s <= target)
+            || (errors(best) == 0 && best.score.is_some_and(|s| s <= target))
         {
             break;
         }
     }
 
-    let Some(best) = select(&candidates) else {
+    let Some(best) = best else {
         return Err(first_err.unwrap_or_else(|| Error::InvalidInput("no rewrite ran".into())));
     };
     if let Some(target) = req.target_score {
@@ -398,6 +483,18 @@ where
                 "target score not met: the run keeping the most facts is unscored (target {target})"
             )),
         }
+    }
+
+    if errors(&candidates[best]) > 0 {
+        notes.push(format!(
+            "meaning check: every run was rejected; returning run {}, the safest: {}",
+            best + 1,
+            candidates[best]
+                .rejected
+                .as_deref()
+                .unwrap_or_default()
+                .join("; ")
+        ));
     }
 
     let attempts = runs.iter().flat_map(|r| r.attempts.clone()).collect();
@@ -469,7 +566,140 @@ mod tests {
             preset_or_chain: "x".into(),
             score,
             missing_facts: missing,
+            rejected: None,
         }
+    }
+
+    /// Machine-only chains: no LLM to ask.
+    struct NoCheck;
+
+    #[async_trait(?Send)]
+    impl MeaningCheck for NoCheck {
+        async fn check(
+            &self,
+            _: &RewriteRequest,
+            _: &RewriteResponse,
+        ) -> Option<std::result::Result<Vec<String>, String>> {
+            None
+        }
+    }
+
+    /// Meaning errors per text; `Err` for a text not listed. Logs what it saw.
+    #[derive(Default)]
+    struct FakeCheck(HashMap<String, usize>, Mutex<Vec<String>>);
+
+    #[async_trait(?Send)]
+    impl MeaningCheck for FakeCheck {
+        async fn check(
+            &self,
+            _: &RewriteRequest,
+            run: &RewriteResponse,
+        ) -> Option<std::result::Result<Vec<String>, String>> {
+            self.1.lock().unwrap().push(run.text.clone());
+            Some(match self.0.get(&run.text) {
+                Some(n) => Ok((0..*n).map(|i| format!("error {i}")).collect()),
+                None => Err("judge down".into()),
+            })
+        }
+    }
+
+    fn checker(pairs: &[(&str, usize)]) -> FakeCheck {
+        FakeCheck(
+            pairs.iter().map(|(t, n)| (t.to_string(), *n)).collect(),
+            Mutex::default(),
+        )
+    }
+
+    async fn best_of_three(
+        s: &FakeScorer,
+        check: &FakeCheck,
+        missing: &'static [(&'static str, usize)],
+    ) -> RewriteResponse {
+        let mut r = req("light");
+        r.best_of = Some(3);
+        let run = runner(Calls::default(), missing);
+        let out = search(&r, &Settings::default(), Some(s), check, run).await;
+        out.unwrap().response
+    }
+
+    #[tokio::test]
+    async fn a_run_that_changed_the_meaning_loses_to_one_that_did_not() {
+        let s = scorer(&[("light#1", 0.1), ("light#2", 0.9), ("light#3", 0.5)]);
+        // The faithful run has the worst score and even a missing fact.
+        let check = checker(&[("light#1", 1), ("light#2", 0), ("light#3", 2)]);
+        let out = best_of_three(&s, &check, &[("light#2", 1)]).await;
+        assert_eq!(out.text, "light#2");
+        let rejected: Vec<_> = out.candidates.iter().map(|c| c.rejected.clone()).collect();
+        assert_eq!(rejected[0], Some(vec!["error 0".to_string()]));
+        assert_eq!(rejected[1], Some(Vec::new()));
+        assert!(!out.warnings.iter().any(|w| w.contains("meaning check")));
+    }
+
+    #[tokio::test]
+    async fn checking_stops_at_the_first_run_that_passes() {
+        let s = scorer(&[("light#1", 0.5), ("light#2", 0.1), ("light#3", 0.9)]);
+        let check = checker(&[("light#1", 0), ("light#2", 1), ("light#3", 0)]);
+        let out = best_of_three(&s, &check, &[]).await;
+        assert_eq!(out.text, "light#1");
+        assert_eq!(*check.1.lock().unwrap(), ["light#2", "light#1"]);
+        assert_eq!(out.candidates[2].rejected, None, "never checked");
+    }
+
+    #[tokio::test]
+    async fn when_every_run_fails_the_safest_comes_back_with_a_warning() {
+        let s = scorer(&[("light#1", 0.1), ("light#2", 0.9), ("light#3", 0.5)]);
+        let check = checker(&[("light#1", 3), ("light#2", 1), ("light#3", 2)]);
+        let out = best_of_three(&s, &check, &[]).await;
+        assert_eq!(out.text, "light#2");
+        assert!(
+            out.warnings.iter().any(|w| w
+                == "meaning check: every run was rejected; returning run 2, the safest: error 0"),
+            "{:?}",
+            out.warnings
+        );
+    }
+
+    #[tokio::test]
+    async fn a_failed_check_is_reported_and_ranks_between_pass_and_reject() {
+        let s = scorer(&[("light#1", 0.1), ("light#2", 0.9), ("light#3", 0.5)]);
+        let out = best_of_three(&s, &checker(&[("light#2", 0), ("light#3", 1)]), &[]).await;
+        assert_eq!(out.text, "light#2", "checked beats unchecked");
+        assert!(out
+            .warnings
+            .iter()
+            .any(|w| w == "meaning check: run 1 (light) not checked: judge down"));
+        let out = best_of_three(&s, &checker(&[("light#2", 1), ("light#3", 1)]), &[]).await;
+        assert_eq!(out.text, "light#1", "unchecked beats rejected");
+    }
+
+    #[tokio::test]
+    async fn best_of_numbers_its_runs() {
+        let mut r = req("light");
+        r.best_of = Some(3);
+        let seen = Mutex::new(Vec::new());
+        let run = |r: RewriteRequest| {
+            let n = r.metadata[crate::providers::cli_llm::RUN_KEY].as_u64();
+            seen.lock().unwrap().push(n);
+            futures::future::ready(Ok(outcome("x", 0)))
+        };
+        let s = scorer(&[("x", 0.5)]);
+        search(&r, &Settings::default(), Some(&s), &NoCheck, run)
+            .await
+            .unwrap();
+        assert_eq!(*seen.lock().unwrap(), [Some(0), Some(1), Some(2)]);
+    }
+
+    #[tokio::test]
+    async fn a_rejected_rung_keeps_climbing() {
+        let mut r = req("light");
+        r.target_score = Some(0.5);
+        let s = scorer(&[("light#1", 0.1), ("standard#1", 0.4)]);
+        let check = checker(&[("light#1", 1), ("standard#1", 0)]);
+        let run = runner(Calls::default(), &[]);
+        let out = search(&r, &Settings::default(), Some(&s), &check, run)
+            .await
+            .unwrap();
+        assert_eq!(out.response.text, "standard#1");
     }
 
     type Calls = Arc<Mutex<Vec<String>>>;
@@ -524,6 +754,7 @@ mod tests {
             &r,
             &Settings::default(),
             Some(&s),
+            &NoCheck,
             runner(calls.clone(), &[]),
         )
         .await
@@ -579,7 +810,9 @@ mod tests {
                 ("run#5", 0.6),
             ]);
             let started = tokio::time::Instant::now();
-            let out = search(&r, &settings, Some(&s), run).await.unwrap();
+            let out = search(&r, &settings, Some(&s), &NoCheck, run)
+                .await
+                .unwrap();
             assert_eq!(out.response.text, "run#1", "limit {limit}");
             assert_eq!(out.response.candidates[4].score, Some(0.6));
             assert_eq!(peak.load(SeqCst), limit);
@@ -647,6 +880,7 @@ fi
             &r,
             &Settings::default(),
             Some(&s),
+            &NoCheck,
             runner(Calls::default(), &[("standard#1", 1)]),
         )
         .await
@@ -664,6 +898,7 @@ fi
             &r,
             &Settings::default(),
             Some(&s),
+            &NoCheck,
             runner(Calls::default(), &[]),
         )
         .await
@@ -687,6 +922,7 @@ fi
             &r,
             &Settings::default(),
             Some(&scorer(&[])),
+            &NoCheck,
             runner(calls.clone(), &[]),
         )
         .await
@@ -715,6 +951,7 @@ fi
             &r,
             &Settings::default(),
             Some(&s),
+            &NoCheck,
             runner(calls.clone(), &[]),
         )
         .await
@@ -735,6 +972,7 @@ fi
             &r,
             &Settings::default(),
             Some(&s),
+            &NoCheck,
             runner(calls.clone(), &[]),
         )
         .await
@@ -758,9 +996,15 @@ fi
             ..Default::default()
         };
         let s = scorer(&[("standard#1", 0.5), ("light#1", 0.4)]);
-        search(&r, &settings, Some(&s), runner(calls.clone(), &[]))
-            .await
-            .unwrap();
+        search(
+            &r,
+            &settings,
+            Some(&s),
+            &NoCheck,
+            runner(calls.clone(), &[]),
+        )
+        .await
+        .unwrap();
         assert_eq!(*calls.lock().unwrap(), vec!["standard", "light"]);
     }
 
@@ -771,15 +1015,16 @@ fi
             (Some(2), None, false),
             (None, Some(0.3), false),
             (Some(0), None, true),
-            (Some(6), None, true),
+            (Some(MAX_BEST_OF + 1), None, true),
             (None, Some(1.5), true),
         ];
         for (best_of, target, with_scorer) in cases {
             let mut r = req("light");
             r.best_of = best_of;
             r.target_score = target;
-            let sc: Option<&dyn Scorer> = with_scorer.then_some(&s as &dyn Scorer);
-            let err = search(&r, &Settings::default(), sc, runner(Calls::default(), &[]))
+            let sc = with_scorer.then_some(&s as &dyn Scorer);
+            let run = runner(Calls::default(), &[]);
+            let err = search(&r, &Settings::default(), sc, &NoCheck, run)
                 .await
                 .unwrap_err();
             assert_eq!(err.code(), "INVALID_INPUT", "{best_of:?} {target:?}");
@@ -793,6 +1038,7 @@ fi
             &req("strong"),
             &Settings::default(),
             None,
+            &NoCheck,
             runner(calls.clone(), &[]),
         )
         .await
@@ -806,7 +1052,7 @@ fi
             ..Default::default()
         };
         let r: RewriteRequest = serde_json::from_str(r#"{"text":"hi"}"#).unwrap();
-        let err = search(&r, &s, None, runner(Calls::default(), &[]))
+        let err = search(&r, &s, None, &NoCheck, runner(Calls::default(), &[]))
             .await
             .unwrap_err();
         assert_eq!(err.code(), "INVALID_INPUT");
@@ -826,6 +1072,7 @@ fi
             &req("strong"),
             &Settings::default(),
             Some(&s),
+            &NoCheck,
             runner(calls.clone(), &[]),
         )
         .await
@@ -841,6 +1088,7 @@ fi
             &r,
             &Settings::default(),
             Some(&s),
+            &NoCheck,
             runner(calls.clone(), &[]),
         )
         .await
@@ -855,6 +1103,7 @@ fi
             &req("light"),
             &Settings::default(),
             None,
+            &NoCheck,
             runner(calls.clone(), &[]),
         )
         .await

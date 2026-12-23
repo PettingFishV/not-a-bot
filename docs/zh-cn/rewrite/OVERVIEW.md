@@ -22,7 +22,7 @@
 
 实测 10 段文本、各跑一次：两跳机器翻译链还剩 5 段带 AI 腔句式、丢了 5 个事实；“LLM 出去、LLM 自由回来”这条链（0.4.0 之前叫 `standard`，现在是 `light`）剩 0 段、丢 0 个事实。完整表格见 [01-pivot-choice.md](01-pivot-choice.md#选择跳数)。
 
-目标是让文字读起来像人写的，同时事实不丢。not-a-bot 对 AI 检测器不做任何承诺，也不保证文本"检测不出"。
+目标是在较弱的检测器上降低得分，同时事实正确、文字自然。在 6 篇未参与调参的文本上，`strong` 配两个模型，把不参与挑选的检测器 desklib 的均分从 0.90 降到 0.43（[数据](02-chains-presets-and-llm.md#多个模型)），但不对任何文本或检测器作保证。输出过不了 GPTZero：送检的 8 篇 `light` 改写（原文是 AI 草稿）全部是 100% AI（[benches/external-sites](../../../benches/external-sites/README.md)）。
 
 ## 与翻译的先后
 
@@ -112,7 +112,7 @@ not-a-bot rewrite "Run \`make test\`" --from en --preset standard --preserve @co
 
 ## 成本
 
-一次往返的 Provider 调用数等于跳数：`light` 是三次，`standard` 五次，`strong` 最多 25 次（中文输入在 auto 下偶尔更多，见 [01-pivot-choice.md](01-pivot-choice.md#auto-中转的重试逻辑)）。延迟约等于各跳之和，不是最大值。LLM 跳每跳几秒，并消耗订阅额度。
+一次往返的 Provider 调用数等于跳数：`light` 是三次，`standard` 五次，`strong` 25 次再加每次语义核对一次（中文输入在 auto 下偶尔更多，见 [01-pivot-choice.md](01-pivot-choice.md#auto-中转的重试逻辑)）。延迟约等于各跳之和，不是最大值。LLM 跳每跳几秒，并消耗订阅额度。
 
 ## 导航
 

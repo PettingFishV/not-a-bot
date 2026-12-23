@@ -355,16 +355,23 @@ pub fn missing_facts(source: &str, output: &str) -> Vec<String> {
         }
     }
 
-    let output_numbers: Vec<String> = NUMBER
+    // A code the source has too (`SAVE15`) vouches for itself, not for "15%".
+    let (coded, free): (Vec<_>, Vec<_>) = NUMBER
         .find_iter(output)
-        .map(|m| digits(m.as_str()))
-        .collect();
+        .partition(|m| in_code(output, &m.range()).is_some_and(|c| contains_word(source, c)));
+    let numbers = |found: &[regex::Match]| -> Vec<String> {
+        found.iter().map(|m| digits(m.as_str())).collect()
+    };
+    let (coded, free) = (numbers(&coded), numbers(&free));
     for m in NUMBER.find_iter(source) {
         if overlaps(&taken, &m.range()) {
             continue;
         }
         let token = m.as_str().trim_end_matches(['.', ',', ':']);
-        if !output_numbers.contains(&digits(token)) {
+        let value = digits(token);
+        let kept = free.contains(&value)
+            || (in_code(source, &m.range()).is_some() && coded.contains(&value));
+        if !kept {
             flag(token, &mut missing);
         }
     }
@@ -378,6 +385,10 @@ pub fn missing_facts(source: &str, output: &str) -> Vec<String> {
             {
                 continue;
             }
+            // `SAVE15` is one token, though `WORD` stops at the digit.
+            let rest = &source[m.end()..];
+            let tail = rest.trim_start_matches(|c: char| c.is_ascii_alphanumeric());
+            let code = &source[m.start()..source.len() - tail.len()];
             if sentence_initial(source, m.start()) {
                 // Capitalised only by position: a name unless it is a common
                 // starter or appears lowercase elsewhere. Case-insensitive, so
@@ -390,13 +401,16 @@ pub fn missing_facts(source: &str, output: &str) -> Vec<String> {
                 {
                     continue;
                 }
-                if !contains_word(&output.to_lowercase(), &lower) {
-                    flag(word, &mut missing);
+                let lower_output = output.to_lowercase();
+                if !contains_word(&lower_output, &lower)
+                    && !contains_word(&lower_output, &code.to_lowercase())
+                {
+                    flag(code, &mut missing);
                 }
                 continue;
             }
-            if !contains_word(output, word) {
-                flag(word, &mut missing);
+            if !contains_word(output, word) && !contains_word(output, code) {
+                flag(code, &mut missing);
             }
         }
     }
@@ -427,6 +441,12 @@ pub(crate) fn contains_word(text: &str, word: &str) -> bool {
 
 fn overlaps(taken: &[Range<usize>], r: &Range<usize>) -> bool {
     taken.iter().any(|t| t.start < r.end && r.start < t.end)
+}
+
+/// The code a number ends: `SAVE15` for the 15 in it, `None` for a bare number.
+fn in_code<'t>(text: &'t str, r: &Range<usize>) -> Option<&'t str> {
+    let word = text[..r.start].trim_end_matches(|c: char| c.is_ascii_alphanumeric());
+    (word.len() < r.start).then(|| &text[word.len()..r.end])
 }
 
 fn digits(s: &str) -> String {
@@ -495,6 +515,18 @@ mod tests {
             vec!["18,900"]
         );
         assert!(missing_facts("Meet at 4:50.", "Meet at 4:50 today.").is_empty());
+    }
+
+    #[test]
+    fn a_code_does_not_vouch_for_a_number() {
+        let src = "We added a 15% discount code, SAVE15, for you.";
+        assert_eq!(missing_facts(src, "Your code is SAVE15."), vec!["15"]);
+        assert!(missing_facts(src, "SAVE15 takes 15% off.").is_empty());
+        assert_eq!(missing_facts(src, "Take 15% off."), vec!["SAVE15"]);
+        assert!(missing_facts("Your code is SAVE15.", "The code is SAVE15.").is_empty());
+        // A currency or unit glued on by the rewrite still carries the number.
+        assert!(missing_facts("It costs 18,900 dollars.", "It costs USD18900.").is_empty());
+        assert!(missing_facts("费用是 18900 元。", "费用为18900元。").is_empty());
     }
 
     #[test]

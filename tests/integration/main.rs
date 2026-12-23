@@ -350,5 +350,11 @@ async fn best_of_scores_each_run_with_an_external_command() {
     assert_eq!(r.scorer.as_deref(), Some(name.as_str()));
     assert_eq!(r.candidates.len(), 2);
     assert!(r.candidates.iter().all(|c| c.score == Some(0.25)));
+    assert!(r.candidates.iter().all(|c| c.rejected.is_none()));
+    assert!(
+        !r.warnings.iter().any(|w| w.contains("meaning check")),
+        "a machine-only chain has no LLM to ask: {:?}",
+        r.warnings
+    );
     assert_eq!(mock.hits(), 4, "two runs of two hops");
 }
