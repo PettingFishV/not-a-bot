@@ -372,7 +372,7 @@ impl Engine {
     async fn rewrite_once(&self, req: &RewriteRequest) -> Result<RewriteOutcome> {
         use crate::core::chain::{plan, resolve_source, Target};
         use crate::providers::cli_llm::{
-            DRIFT_KEY, HISTORY_KEY, MISSING_KEY, ORIGINAL_KEY, ORIGINAL_LANG_KEY, REGISTER_KEY,
+            DRAFT_KEY, DRIFT_KEY, HISTORY_KEY, MISSING_KEY, ORIGINAL_KEY, ORIGINAL_LANG_KEY, REGISTER_KEY,
             STYLE_KEY, TERMS_KEY,
         };
 
@@ -413,7 +413,8 @@ impl Engine {
         let mut chain: Vec<String> = Vec::new();
         let mut attempts = Vec::new();
         let mut warnings = Vec::new();
-        let mut text = req.text.clone();
+        let draft = req.metadata.get(DRAFT_KEY).and_then(|v| v.as_str());
+        let mut text = draft.unwrap_or(&req.text).to_string();
         let mut from = source.clone();
         // Known source language; `auto` until the first hop detects it.
         let mut detected = source.clone();
@@ -1698,6 +1699,7 @@ mod tests {
             metadata: Default::default(),
             scorer: Vec::new(),
             best_of: None,
+            refine: None,
             target_score: None,
         }
     }
@@ -2433,6 +2435,31 @@ mod tests {
                 .any(|w| w.starts_with("quote check: no longer quoted verbatim")),
             "{:?}",
             out.warnings
+        );
+    }
+
+    #[tokio::test]
+    async fn a_refine_run_starts_from_the_draft_and_repairs_against_the_original() {
+        fn llm(req: &TR) -> R<String> {
+            Ok(match req.metadata["not-a-bot.style"].as_str().unwrap() {
+                "fix" => "[]".into(),
+                _ if req.target_lang == "zh" => "Dana 批准请求。".into(),
+                _ => "The request needs a yes from Dana.".into(),
+            })
+        }
+        let (engine, seen) = spy_engine(vec![("llm-a", ProviderKind::Llm, llm)]);
+        let mut req = rewrite_req("en", "auto");
+        req.text = "Dana approves the request.".into();
+        req.chain = vec!["llm-a:zh".into(), "llm-a:en".into(), "llm-a:fix".into()];
+        let draft = "Dana signs off the request.";
+        req.metadata
+            .insert(crate::providers::cli_llm::DRAFT_KEY.into(), draft.into());
+        engine.rewrite(&req).await.unwrap();
+        let sent = seen.lock().unwrap();
+        assert_eq!(sent[0].text, draft);
+        assert_eq!(
+            sent[2].metadata["not-a-bot.original"],
+            "Dana approves the request."
         );
     }
 

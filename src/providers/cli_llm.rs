@@ -41,6 +41,9 @@ pub const PRESERVE_KEY: &str = "not-a-bot.preserve";
 /// Metadata: number of the best-of run, which picks one of the configured `models`.
 pub const RUN_KEY: &str = "not-a-bot.run";
 
+/// Metadata: an earlier rewrite that a refine run starts from.
+pub const DRAFT_KEY: &str = "not-a-bot.draft";
+
 /// Prompt clause listing [`PRESERVE_KEY`] spans; `None` when there are none.
 pub fn preserve_clause(req: &TranslateRequest) -> Option<String> {
     let spans: Vec<&str> = req
@@ -859,7 +862,8 @@ models = [""]"#));
 
     #[test]
     fn claude_runs_without_the_agent_prompt_mcp_or_a_saved_session() {
-        let cmd = CliLlm::claude(&ProviderSettings::default()).command(Path::new("claude"), "haiku");
+        let cmd =
+            CliLlm::claude(&ProviderSettings::default()).command(Path::new("claude"), "haiku");
         let args: Vec<_> = cmd
             .as_std()
             .get_args()

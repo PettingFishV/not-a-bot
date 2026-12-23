@@ -83,9 +83,13 @@ pub struct RewriteRequest {
     )]
     #[schemars(with = "Option<OneOrMany>")]
     pub scorer: Vec<String>,
-    /// Independent runs of the planned chain (1-5); above 1 needs a scorer.
+    /// Independent runs of the planned chain (1-10); above 1 needs a scorer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub best_of: Option<u8>,
+    /// Further runs (0-5) that start from the best run so far and are repaired
+    /// and checked against the original text. Needs a scorer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub refine: Option<u8>,
     /// Climb the preset ladder until the selected score is at or below this
     /// (0-1). Needs a scorer.
     #[serde(default, skip_serializing_if = "Option::is_none")]

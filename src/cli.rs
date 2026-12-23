@@ -172,10 +172,15 @@ pub enum Command {
         #[arg(long)]
         scorer: Vec<String>,
 
-        /// Run the chain N times (1-5) and keep the run that passes the meaning
+        /// Run the chain N times (1-10) and keep the run that passes the meaning
         /// check, then the most facts, then the lowest score. Needs a scorer above 1.
-        #[arg(long, value_parser = clap::value_parser!(u8).range(1..=5))]
+        #[arg(long, value_parser = clap::value_parser!(u8).range(1..=10))]
         best_of: Option<u8>,
+
+        /// Then run it N more times (0-5) starting from the best run, and choose
+        /// among all of them. Needs a scorer.
+        #[arg(long, value_parser = clap::value_parser!(u8).range(0..=5))]
+        refine: Option<u8>,
 
         /// Climb the preset ladder (rewrite_ladder) until every detector scores
         /// at or below this (0-1). Needs a scorer.
@@ -670,6 +675,7 @@ async fn cmd_rewrite(cli: &Cli, ctx: &Ctx) -> Result<()> {
         request_id,
         scorer,
         best_of,
+        refine,
         target_score,
         json,
     } = &cli.command
@@ -696,6 +702,7 @@ async fn cmd_rewrite(cli: &Cli, ctx: &Ctx) -> Result<()> {
             metadata: Default::default(),
             scorer: scorer.clone(),
             best_of: *best_of,
+            refine: *refine,
             target_score: *target_score,
         },
     };
