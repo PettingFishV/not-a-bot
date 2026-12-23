@@ -39,7 +39,7 @@ Pattern: `NOT_A_BOT_<PROVIDER>_<FIELD>`, upper-snake, provider and field separat
 | Tencent | `NOT_A_BOT_TENCENT_SECRET_ID`, `NOT_A_BOT_TENCENT_SECRET_KEY` |
 | Youdao | `NOT_A_BOT_YOUDAO_APP_KEY`, `NOT_A_BOT_YOUDAO_APP_SECRET` |
 | Caiyun | `NOT_A_BOT_CAIYUN_TOKEN` |
-| Niutrans | `NOT_A_BOT_NIUTRANS_APIKEY` |
+| Niutrans | `NOT_A_BOT_NIUTRANS_API_KEY` |
 | Alibaba Cloud | `NOT_A_BOT_ALIYUN_ACCESS_KEY_ID`, `NOT_A_BOT_ALIYUN_ACCESS_KEY_SECRET` |
 | OpenAI | `NOT_A_BOT_OPENAI_API_KEY` |
 | Anthropic | `NOT_A_BOT_ANTHROPIC_API_KEY` |

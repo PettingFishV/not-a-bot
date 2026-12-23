@@ -32,8 +32,12 @@ Full harness matrix: https://github.com/w21180239/not-a-bot/tree/main/integratio
 
 ## Offline install
 
+The launcher reads `NOT_A_BOT_BINARY_PATH` each time it runs, so set it in the
+shell that runs `not-a-bot`, not only for the install:
+
 ```bash
-NOT_A_BOT_BINARY_PATH=/path/to/not-a-bot npm install -g not-a-bot-cli
+export NOT_A_BOT_BINARY_PATH=/path/to/not-a-bot
+not-a-bot --version
 ```
 
 Or skip npm entirely:

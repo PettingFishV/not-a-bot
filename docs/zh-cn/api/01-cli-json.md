@@ -77,7 +77,7 @@
 {"index":1,"ok":false,"error":{"code":"LANGUAGE_PAIR_NOT_SUPPORTED",…}}
 ```
 
-`index` 是请求的 0 基行号。非法 JSON 行会被跳过并在 stderr 警告，不会出现在输出里。
+`index` 是请求的 0 基行号。非法行在原位置输出 `INVALID_INPUT` 错误对象。
 
 ## 纯文本格式
 

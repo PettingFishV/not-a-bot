@@ -23,6 +23,9 @@ static KEY_TABLE: Lazy<BTreeMap<&'static str, &'static [&'static str]>> = Lazy::
     ])
 });
 
+/// Fields a provider uses when set but does not require.
+const OPTIONAL_FIELDS: &[(&str, &str)] = &[("azure", "region")];
+
 /// Section names accepted in `credentials.toml`, mapped onto canonical names.
 /// Covers the names used by the legacy `translators` config so an existing
 /// file loads unchanged.
@@ -193,7 +196,11 @@ impl CredentialStore {
     fn load_env(&mut self) {
         for (provider, fields) in KEY_TABLE.iter() {
             let mut collected = BTreeMap::new();
-            for field in *fields {
+            let optional = OPTIONAL_FIELDS
+                .iter()
+                .filter(|(p, _)| p == provider)
+                .map(|(_, f)| f);
+            for field in fields.iter().chain(optional) {
                 for name in env_prefixes(provider) {
                     let var = format!("NOT_A_BOT_{}_{}", name, field.to_uppercase());
                     if let Ok(v) = std::env::var(&var) {
@@ -269,13 +276,14 @@ impl CredentialStore {
 }
 
 fn expand_keyring(
-    _provider: &str,
+    provider: &str,
     mut fields: BTreeMap<String, String>,
 ) -> Result<BTreeMap<String, String>> {
     for (k, v) in fields.iter_mut() {
         if v == "@keyring" {
-            let secret = read_keyring(k)
-                .ok_or_else(|| Error::Config(format!("no keyring entry for {k}")))?;
+            let account = legacy_account(provider, k);
+            let secret = read_keyring(&account)
+                .ok_or_else(|| Error::Config(format!("no keyring entry for {account}")))?;
             *v = secret;
         }
     }
@@ -301,16 +309,7 @@ pub fn default_path() -> Option<PathBuf> {
     if let Ok(p) = std::env::var("NOT_A_BOT_CREDENTIALS") {
         return Some(PathBuf::from(p));
     }
-    let home = dirs_home()?;
-    Some(
-        home.join(".config")
-            .join("not-a-bot")
-            .join("credentials.toml"),
-    )
-}
-
-fn dirs_home() -> Option<PathBuf> {
-    directories::BaseDirs::new().map(|d| d.home_dir().to_path_buf())
+    crate::core::config::base_dir().map(|d| d.join("credentials.toml"))
 }
 
 /// True when the mode grants read to group or other. POSIX only; Windows has

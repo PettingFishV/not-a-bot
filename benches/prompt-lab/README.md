@@ -3,7 +3,7 @@
 Experiments on the LLM humanize brief (`build_prompt` in `src/providers/cli_llm.rs`), scored by an English AI-text detector. For tuning only: not-a-bot never runs a detector on live requests.
 
 - `corpus.jsonl`: 30 AI-style English workplace texts (customer email, Slack update, marketing blurb, documentation, LinkedIn post) with the fact tokens each must keep. `python gen_corpus.py` regenerates it from cache.
-- `lab.py`: prompt variants as hop lists (`VARIANTS`), cached `claude -p` / `opencode run` calls, one detector batch per run (desklib/ai-text-detector-v1.01 via `wei-harness/humanizer/evals/detect.py`), exact fact-token retention, and a haiku judge (`same_meaning`, `reads_human`, `added_facts`).
+- `lab.py`: prompt variants as hop lists (`VARIANTS`), cached `claude -p` / `opencode run` calls, one detector batch per run (desklib/ai-text-detector-v1.01 via `../detector/detect.py` and its venv, see [`../detector`](../detector/README.md)), exact fact-token retention, and a haiku judge (`same_meaning`, `reads_human`, `added_facts`).
 - `python lab.py run [--variants a,b] [--limit N]`, then read `results/summary.md`. Run one detector process at a time.
 
 ## Findings so far (30 texts, one run per variant)

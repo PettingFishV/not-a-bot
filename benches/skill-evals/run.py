@@ -12,6 +12,14 @@ from common import HERE, SKILL_DIR, BASE_LINE, build_system_prompt, call_claude,
 MODELS = {"haiku": "high", "opus": "medium"}
 
 
+def finished(path):
+    """True when path holds an output; a failed call left an ERROR line and is run again."""
+    if not os.path.exists(path):
+        return False
+    with open(path, encoding="utf-8") as f:
+        return f.read(5) != "ERROR"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--variants", default="none,current")
@@ -55,7 +63,7 @@ def main():
             for c in cases:
                 for r in range(1, a.reps + 1):
                     p = os.path.join(out, v, m, f"{c['id']}-{r}.txt")
-                    if not os.path.exists(p):
+                    if not finished(p):
                         jobs.append((v, m, c, r, p))
     print(f"{len(jobs)} calls -> {out}", file=sys.stderr)
 

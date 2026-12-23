@@ -65,7 +65,7 @@ If you still see an echo, the endpoint changed its response shape. Capture the b
 
 ## Batch output is shorter than the input
 
-Invalid JSON lines are skipped with a stderr warning. Run the batch again without redirecting stderr to see which line numbers failed.
+Only blank lines produce no output. An invalid line yields an `ok: false` object with `INVALID_INPUT`, and `index` is its 0-based line number.
 
 ## Cooldowns will not clear
 

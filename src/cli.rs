@@ -1056,7 +1056,12 @@ fn cmd_keys(cli: &Cli, ctx: &Ctx, provider: Option<&str>, reset: bool) -> Result
             if let Some(path) =
                 crate::core::keys::state_path(crate::core::config::cache_dir().as_deref(), name)
             {
-                let _ = std::fs::remove_file(path);
+                match std::fs::remove_file(&path) {
+                    Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+                        return Err(Error::Config(format!("{}: {e}", path.display())));
+                    }
+                    _ => {}
+                }
             }
         }
         eprintln!("cooldowns cleared");

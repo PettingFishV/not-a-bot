@@ -65,7 +65,7 @@ Cloudflare 拒绝 rustls 客户端的 TLS 指纹。接口本身是活的，浏�
 
 ## 批次输出比输入少
 
-非法 JSON 行被跳过并在 stderr 警告。把 stderr 保留下来重跑，就能看到是哪些行号失败。
+只有空行没有输出。非法行输出带 `INVALID_INPUT` 的 `ok: false` 对象，`index` 是它的 0 基行号。
 
 ## 冷却清不掉
 
