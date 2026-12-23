@@ -217,8 +217,8 @@ pub fn cache_dir() -> Option<PathBuf> {
     Some(cache)
 }
 
-/// `~/.config/not-a-bot`, honouring `XDG_CONFIG_HOME`.
-fn base_dir() -> Option<PathBuf> {
+/// `~/.config/not-a-bot`, honouring `NOT_A_BOT_HOME` and `XDG_CONFIG_HOME`.
+pub(crate) fn base_dir() -> Option<PathBuf> {
     if let Ok(dir) = std::env::var("NOT_A_BOT_HOME") {
         return Some(PathBuf::from(dir));
     }
@@ -236,14 +236,14 @@ pub const CONFIG_TEMPLATE: &str = r#"# not-a-bot config
 # retries = 2
 # race_width = 3   # provider attempts in flight; 1 is strictly sequential
 # rewrite_pivot = "zh"   # "auto" picks zh for non-Chinese text, en for Chinese
-# rewrite_preset = "standard"  # light (one LLM round trip) | standard (two) | strong (standard, best of 5; needs rewrite_scorer); all end in an LLM meaning repair| standard (LLM out, LLM back rewriting freely); both end in an LLM meaning repair
+# rewrite_preset = "standard"  # light (one LLM round trip) | standard (two) | strong (standard, best of 5; needs rewrite_scorer); all end in an LLM meaning repair
 # rewrite_llm = "opencode-cli"   # engine for preset LLM hops and the repair: opencode-cli | claude-cli
 # rewrite_scorer = "python score.py"   # detector: text on stdin, score 0-1 on the last stdout line
 # rewrite_ladder = ["light", "standard"]   # presets tried when --target-score is not met
 # log = "warn"
 
-# [provider.googlecloud]
-# region = "global"
+# [provider.tencent]
+# region = "ap-guangzhou"
 
 # [provider.claude-cli]
 # model = "haiku"
@@ -252,7 +252,7 @@ pub const CONFIG_TEMPLATE: &str = r#"# not-a-bot config
 # [provider.opencode-cli]
 # model = "opencode-go/deepseek-v4.1-flash"
 
-# [provider.llm]
+# [provider.openai]   # or anthropic, deepseek
 # base_url = "https://api.openai.com/v1"
 # model = "gpt-4o-mini"
 "#;

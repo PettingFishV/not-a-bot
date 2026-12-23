@@ -36,7 +36,7 @@ translation.
 ## Notes
 
 - `opencode.json` needs no entry; the skill and `AGENTS.md` are the whole setup.
-- Provider order and racing are controlled by `not-a-bot.toml` or the global
-  `~/.config/not-a-bot/config.toml`, not by OpenCode.
+- Provider order and racing are controlled by `~/.config/not-a-bot/config.toml`
+  (or the file `NOT_A_BOT_CONFIG` names), not by OpenCode.
 - To keep a project self-contained, set `NOT_A_BOT_HOME` inside the command
   the agent runs, for example `NOT_A_BOT_HOME=./.tx not-a-bot …`.

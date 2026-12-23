@@ -9,7 +9,7 @@
 | File | Default path | Override |
 | --- | --- | --- |
 | Config | `~/.config/not-a-bot/config.toml` | `--config`, `NOT_A_BOT_CONFIG`, `NOT_A_BOT_HOME`, `XDG_CONFIG_HOME` |
-| Credentials | `~/.config/not-a-bot/credentials.toml` | `--credentials`, `NOT_A_BOT_CREDENTIALS` |
+| Credentials | `~/.config/not-a-bot/credentials.toml` | `--credentials`, `NOT_A_BOT_CREDENTIALS`, `NOT_A_BOT_HOME`, `XDG_CONFIG_HOME` |
 | Cooldown state | `~/.config/not-a-bot/cache/keys-<provider>.json` | follows the config directory |
 
 A missing file is not an error: defaults apply.
@@ -39,8 +39,8 @@ base_url = "http://localhost:5000"
 base_url = "https://api.openai.com/v1"
 model = "gpt-4o-mini"
 
-[provider.azure]
-region = "eastasia"
+[provider.tencent]
+region = "ap-guangzhou"
 
 [provider.claude-cli]
 model = "haiku"

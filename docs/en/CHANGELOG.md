@@ -8,6 +8,14 @@ Documentation history. Application changes are recorded here as well while the p
 
 - Scorer scripts `benches/detector/scorer-tropa.sh` and `scorer-tropa.cmd`: a stdin scorer that uses `wasitaigeneratedcom/tropa-mini-ai-text-detector` (Apache-2.0) through `benches/detector/holdout.py --model tropa`, with the batch protocol. `TROPA_MODEL` points it at a local copy. e5raid stays the recommended selector: on 6 texts its picks averaged 0.55 on desklib against 0.72 for tropa's, with the same facts lost. tropa-mini is fine-tuned from desklib.
 
+### Fixed
+
+- `credentials.toml` follows `NOT_A_BOT_HOME` and `XDG_CONFIG_HOME`, as documented. It was always read from `~/.config/not-a-bot`; if you set either variable, move the file or set `NOT_A_BOT_CREDENTIALS`.
+- `NOT_A_BOT_AZURE_REGION` is sent to Azure. It was ignored.
+- A missing `@keyring` entry is reported by its documented account, `<provider>.<field>`, not by the field name alone.
+- `keys --reset` fails when a cooldown file cannot be removed instead of reporting it cleared.
+- The `init` template named sections and options that had no effect.
+
 ## 0.5.0 — 2026-12-22
 
 ### Added

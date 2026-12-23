@@ -8,6 +8,14 @@
 
 - 打分器脚本 `benches/detector/scorer-tropa.sh` 和 `scorer-tropa.cmd`：stdin 打分器，通过 `benches/detector/holdout.py --model tropa` 使用 `wasitaigeneratedcom/tropa-mini-ai-text-detector`（Apache-2.0），支持批量协议。`TROPA_MODEL` 可指向本地副本。推荐的选择器仍是 e5raid：6 篇文本上 e5raid 挑出的结果 desklib 均分 0.55，tropa 挑出的是 0.72，事实丢失相同。tropa-mini 是从 desklib 微调出来的。
 
+### 修复
+
+- `credentials.toml` 按文档跟随 `NOT_A_BOT_HOME` 和 `XDG_CONFIG_HOME`。此前固定读 `~/.config/not-a-bot`；设置过任一变量的，请移动文件或设置 `NOT_A_BOT_CREDENTIALS`。
+- `NOT_A_BOT_AZURE_REGION` 会发给 Azure，此前被忽略。
+- 找不到 `@keyring` 条目时，错误里写的是文档所说的账户名 `<provider>.<field>`，不再只写字段名。
+- 冷却文件删不掉时 `keys --reset` 会报错，不再谎报已清空。
+- `init` 模板里有不起作用的节名和选项。
+
 ## 0.5.0 — 2026-12-22
 
 ### 新增

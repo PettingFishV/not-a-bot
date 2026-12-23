@@ -77,7 +77,7 @@ One request per line; one result per line, in input order:
 {"index":1,"ok":false,"error":{"code":"LANGUAGE_PAIR_NOT_SUPPORTED", …}}
 ```
 
-`index` is the 0-based line number of the request. Invalid JSON lines are skipped with a stderr warning and do not appear in the output.
+`index` is the 0-based line number of the request. An invalid line yields an `INVALID_INPUT` error object in its place.
 
 ## Text format
 

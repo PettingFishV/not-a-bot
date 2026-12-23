@@ -88,6 +88,15 @@ jobs:
       # npm trusted publishing (OIDC) and Sigstore provenance.
       id-token: write
     steps:
+      - name: Refuse to publish for a ref that is not a version tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! "${GITHUB_REF_NAME}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+ ]]; then
+            echo "::error::ref ${GITHUB_REF_NAME} is not a vX.Y.Z tag; refusing to release"
+            exit 1
+          fi
+
       - uses: actions/checkout@v7
 
       - uses: actions/download-artifact@v8
@@ -105,15 +114,6 @@ jobs:
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
-
-      - name: Refuse to publish for a ref that is not a version tag
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [[ ! "${GITHUB_REF_NAME}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+ ]]; then
-            echo "::error::ref ${GITHUB_REF_NAME} is not a vX.Y.Z tag; refusing to publish npm packages"
-            exit 1
-          fi
 
       - name: Sync every package version with the tag
         shell: bash

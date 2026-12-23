@@ -9,7 +9,7 @@
 | 文件 | 默认路径 | 覆盖方式 |
 | --- | --- | --- |
 | 配置 | `~/.config/not-a-bot/config.toml` | `--config`、`NOT_A_BOT_CONFIG`、`NOT_A_BOT_HOME`、`XDG_CONFIG_HOME` |
-| 凭据 | `~/.config/not-a-bot/credentials.toml` | `--credentials`、`NOT_A_BOT_CREDENTIALS` |
+| 凭据 | `~/.config/not-a-bot/credentials.toml` | `--credentials`、`NOT_A_BOT_CREDENTIALS`、`NOT_A_BOT_HOME`、`XDG_CONFIG_HOME` |
 | 冷却状态 | `~/.config/not-a-bot/cache/keys-<provider>.json` | 跟随配置目录 |
 
 文件不存在不是错误，会使用默认值。
@@ -39,8 +39,8 @@ base_url = "http://localhost:5000"
 base_url = "https://api.openai.com/v1"
 model = "gpt-4o-mini"
 
-[provider.azure]
-region = "eastasia"
+[provider.tencent]
+region = "ap-guangzhou"
 
 [provider.claude-cli]
 model = "haiku"

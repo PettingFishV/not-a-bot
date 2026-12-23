@@ -7,7 +7,7 @@ Measures which rules of the `not-a-bot` agent skill (`integrations/skill/not-a-b
 ```sh
 # from the repo root
 python benches/skill-evals/run.py --variants none,current --reps 3      # writes benches/skill-evals/runs/<ts>/<variant>/<model>/<case>-<rep>.txt
-python benches/skill-evals/run.py --variants none,current,v2 --out benches/skill-evals/runs/<ts>   # resumes: existing files are skipped
+python benches/skill-evals/run.py --variants none,current,v2 --out benches/skill-evals/runs/<ts>   # resumes: finished files are skipped, failed calls run again
 python benches/skill-evals/grade.py benches/skill-evals/runs/<ts>      # writes scores.jsonl + summary.md (resumes too)
 # extra variants from any directory (name=DIR, comma-separated)
 python benches/skill-evals/run.py --variants none,current,draft --dirs draft=PATH --models haiku,opus --reps 2
