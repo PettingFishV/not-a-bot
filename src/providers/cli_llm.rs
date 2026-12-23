@@ -99,12 +99,11 @@ pub fn register_clause(req: &TranslateRequest) -> String {
     }
 }
 
-/// Repair-brief clause from [`DRIFT_KEY`]: the passages a drift check would
-/// put back and its reasons, so the repair keeps the rewrite there instead.
-fn drift_clause(req: &TranslateRequest) -> String {
-    let Some(d) = req.metadata.get(DRIFT_KEY) else {
-        return String::new();
-    };
+/// Whole prompt of the hop that answers the drift guard ([`DRIFT_KEY`]): the
+/// original sentences whose point the rewrite lost, each to be worked back in
+/// as a full sentence. `None` when the guard has nothing to put back.
+fn drift_prompt(req: &TranslateRequest, original: &str) -> Option<String> {
+    let d = req.metadata.get(DRIFT_KEY)?;
     let list = |k: &str| -> Vec<String> {
         d.get(k)
             .and_then(|v| v.as_array())
@@ -117,14 +116,23 @@ fn drift_clause(req: &TranslateRequest) -> String {
     };
     let (passages, reasons) = (list("passages"), list("reasons"));
     if passages.is_empty() {
-        return String::new();
+        return None;
     }
-    let quoted: Vec<String> = passages.iter().map(|p| format!("  <<<{p}>>>")).collect();
-    format!(
-        "- A drift check found the REWRITE's version of these ORIGINAL passages unsafe and will paste the ORIGINAL passage back over it unless you repair it:\n{}\n  Reasons: {}.\n  Repair the REWRITE's matching sentences so the check passes: keep every fact token, negation, limit, obligation and question of the ORIGINAL passage, invent nothing, and stay within its length. Keep the REWRITE's own wording everywhere else; do not copy the ORIGINAL passage back wholesale.\n",
+    let quoted: Vec<String> = passages.iter().map(|p| format!("- <<<{p}>>>")).collect();
+    Some(format!(
+        "REWRITE is a short, plain version of ORIGINAL. A check found that REWRITE lost or changed a point of these ORIGINAL sentences:\n{}\nWhat the check saw: {}.\n\n\
+         Work the point back in. Answer with ONLY a JSON array, one or two edits, never empty:\n\
+         [{{\"from\": \"<one whole sentence of REWRITE, copied exactly>\", \"to\": \"<that sentence written again with the point in it>\", \"why\": \"<few words>\"}}]\n\
+         - Pick the REWRITE sentence that should make the point. When none does, take the one it belongs next to and add one short sentence in \"to\".\n\
+         - \"to\" is whole, correct sentences in the voice of REWRITE: everyday words, as short as it gets. Never paste the ORIGINAL sentence.\n\
+         - Keep the point exact: numbers, dates, names, a \"not\", a limit, a duty, a question, who does it, and how sure it is (\"may\", \"can\", \"planned\").\n\
+         - Leave every other sentence alone and add nothing new.\n\
+         Example. ORIGINAL sentence: \"I regret to say that I will not be able to attend the review on 6 June.\" REWRITE: \"The slides are in the folder. Ask Noor if you need more.\" Answer: [{{\"from\": \"The slides are in the folder.\", \"to\": \"I can't make the review on 6 June. The slides are in the folder.\", \"why\": \"absence was lost\"}}]\n\n\
+         ORIGINAL:\n<<<\n{original}\n>>>\nREWRITE:\n<<<\n{}\n>>>\n",
         quoted.join("\n"),
-        reasons.join("; ")
-    )
+        reasons.join("; "),
+        req.text
+    ))
 }
 
 /// Hints of the repair brief from the term check and the opening check.
@@ -495,6 +503,9 @@ pub fn build_prompt(req: &TranslateRequest) -> Result<String> {
     if style == "fix" {
         let original = original
             .ok_or_else(|| Error::InvalidInput(format!("{STYLE_KEY} fix needs {ORIGINAL_KEY}")))?;
+        if let Some(prompt) = drift_prompt(req, original) {
+            return Ok(prompt);
+        }
         let missing: Vec<&str> = req
             .metadata
             .get(MISSING_KEY)
@@ -509,7 +520,6 @@ pub fn build_prompt(req: &TranslateRequest) -> Result<String> {
                 missing.join(", ")
             )
         };
-        let drift = drift_clause(req);
         let register = if not_casual(req) {
             String::new()
         } else {
@@ -533,7 +543,7 @@ pub fn build_prompt(req: &TranslateRequest) -> Result<String> {
                  - Repair meaning, not style: never restore a cut feeling, pledge or pleasantry sentence, never move wording or structure back toward the original, and leave anything already correct in meaning untouched. Fewer edits are better.\n\
                  {CLAIM_RULE}- Names must match the original letter for letter.\n\
                  - When a fact is missing, set \"from\" to the word right before where it belongs and \"to\" to that word plus the fact, written in the REWRITE's style; a fact from a cut sentence goes into the nearest kept sentence.\n\
-                 {missing}{drift}{hints}{register}\
+                 {missing}{hints}{register}\
                  ORIGINAL ({orig_lang}):\n<<<\n{original}\n>>>\nREWRITE ({target}):\n<<<\n{}\n>>>\n",
                 req.text
             ));
@@ -550,7 +560,7 @@ pub fn build_prompt(req: &TranslateRequest) -> Result<String> {
              - Add \"kind\": \"term\" to an edit of at most 3 words that puts back a swapped term, a changed sentence form, condition, quantifier or modality, or deletes an invented word or clause; put the ORIGINAL's own words in \"to\".\n\
              {CLAIM_RULE}- Names must match the original letter for letter.\n\
              - When a fact is missing, set \"from\" to the word right before where it belongs and \"to\" to that word plus the fact, written in the REWRITE's style; a fact from a cut sentence goes into the nearest kept sentence.\n\
-             {missing}{drift}{hints}{register}\
+             {missing}{hints}{register}\
              ORIGINAL ({orig_lang}):\n<<<\n{original}\n>>>\nREWRITE ({target}):\n<<<\n{}\n>>>\n",
             req.text
         ));
@@ -1055,7 +1065,9 @@ Aroha owes NZD 18,900.
         let base = with(req(Some("fix"), None), ORIGINAL_KEY, "Do not restart it.");
         for reg in ["casual", "formal"] {
             let mut r = with_register(base.clone(), reg, &[]);
-            assert!(!build_prompt(&r).unwrap().contains("A drift check"));
+            assert!(!build_prompt(&r)
+                .unwrap()
+                .contains("A check found that REWRITE lost"));
             r.metadata.insert(
                 DRIFT_KEY.into(),
                 serde_json::json!({"passages": ["Do not restart it."], "reasons": ["kept original paragraph (negation: 1 in the original, 0 in the rewrite)"]}),
@@ -1063,7 +1075,7 @@ Aroha owes NZD 18,900.
             let p = build_prompt(&r).unwrap();
             assert!(p.contains("<<<Do not restart it.>>>"), "{reg}: {p}");
             assert!(
-                p.contains("Reasons: kept original paragraph (negation"),
+                p.contains("What the check saw: kept original paragraph (negation"),
                 "{reg}"
             );
         }

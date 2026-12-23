@@ -182,7 +182,8 @@ pub enum Command {
         target_score: Option<f64>,
 
         /// Plain-English rules for an English result: marks, repeats, cliches,
-        /// dashes, dates, count, numbers, commas, words, plus; or all, default, none.
+        /// dashes, dates, count, numbers, commas,
+        /// contractions, words, plus; or all, default, none.
         #[arg(long, value_delimiter = ',')]
         plain: Option<Vec<String>>,
 
@@ -275,8 +276,8 @@ pub enum Command {
         /// English text. Omit to read stdin.
         text: Option<String>,
 
-        /// marks, repeats, cliches, dashes, dates, count, numbers, commas, words,
-        /// plus; or all, default.
+        /// marks, repeats, cliches, dashes, dates, count, numbers, commas,
+        /// contractions, words, plus; or all, default.
         #[arg(long, value_delimiter = ',', default_value = "default")]
         rules: Vec<String>,
 

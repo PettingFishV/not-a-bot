@@ -312,6 +312,35 @@ pub const FUNCTION_WORDS: &[&str] = &[
     "yourselves",
 ];
 
+/// Months and weekdays with their short forms, the full name first.
+const CALENDAR: &[&[&str]] = &[
+    &["January", "Jan"],
+    &["February", "Feb"],
+    &["March", "Mar"],
+    &["April", "Apr"],
+    &["June", "Jun"],
+    &["July", "Jul"],
+    &["August", "Aug"],
+    &["September", "Sept", "Sep"],
+    &["October", "Oct"],
+    &["November", "Nov"],
+    &["December", "Dec"],
+    &["Monday", "Mon"],
+    &["Tuesday", "Tues", "Tue"],
+    &["Wednesday", "Wed"],
+    &["Thursday", "Thurs", "Thu"],
+    &["Friday", "Fri"],
+    &["Saturday", "Sat"],
+    &["Sunday", "Sun"],
+];
+
+/// "8 October" as "Oct 8", either way round.
+fn in_short(word: &str, output: &str) -> bool {
+    CALENDAR
+        .iter()
+        .any(|names| names.contains(&word) && names.iter().any(|n| contains_word(output, n)))
+}
+
 /// Tokens of `source` absent from `output`: code spans (inner text), URLs,
 /// paths, ticket IDs, @mentions and numbers always; when both texts are Latin
 /// script, capitalised words as whole words: case-sensitive mid-sentence, and
@@ -410,13 +439,17 @@ pub fn missing_facts(source: &str, output: &str) -> Vec<String> {
                 }
                 let lower_output = output.to_lowercase();
                 if !contains_word(&lower_output, &lower)
+                    && !in_short(word, output)
                     && !contains_word(&lower_output, &code.to_lowercase())
                 {
                     flag(code, &mut missing);
                 }
                 continue;
             }
-            if !contains_word(output, word) && !contains_word(output, code) {
+            if !contains_word(output, word)
+                && !contains_word(output, code)
+                && !in_short(word, output)
+            {
                 flag(code, &mut missing);
             }
         }
@@ -498,6 +531,17 @@ fn is_latin(text: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn short_month_and_day_names_are_the_same_fact() {
+        let src = "The store is shut from 3 November. We reopen on Thursday.";
+        assert!(missing_facts(src, "Store's shut from Nov 3, open again Thurs.").is_empty());
+        assert_eq!(
+            missing_facts(src, "Store's shut from Dec 3, open again Thurs."),
+            ["November"]
+        );
+        assert!(missing_facts("Pay by Feb 9.", "Pay by 9 February.").is_empty());
+    }
 
     #[test]
     fn respelled_name_is_missing() {

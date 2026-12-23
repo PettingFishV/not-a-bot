@@ -163,18 +163,18 @@ Machine translation changes words but keeps sentence structure, so machine-only 
 
 ### Short messages
 
-Unreleased version against 0.6.0: 20 short AI-written workplace messages, one `light` run each, the same model on both sides. Nothing was selected by score, so all four detectors are held out. Mean P(AI), lower is more human.
+Unreleased version against 0.6.0: 26 short AI-written workplace messages, one `light` run each, the same model on both sides. Nothing was selected by score, so all four detectors are held out. Mean P(AI), lower is more human.
 
-| 20 texts, 468 characters on average | Characters | desklib | SuperAnnotate | fakespot | e5raid |
+| 26 texts, 465 characters on average | Characters | desklib | SuperAnnotate | fakespot | e5raid |
 | --- | --- | --- | --- | --- | --- |
-| Source texts | 468 | 0.977 | 0.726 | 0.939 | 0.898 |
-| 0.6.0, DeepSeek V4 Flash | 384 | 0.680 | 0.489 | 0.429 | 0.850 |
-| New, DeepSeek V4 Flash | 336 | **0.489** | **0.234** | **0.264** | **0.789** |
-| 0.6.0, Gemma 4 31B | 364 | 0.565 | 0.386 | 0.305 | 0.840 |
-| New, Gemma 4 31B | 259 | **0.372** | **0.144** | **0.104** | **0.783** |
+| Source texts | 465 | 0.969 | 0.723 | 0.922 | 0.898 |
+| 0.6.0, DeepSeek V4.1 Flash | 379 | 0.622 | 0.307 | 0.256 | 0.853 |
+| New, DeepSeek V4.1 Flash | 321 | **0.359** | **0.170** | **0.081** | **0.796** |
+| 0.6.0, Gemini helium | 391 | 0.499 | 0.257 | 0.307 | 0.795 |
+| New, Gemini helium | 237 | **0.201** | **0.016** | **0.032** | **0.686** |
 | Human texts cut to a similar length (12) | - | 0.365 | 0.017 | 0.066 | 0.814 |
 
-Most of the drop comes from cutting. Single texts still go either way: per model and detector, 14 to 17 of the 20 scored lower. Many public detectors refuse text this short; that is not a human verdict. Every text and score: [benches/detector](./benches/detector/README.md#plain-short-english).
+Most of the drop comes from cutting. 19 of the 26 new Gemini outputs are under 50 words, and many public detectors refuse text that short; that is not a human verdict. Where both versions have 50 words or more the drop stays (DeepSeek, 20 texts: desklib 0.632 to 0.339). Single texts still go either way. `strong` with DeepSeek V4.1 Flash and Gemini helium, on only 3 of these texts, went from 0.657 to 0.111 on desklib. More models, every text and score: [benches/detector](./benches/detector/README.md#plain-short-english).
 
 ### `strong` with two models
 

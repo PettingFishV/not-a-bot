@@ -70,43 +70,78 @@ Limits: 6 texts per set, one language, one genre. Per text the unseen desklib me
 
 ### Plain, short English
 
-Measured 2026-12-24. Main measure: 20 short AI-written workplace messages (363-543 characters, `short-texts.json` has every source, output, length and score). One `light` run per text and model, 0.6.0 against this version, with the same two free models: DeepSeek V4 Flash and Gemma 4 31B. Nothing was selected by score, so all four detectors are held out here. Tuning texts s00-s06 chose the prompt; s07-s13 were read while the drift guard was fixed; s14-s19 were written after that. Cells are e5raid / SuperAnnotate / fakespot / desklib means, lower is better.
+Measured 2026-12-24. Main measure: 26 short AI-written workplace messages (363-543 characters, `short-texts.json` has every source, output, length and score). One `light` run per text and model, 0.6.0 against this version, the same model on both sides. Nothing was selected by score, so all four detectors are held out here. Cells are e5raid / SuperAnnotate / fakespot / desklib means, lower is better.
 
-| 20 short texts | Characters | Scores |
-| --- | --- | --- |
-| Source | 468 | .898 / .726 / .939 / .977 |
-| DeepSeek, 0.6.0 | 384 | .850 / .489 / .429 / .680 |
-| DeepSeek, new | 336 | .789 / .234 / .264 / .489 |
-| Gemma, 0.6.0 | 364 | .840 / .386 / .305 / .565 |
-| Gemma, new | 259 | .783 / .144 / .104 / .372 |
+Tuning texts s00-s06 chose the prompt. All the others were read while the drift guard was fixed, also s20-s25, which were written for this check, so no text is fully unseen. The fixes are general wording rules and their tests use other sentences.
 
-| 6 texts written last (s14-s19) | Characters | Scores |
-| --- | --- | --- |
-| Source | 467 | .918 / .731 / .978 / .998 |
-| DeepSeek, 0.6.0 | 363 | .850 / .409 / .328 / .743 |
-| DeepSeek, new | 333 | .826 / .254 / .221 / .557 |
-| Gemma, 0.6.0 | 353 | .851 / .352 / .171 / .525 |
-| Gemma, new | 287 | .775 / .257 / .273 / .430 |
+| 26 short texts | Texts | Characters | Under 50 words | Scores |
+| --- | --- | --- | --- | --- |
+| Source | 26 | 465 | 0 | .898 / .723 / .922 / .969 |
+| DeepSeek V4.1 Flash, 0.6.0 | 26 | 379 | 1 | .853 / .307 / .256 / .622 |
+| DeepSeek V4.1 Flash, new | 26 | 321 | 6 | .796 / .170 / .081 / .359 |
+| Gemini helium, 0.6.0 | 26 | 391 | 1 | .795 / .257 / .307 / .499 |
+| Gemini helium, new | 26 | 237 | 19 | .686 / .016 / .032 / .201 |
+| DeepSeek V4 Flash, 0.6.0 | 25 | 387 | 0 | .848 / .513 / .380 / .702 |
+| DeepSeek V4 Flash, new | 25 | 336 | 2 | .801 / .226 / .207 / .490 |
+| Gemma 4 31B, 0.6.0 | 25 | 369 | 3 | .838 / .365 / .282 / .528 |
+| Gemma 4 31B, new | 25 | 243 | 14 | .785 / .101 / .049 / .298 |
 
-- The new version scored lower on 14-17 of the 20 texts, per model and detector. It is no guarantee: fakespot went up for Gemma on the last 6 texts.
+The last two lack one text, s22: the model did not answer.
+
+Very short text can score low for its length alone, so here are only the texts where both versions have 50 words or more:
+
+| Model | Texts | Characters | 0.6.0 | New |
+| --- | --- | --- | --- | --- |
+| DeepSeek V4.1 Flash | 20 | 401 to 342 | .846 / .322 / .263 / .632 | .784 / .141 / .091 / .339 |
+| Gemini helium | 7 | 431 to 282 | .741 / .280 / .215 / .562 | .653 / .012 / .008 / .131 |
+| DeepSeek V4 Flash | 23 | 393 to 344 | .848 / .500 / .367 / .712 | .801 / .215 / .189 / .482 |
+| Gemma 4 31B | 11 | 390 to 278 | .837 / .266 / .312 / .439 | .786 / .019 / .029 / .239 |
+
+The six texts written last (s20-s25), new version only unless noted:
+
+| Model | Characters | Under 50 words | Scores |
+| --- | --- | --- | --- |
+| Source | 458 | 0 | .899 / .715 / .868 / .943 |
+| DeepSeek V4.1 Flash, 0.6.0 | 404 | 0 | .850 / .441 / .284 / .664 |
+| DeepSeek V4.1 Flash | 345 | 0 | .808 / .166 / .074 / .376 |
+| Gemini helium, 0.6.0 | 427 | 0 | .787 / .333 / .228 / .606 |
+| Gemini helium | 264 | 3 | .617 / .010 / .007 / .135 |
+| Gemini neon, 0.6.0 | 392 | 0 | .819 / .225 / .083 / .450 |
+| Gemini neon | 323 | 0 | .782 / .075 / .024 / .435 |
+| Claude Sonnet 5.6, low effort | 302 | 1 | .760 / .107 / .060 / .355 |
+| Claude Haiku 5.5, low effort | 348 | 0 | .833 / .424 / .178 / .698 |
+
+- The new version scored lower on 20-26 of the 26 texts for the first two models and on 15-22 of the 25 for the other two, per detector. It is no guarantee for a single text.
+- The put-back fixes did not raise the means. On s00-s19, DeepSeek V4 Flash went from .789 / .234 / .264 / .489 before them to .789 / .206 / .228 / .454, and Gemma from .783 / .144 / .104 / .372 to .784 / .119 / .051 / .305.
 - For scale, 12 openings of human texts cut to about 300 and 450 characters score .814 / .017 / .066 / .365. e5raid calls short human text machine-written too, so on short text it says little.
-- These four detectors score any length. Many public ones refuse short input, and 9 of the 20 new Gemma outputs are under 50 words (0.6.0: 3). "Too short to score" is not a human verdict.
+- These four detectors score any length. Many public ones refuse short input. "Too short to score" is not a human verdict.
 
-Longer texts, listed apart: h00, h01, h03, h06, h08, h10 of `benches/external-sites/texts.json`, one `standard` run per text and model. The drift guard was fixed after a first reading of these outputs and replayed on the same model answers, so they are not unseen.
+`strong` on the six texts written last: five `standard` runs per text, DeepSeek V4.1 Flash and Gemini helium in turn, the lowest e5raid score wins, then the meaning check. e5raid is the selector here, so only the other three are held out. 0.6.0 ran on the first three texts only.
+
+| `strong` | Texts | Characters | Under 50 words | Scores |
+| --- | --- | --- | --- | --- |
+| Source, s20-s25 | 6 | 458 | 0 | .899 / .715 / .868 / .943 |
+| New, s20-s25 | 6 | 260 | 4 | .531 / .011 / .006 / .158 |
+| Source, s20-s22 | 3 | 449 | 0 | .885 / .724 / .865 / .991 |
+| 0.6.0, s20-s22 | 3 | 359 | 0 | .715 / .270 / .204 / .657 |
+| New, s20-s22 | 3 | 245 | 2 | .417 / .015 / .010 / .111 |
+
+- This is a small sample. Three texts show a direction only. In 0.6.0, one of the five runs failed on s20 and two on s21, so it had fewer to pick from.
+- The `strong` outputs were made before the last guard fixes and were not repeated. Two faults in them led to a fix: "No Meals" with a capital in s23, and two source sentences pasted back in s24 because the guard did not take "8+" for "at least 8".
+- Slips that remain: "Tuesday morning" became "Tuesday mornings" (s22), "should be processed within" became "usually within" (s23), and s25 says "so save and unsaved work may be lost".
+- Not tested: `strong` on longer texts. A comparison of more free models was started and not finished, so it is not reported.
+
+Longer texts, listed apart: h00, h01, h03, h06, h08, h10 of `benches/external-sites/texts.json`, one `standard` run per text and model, measured before the last put-back fixes and not repeated.
 
 | 6 longer texts | Characters | Scores |
 | --- | --- | --- |
 | Source | 961 | .837 / .603 / .240 / .900 |
-| DeepSeek, 0.6.0 | 898 | .812 / .350 / .056 / .765 |
-| DeepSeek, new | 779 | .795 / .221 / .092 / .475 |
-| Gemma, 0.6.0 | 847 | .781 / .379 / .089 / .518 |
-| Gemma, new | 706 | .704 / .034 / .003 / .221 |
-| Better of the two by e5raid, 0.6.0 | 875 | .741 / .419 / .094 / .604 |
-| Better of the two by e5raid, new | 706 | .687 / .128 / .002 / .340 |
+| DeepSeek V4 Flash, 0.6.0 | 898 | .812 / .350 / .056 / .765 |
+| DeepSeek V4 Flash, new | 779 | .795 / .221 / .092 / .475 |
+| Gemma 4 31B, 0.6.0 | 847 | .781 / .379 / .089 / .518 |
+| Gemma 4 31B, new | 706 | .704 / .034 / .003 / .221 |
 
-A full `strong` run (five runs per text) of the new version was not measured: the free model pool was too slow.
-
-Meaning. One reader compared all 40 new short outputs and the 12 longer ones with their sources and found no serious error. Small ones: "may" to "will" in two texts, one ungrammatical repair, one repeated sentence, "5 requests per hour" to "5 keys per hour", and a sign-off folded into the last sentence of a longer Gemma text. The `judge` prompt called 3 of 38 new short outputs seriously wrong and 3 of 36 from 0.6.0; 6 checks got no answer. On the longer texts it called sentences invented that stand in the source, so its count there is not used.
+Meaning. One reader compared the new short outputs with their sources. No number or name is wrong, but the shortest writer drops the most. Gemini helium lost "the first day" in s19 ("on that day" after "June 3 to 5"), turned "unforeseen circumstances" into "reasons they didn't say" in s10, and "should be processed within 10 working days" into "so we can pay you back within 10 working days" in s23. The others have small slips only, such as a lost "please". Read helium output against the source before sending it.
 
 Which half does the work (tuning texts, Gemma, one run each):
 

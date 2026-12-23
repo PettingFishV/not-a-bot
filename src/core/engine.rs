@@ -471,10 +471,7 @@ impl Engine {
                     metadata.insert(ORIGINAL_LANG_KEY.into(), detected.clone().into());
                 }
                 if fix {
-                    let missing = crate::core::facts::missing_facts(
-                        &crate::core::drift::content(&req.text),
-                        &text,
-                    );
+                    let missing = crate::core::drift::lost_facts(&req.text, &text);
                     metadata.insert(MISSING_KEY.into(), serde_json::json!(missing));
                     let terms = crate::core::drift::lost_terms(&req.text, &text);
                     metadata.insert(TERMS_KEY.into(), serde_json::json!(terms));
@@ -643,9 +640,20 @@ impl Engine {
                 let habits = crate::core::register::expand_contractions(&req.text, &habits);
                 crate::core::register::restore_surface(&req.text, &habits)
             };
+            let claims = |t: &str| {
+                if crate::core::plain::looks_english(t) {
+                    let t = crate::core::claims::keep_certainty(&req.text, t);
+                    let t = crate::core::claims::keep_qualifiers(&req.text, &t);
+                    crate::core::claims::single_limits(&t)
+                } else {
+                    t.to_string()
+                }
+            };
+            let surface = claims(&surface);
             let (mut guarded, mut drift) = crate::core::drift::guard(&req.text, &surface);
             // One repair hop on what the guard would put back, then guard again.
             let passages = restored_passages(&surface, &guarded);
+            let mut settled_on = surface.clone();
             let fix_spec = plan
                 .hops
                 .iter()
@@ -658,10 +666,7 @@ impl Engine {
                 metadata.insert(REGISTER_KEY.into(), register_meta.clone());
                 metadata.insert(ORIGINAL_KEY.into(), req.text.clone().into());
                 metadata.insert(ORIGINAL_LANG_KEY.into(), detected.clone().into());
-                let missing = crate::core::facts::missing_facts(
-                    &crate::core::drift::content(&req.text),
-                    &surface,
-                );
+                let missing = crate::core::drift::lost_facts(&req.text, &surface);
                 metadata.insert(MISSING_KEY.into(), serde_json::json!(missing));
                 let reasons: Vec<&str> = drift
                     .iter()
@@ -686,8 +691,9 @@ impl Engine {
                     Ok(out) => match crate::core::repair::parse_edits(&out.response.text) {
                         Ok(proposed) => {
                             let (fixed, edits) =
-                                crate::core::repair::apply_edits(&surface, &req.text, proposed);
+                                crate::core::repair::apply_sentences(&surface, &req.text, proposed);
                             if edits.iter().any(|e| e.applied) {
+                                let fixed = claims(&fixed);
                                 let (g2, d2) = crate::core::drift::guard(&req.text, &fixed);
                                 warnings.push(format!(
                                     "drift repair: {} of {} put-backs left",
@@ -695,8 +701,7 @@ impl Engine {
                                     drift.len()
                                 ));
                                 if d2.len() <= drift.len() {
-                                    guarded = g2;
-                                    drift = d2;
+                                    (settled_on, guarded, drift) = (fixed, g2, d2);
                                 }
                             }
                         }
@@ -705,8 +710,10 @@ impl Engine {
                     Err(err) => warnings.push(format!("drift repair: hop failed: {}", err.code())),
                 }
             }
+            let (settled, drift) =
+                crate::core::drift::settle(&req.text, &settled_on, &guarded, drift);
             warnings.extend(drift);
-            guarded
+            settled
         } else if !casual {
             text.clone()
         } else {
@@ -725,8 +732,7 @@ impl Engine {
         );
         // Facts are counted before the plain rules, which respell them ("omit"
         // at a sentence start, "1 January") without dropping any.
-        let missing_facts =
-            crate::core::facts::missing_facts(&crate::core::drift::content(&req.text), &finished);
+        let missing_facts = crate::core::drift::lost_facts(&req.text, &finished);
         let english = match crate::core::lang::normalize(&from).as_str() {
             "en" => true,
             "auto" => crate::core::plain::looks_english(&finished),
@@ -989,8 +995,10 @@ fn restored_passages(rewrite: &str, guarded: &str) -> Vec<String> {
         .collect();
     guarded
         .split("\n\n")
+        .filter(|p| !had.contains(p.trim()))
+        .flat_map(crate::core::drift::sentences)
         .map(str::trim)
-        .filter(|p| !p.is_empty() && !had.contains(p))
+        .filter(|s| !s.is_empty() && !rewrite.contains(s))
         .map(String::from)
         .collect()
 }

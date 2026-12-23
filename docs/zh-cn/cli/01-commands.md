@@ -78,6 +78,7 @@ nab plain --rules default,plus < draft.md
 | `dashes` | 开 | 长破折号换成逗号或冒号 |
 | `dates` | 开 | "1 January" 换成 "January 1" |
 | `numbers` | 开 | "three" 换成 "3" |
+| `contractions` | 开 | "$90's a lot" 换成 "$90 is a lot"，"3.2'll" 换成 "3.2 will" |
 | `words` | 开 | "obtain assistance" 换成 "get help" |
 | `marks` | 关 | 弯引号换成直引号，去掉加粗标记和分隔线 |
 | `repeats` | 关 | 删掉与前文逐字相同的行 |

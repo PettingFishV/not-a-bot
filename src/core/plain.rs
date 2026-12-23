@@ -28,6 +28,8 @@ pub enum Rule {
     Numbers,
     /// "2,400" to "2400".
     Commas,
+    /// "$90's a lot" to "$90 is a lot", "3.2'll" to "3.2 will".
+    Contractions,
     /// "obtain assistance" to "get help".
     Words,
     /// "and" to "+".
@@ -44,6 +46,7 @@ pub const ALL: &[Rule] = &[
     Rule::Count,
     Rule::Numbers,
     Rule::Commas,
+    Rule::Contractions,
     Rule::Words,
     Rule::Plus,
 ];
@@ -54,6 +57,7 @@ pub const DEFAULT: &[Rule] = &[
     Rule::Dashes,
     Rule::Dates,
     Rule::Numbers,
+    Rule::Contractions,
     Rule::Words,
 ];
 
@@ -68,6 +72,7 @@ impl Rule {
             Rule::Dates => "dates",
             Rule::Count => "count",
             Rule::Numbers => "numbers",
+            Rule::Contractions => "contractions",
             Rule::Words => "words",
             Rule::Plus => "plus",
         }
@@ -117,6 +122,7 @@ pub fn apply(text: &str, rules: &[Rule], preserve: &[String]) -> Result<String> 
             Rule::Dates => dates(&out, &fixed),
             Rule::Count => count(&out, &fixed),
             Rule::Numbers => numbers(&out, &fixed),
+            Rule::Contractions => contractions(&out, &fixed),
             Rule::Words => words(&out, &fixed),
             Rule::Plus => plus(&out, &fixed),
         };
@@ -256,6 +262,35 @@ fn in_name(text: &str, m: &Range<usize>) -> bool {
     capital(found) && !sentence_initial(text, m.start)
         || found.chars().filter(|c| c.is_alphabetic()).count() > 1
             && !found.chars().any(char::is_lowercase)
+}
+
+// ---- contractions on a number
+
+// A word that shows "'s" is "is": "5's a lot", but not "2026's budget".
+static GLUED: Lazy<Regex> = Lazy::new(|| {
+    re(
+        r"(\d[%\w]*)['\u{2019}](?:(ll|re|ve)\b|s( (?:an?|the|not|too|still|out|now|up|down|live|ready|done|here|fine|enough|more|less)\b))",
+    )
+});
+
+fn contractions(text: &str, fixed: &[Range<usize>]) -> String {
+    swap(text, fixed, &GLUED, |c, m| {
+        if text[..m.start].ends_with(|x: char| x.is_ascii_digit()) {
+            return None;
+        }
+        if let Some(rest) = c.get(3) {
+            // "the 1990's the most": a decade, not a verb.
+            let decade =
+                c[1].ends_with('0') && prev_token(text, m.start).eq_ignore_ascii_case("the");
+            return (!decade).then(|| format!("{} is{}", &c[1], rest.as_str()));
+        }
+        let verb = match &c[2] {
+            "ll" => "will",
+            "re" => "are",
+            _ => "have",
+        };
+        Some(format!("{} {verb}", &c[1]))
+    })
 }
 
 // ---- marks, repeated lines, thousands
@@ -1099,6 +1134,28 @@ mod tests {
         for (from, to) in cases {
             assert_eq!(run(rule, from), *to, "{}", rule.name());
         }
+    }
+
+    #[test]
+    fn a_contraction_on_a_number_is_written_out() {
+        turns(
+            Rule::Contractions,
+            &[
+                ("$1,290's a lot for that.", "$1,290 is a lot for that."),
+                ("Release 7.4'll have it.", "Release 7.4 will have it."),
+                ("The first 40've left.", "The first 40 have left."),
+            ],
+        );
+        same(
+            Rule::Contractions,
+            &[
+                "2031's budget is set.",
+                "Music of the 1990's the band loved.",
+                "She said \"7.4'll have it all for us\" today.",
+                "It'll ship and Ana's the lead.",
+                "Run `v2's a` now.",
+            ],
+        );
     }
 
     #[test]

@@ -87,6 +87,7 @@ Fixed plain-English replacements: no network, no model. The same rules run on ev
 | `dashes` | on | Em dash to comma or colon |
 | `dates` | on | "1 January" to "January 1" |
 | `numbers` | on | "three" to "3" |
+| `contractions` | on | "$90's a lot" to "$90 is a lot", "3.2'll" to "3.2 will" |
 | `words` | on | "obtain assistance" to "get help" |
 | `marks` | off | Curly quotes to straight ones; bold marks and separator lines out |
 | `repeats` | off | Drops a line that repeats an earlier one word for word |

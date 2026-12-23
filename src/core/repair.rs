@@ -2,6 +2,7 @@
 //! this module decides which to apply, so a repair cannot quietly turn into
 //! copying the original back.
 
+use crate::core::claims::breaks_sentence;
 use crate::core::drift::{drift_count, is_ai_word};
 use crate::core::facts::FUNCTION_WORDS;
 use crate::core::types::{EditKind, HopEdit};
@@ -96,6 +97,8 @@ pub fn apply_edits(text: &str, original: &str, edits: Vec<HopEdit>) -> (String, 
             Some(format!("from longer than {max_from} chars"))
         } else if edit.to.chars().count() > 3 * from_len + 80 {
             Some("to too long for from".into())
+        } else if adds_note(edit, original) {
+            Some("bracketed note".into())
         } else {
             None
         };
@@ -104,6 +107,7 @@ pub fn apply_edits(text: &str, original: &str, edits: Vec<HopEdit>) -> (String, 
     let replace = |current: &str, edit: &HopEdit| match current.matches(edit.from.as_str()).count()
     {
         0 => Err("from not found"),
+        1 if breaks_sentence(current, &edit.from, &edit.to) => Err("breaks the sentence"),
         1 => Ok(replace_once(current, edit, &[original, text])),
         _ => Err("from not unique"),
     };
@@ -189,10 +193,59 @@ pub fn apply_edits(text: &str, original: &str, edits: Vec<HopEdit>) -> (String, 
     (current, edits)
 }
 
+/// Apply the edits of the hop that answers the drift guard: whole rewritten
+/// sentences. One is taken when it leaves no more disagreements with
+/// `original` than before and does not paste the original sentence.
+pub fn apply_sentences(
+    text: &str,
+    original: &str,
+    mut edits: Vec<HopEdit>,
+) -> (String, Vec<HopEdit>) {
+    let mut current = text.to_string();
+    for edit in &mut edits {
+        let pasted = edit.to.split_whitespace().count() >= 8 && original.contains(edit.to.trim());
+        let reason = match current.matches(edit.from.as_str()).count() {
+            _ if edit.from.trim().is_empty() => Some("empty from"),
+            _ if edit.to.trim().is_empty() => Some("empty to"),
+            _ if edit.from == edit.to => Some("no change"),
+            0 => Some("from not found"),
+            1 if pasted => Some("copies the original back"),
+            1 if adds_ai_wording(edit) => Some("adds AI wording"),
+            1 if breaks_sentence(&current, &edit.from, &edit.to) => Some("breaks the sentence"),
+            1 => {
+                let candidate = replace_once(&current, edit, &[original, text]);
+                if drift_count(original, &candidate) > drift_count(original, &current) {
+                    Some("moves away from the original")
+                } else {
+                    current = candidate;
+                    None
+                }
+            }
+            _ => Some("from not unique"),
+        };
+        edit.applied = reason.is_none();
+        edit.reason = reason.map(String::from);
+    }
+    (current, edits)
+}
+
 /// Replace the single `from` with `to`. When that turns a sentence end into a
 /// non-terminal ending, lowercase the next word's capital unless it is a
 /// proper noun, acronym or "I" (judged against `sources`).
 fn replace_once(current: &str, edit: &HopEdit, sources: &[&str]) -> String {
+    // "May 14" to "May 14," in front of a full stop would leave ",.".
+    let next = current
+        .find(edit.from.as_str())
+        .and_then(|at| current[at + edit.from.len()..].chars().next());
+    let doubled = |c: char| ",;:.".contains(c) && next.is_some_and(|n| ",;:.!?".contains(n));
+    let to = match edit.to.chars().last() {
+        Some(c) if doubled(c) && !edit.to.ends_with("..") => &edit.to[..edit.to.len() - 1],
+        _ => edit.to.as_str(),
+    };
+    let edit = &HopEdit {
+        to: to.to_string(),
+        ..edit.clone()
+    };
     let out = current.replacen(edit.from.as_str(), &edit.to, 1);
     let terminal =
         |s: &str, set: &str| s.trim_end().chars().last().is_some_and(|c| set.contains(c));
@@ -262,6 +315,17 @@ fn added_words(edit: &HopEdit) -> Vec<String> {
 }
 
 /// True when the edit brings in lint-list or filler vocabulary.
+/// The edit bolts on a wordy "(must move)" instead of rewording. A number in
+/// brackets, or brackets the original has, stay.
+fn adds_note(edit: &HopEdit, original: &str) -> bool {
+    edit.to.split('(').skip(1).any(|rest| {
+        let note = format!("({}", rest.split_inclusive(')').next().unwrap_or(rest));
+        !note.contains(|c: char| c.is_ascii_digit())
+            && !edit.from.contains(&note)
+            && !original.contains(&note)
+    })
+}
+
 fn adds_ai_wording(edit: &HopEdit) -> bool {
     added_words(edit).iter().any(|w| is_ai_word(w))
 }
@@ -421,6 +485,32 @@ mod tests {
     }
 
     #[test]
+    fn wordy_notes_in_brackets_are_not_bolted_on() {
+        let original = "Every guest is required to sign in by 9 (front desk). Call 555 0100.";
+        let refused = |from: &str, to: &str| {
+            let text = "Sign in by 9. Give us a call.";
+            let (_, edits) = apply_edits(text, original, vec![edit(from, to)]);
+            edits[0].reason.as_deref() == Some("bracketed note")
+        };
+        assert!(refused("by 9", "by 9 (required)"));
+        assert!(!refused("by 9", "by 9 (front desk)"));
+        assert!(!refused("a call", "a call (555 0100)"));
+    }
+
+    #[test]
+    fn a_replacement_never_doubles_the_punctuation_after_it() {
+        let text = "Bring the ladder back on 6 March. Olga needs it for the roof, and soon.";
+        for (from, to, want) in [
+            ("6 March", "6 March,", "on 6 March. Olga"),
+            ("the roof", "the barn roof.", "the barn roof, and soon."),
+            ("and soon", "and soon;", "roof, and soon."),
+        ] {
+            let out = case_fix(text, from, to);
+            assert!(out.contains(want), "{out}");
+        }
+    }
+
+    #[test]
     fn lowercases_next_word_when_sentence_end_becomes_comma() {
         let text =
             "No worries, asking was the right call. It always runs off the site's business hours.";
@@ -459,6 +549,40 @@ mod tests {
             .iter()
             .map(|e| (e.from.as_str(), e.applied, e.kind))
             .collect()
+    }
+
+    #[test]
+    fn whole_sentence_edits_must_help_and_read_well() {
+        let o = "I have decided not to renew the van lease when it ends on 30 April. \
+                 The old racks can be sold or donated.";
+        let t = "The van's too dear now. We'll sell or donate the old racks.";
+        let (out, edits) = apply_sentences(
+            t,
+            o,
+            vec![
+                edit(
+                    "The van's too dear now.",
+                    "I'm not renewing the van lease after 30 April. It's too dear now.",
+                ),
+                edit("We'll sell", "The old racks can be sold"),
+                edit("Nothing here", "Something"),
+            ],
+        );
+        assert_eq!(
+            out,
+            "I'm not renewing the van lease after 30 April. It's too dear now. We'll sell or donate the old racks."
+        );
+        assert_eq!(edits[1].reason.as_deref(), Some("breaks the sentence"));
+        assert_eq!(edits[2].reason.as_deref(), Some("from not found"));
+        let (out, edits) = apply_sentences(
+            t,
+            o,
+            vec![edit(
+                "The van's too dear now.",
+                "I have decided not to renew the van lease when it ends on 30 April.",
+            )],
+        );
+        assert_eq!((out.as_str(), edits[0].applied), (t, false));
     }
 
     #[test]
