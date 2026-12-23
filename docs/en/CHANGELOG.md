@@ -2,7 +2,7 @@
 
 Documentation history. Application changes are recorded here as well while the project is pre-1.0.
 
-## Unreleased
+## 0.6.0 — 2026-12-24
 
 ### Added
 
