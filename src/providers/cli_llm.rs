@@ -41,9 +41,6 @@ pub const PRESERVE_KEY: &str = "not-a-bot.preserve";
 /// Metadata: number of the best-of run, which picks one of the configured `models`.
 pub const RUN_KEY: &str = "not-a-bot.run";
 
-/// Metadata: an earlier rewrite that a refine run starts from.
-pub const DRAFT_KEY: &str = "not-a-bot.draft";
-
 /// Prompt clause listing [`PRESERVE_KEY`] spans; `None` when there are none.
 pub fn preserve_clause(req: &TranslateRequest) -> Option<String> {
     let spans: Vec<&str> = req

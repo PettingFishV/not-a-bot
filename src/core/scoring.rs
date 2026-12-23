@@ -13,7 +13,6 @@ use std::path::Path;
 use std::time::Instant;
 
 pub const MAX_BEST_OF: u8 = 10;
-pub const MAX_REFINE: u8 = 5;
 /// Runs `strong` makes when the request sets no `bestOf`.
 pub const STRONG_BEST_OF: u8 = 5;
 
@@ -372,12 +371,6 @@ where
             "bestOf must be 1-{MAX_BEST_OF}, got {best_of}"
         )));
     }
-    let refine = req.refine.unwrap_or(0);
-    if refine > MAX_REFINE {
-        return Err(Error::InvalidInput(format!(
-            "refine must be 0-{MAX_REFINE}, got {refine}"
-        )));
-    }
     if let Some(t) = req.target_score {
         if !(0.0..=1.0).contains(&t) {
             return Err(Error::InvalidInput(format!(
@@ -394,12 +387,6 @@ where
         if best_of > 1 {
             return Err(Error::InvalidInput(
                 "bestOf above 1 needs a scorer to choose between runs; pass --scorer or set rewrite_scorer".into(),
-            ));
-        }
-        if refine > 0 {
-            return Err(Error::InvalidInput(
-                "refine needs a scorer to choose between runs; pass --scorer or set rewrite_scorer"
-                    .into(),
             ));
         }
         if req.target_score.is_some() {
@@ -429,15 +416,6 @@ where
         }
     }
 
-    // Each rung, then its refine runs.
-    let mut steps = Vec::new();
-    for (name, rung) in rungs {
-        steps.push((name.clone(), rung.clone(), false));
-        if refine > 0 {
-            steps.push((format!("{name}+refine"), rung, true));
-        }
-    }
-
     let mut runs: Vec<RewriteOutcome> = Vec::new();
     let mut candidates: Vec<Candidate> = Vec::new();
     let names = scorer_names(scorers);
@@ -445,18 +423,8 @@ where
     let mut failed = Vec::new();
     let mut best = None;
     let mut first_err = None;
-    for (rung_label, mut rung, refining) in steps {
-        if refining {
-            // A rejected draft would hand its error on.
-            let draft = best.filter(|&b: &usize| {
-                errors(&candidates[b]) == 0 && candidates[b].score.is_some()
-            });
-            let Some(draft) = draft else { continue };
-            let text = runs[draft].response.text.clone();
-            rung.metadata
-                .insert(crate::providers::cli_llm::DRAFT_KEY.into(), text.into());
-        }
-        let pending: Vec<Fut> = (0..if refining { refine } else { best_of })
+    for (rung_label, rung) in rungs {
+        let pending: Vec<Fut> = (0..best_of)
             .map(|i| {
                 let mut one = rung.clone();
                 one.metadata
@@ -517,7 +485,7 @@ where
             }
         }
         runs.extend(done);
-        best = if best_of > 1 || refine > 0 || req.target_score.is_some() {
+        best = if best_of > 1 || req.target_score.is_some() {
             settle(
                 req,
                 checker,
@@ -530,9 +498,8 @@ where
         } else {
             select(&candidates)
         };
-        // Without a target there is one rung.
         let Some(target) = req.target_score else {
-            continue;
+            break;
         };
         // The requested chain failing outright is the answer, as without a scorer.
         let Some(best) = best.map(|i| &candidates[i]) else {
@@ -788,62 +755,6 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(*seen.lock().unwrap(), [Some(0), Some(1), Some(2)]);
-    }
-
-    /// Texts of the drafts the runs started from, in run order.
-    async fn drafts(check: &FakeCheck, target: Option<f64>) -> (String, Vec<Option<String>>) {
-        let mut r = req("light");
-        r.best_of = Some(2);
-        r.refine = Some(2);
-        r.target_score = target;
-        let settings = Settings {
-            rewrite_ladder: Some(Vec::new()),
-            ..Default::default()
-        };
-        let seen = Mutex::new(Vec::new());
-        let run = |r: RewriteRequest| {
-            let draft = r.metadata.get(crate::providers::cli_llm::DRAFT_KEY);
-            let mut seen = seen.lock().unwrap();
-            seen.push(draft.map(|d| d.as_str().unwrap().to_string()));
-            futures::future::ready(Ok(outcome(&format!("r{}", seen.len()), 0)))
-        };
-        let s = scorer(&[("r1", 0.8), ("r2", 0.6), ("r3", 0.7), ("r4", 0.2)]);
-        let out = search(&r, &settings, &[&s], check, run).await.unwrap();
-        assert_eq!(out.response.candidates.len(), seen.lock().unwrap().len());
-        let seen = seen.lock().unwrap().clone();
-        (out.response.text, seen)
-    }
-
-    #[tokio::test]
-    async fn refine_runs_start_from_the_best_run() {
-        let from = |t: &str| Some(t.to_string());
-        let clean = checker(&[("r1", 0), ("r2", 0), ("r3", 0), ("r4", 0)]);
-        let (text, seen) = drafts(&clean, None).await;
-        assert_eq!(text, "r4");
-        assert_eq!(seen, [None, None, from("r2"), from("r2")]);
-        // A refine run that breaks the meaning loses to its draft.
-        let broken = checker(&[("r2", 0), ("r3", 0), ("r4", 1)]);
-        assert_eq!(drafts(&broken, None).await.0, "r2");
-        // A rejected draft is not built on.
-        let (_, seen) = drafts(&checker(&[("r1", 1), ("r2", 1)]), None).await;
-        assert_eq!(seen, [None, None]);
-        // Nor is there more to do once the target is met.
-        let (text, seen) = drafts(&clean, Some(0.6)).await;
-        assert_eq!((text.as_str(), seen.len()), ("r2", 2));
-    }
-
-    #[tokio::test]
-    async fn refine_is_validated() {
-        let s = scorer(&[]);
-        for (refine, scorers) in [(1, vec![]), (MAX_REFINE + 1, vec![&s as &dyn Scorer])] {
-            let mut r = req("light");
-            r.refine = Some(refine);
-            let run = runner(Calls::default(), &[]);
-            let err = search(&r, &Settings::default(), &scorers, &NoCheck, run)
-                .await
-                .unwrap_err();
-            assert_eq!(err.code(), "INVALID_INPUT", "{refine}");
-        }
     }
 
     #[tokio::test]
