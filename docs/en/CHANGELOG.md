@@ -4,9 +4,20 @@ Documentation history. Application changes are recorded here as well while the p
 
 ## Unreleased
 
+### Added
+
+- Best-of runs can use several models: `models = ["a", "b"]` under `[provider.opencode-cli]` or `[provider.claude-cli]`, and the runs take turns. On 6 unseen texts, DeepSeek V4 Flash plus gpt-oss-120b took the held-out desklib mean of `strong` from 0.529 to 0.429 and the held-out SuperAnnotate mean from 0.411 to 0.305 for the same number of rewrite calls; fakespot rose from 0.033 to 0.103. On the 6 tuning texts desklib stayed flat. No guarantee for any text or detector ([details](../../benches/detector/README.md#two-models-and-a-meaning-check)).
+- Meaning check for best-of runs. Before a run is returned, the chain's LLM compares it with the source; a run with a serious contradiction, omission or invention gives way to the next best. `candidates[].rejected` lists the reasons, and a `meaning check:` warning reports a check that failed or a text where every run was rejected. It costs one LLM call per run checked, 1.4 on average.
+- `benches/detector/holdout.py --model superannotate`.
+
 ### Changed
 
-- README, docs, package descriptions and the skill state the goal (text that reads naturally with the facts intact) and the limit (output does not pass GPTZero).
+- `--best-of` accepts 1-10 (was 1-5). `strong` still runs 5, and `rewrite_parallel` still defaults to 5.
+- README and docs lead with lower scores on weaker detectors, with facts right and text natural, and state the limit: output does not pass GPTZero.
+
+### Fixed
+
+- The fact check reports a number that survives only inside a code: `SAVE15` in the output no longer vouches for a lost "15%". A code such as `SAVE15` is no longer reported missing when it is there.
 
 ## 0.5.1 — 2026-12-23
 

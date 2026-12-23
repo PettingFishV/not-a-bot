@@ -4,7 +4,7 @@
 
 # not-a-bot
 
-**把 AI 辅助写出的草稿改成读起来自然的文字，事实保持不变。**
+**降低草稿在较弱 AI 检测器上的得分，同时事实正确、文字自然。**
 
 [快速开始](#快速开始) · [实测结果](#实测结果) · [Agent skill](#安装) · [文档](./docs/README.md) · [English](./README.md) | 简体中文
 
@@ -17,7 +17,7 @@
 
 not-a-bot 把 AI 辅助写出的文字改到读起来像同一个人写的，再核对每个人名、数字和路径是否还在。它用你自己的 Claude Code 或 OpenCode 订阅，不需要 API Key，也没有额外账单。离线 lint 和 agent skill 负责在读者发现之前把 AI 味挑出来。
 
-> **目标与限制。** 目标是读起来自然、事实完整的文字。输出过不了 GPTZero：我们送检的 AI 草稿改写，`light` 的 8 篇和 skill 的 8 篇全部是 100% AI，其他模型和网站改写的 25 篇也一样（[数据](./benches/external-sites/README.md)）。`strong` 会写出多个版本、保留最好的一个，在一些较弱的检测器上能降低分数，但不对任何文本或检测器作保证。
+> **能做到什么。** 在 6 篇没参与调参的文本上，`strong` 配两个模型，把两个不参与挑选的开源检测器的均分从 0.90 降到 0.43（desklib）、从 0.60 降到 0.31（SuperAnnotate）。单篇在 desklib 上仍从 0.09 到 0.75 不等，所以不对任何文本或检测器作保证。输出过不了 GPTZero：我们送检的 AI 草稿改写，`light` 的 8 篇和 skill 的 8 篇全部是 100% AI，其他模型和网站改写的 25 篇也一样（[数据](./benches/external-sites/README.md)）。
 
 ## 改写前后
 
@@ -113,11 +113,11 @@ for f in $(git diff --cached --name-only -- '*.md'); do nab lint "$f" --strict |
 | --- | --- | --- |
 | `light` | 一次往返：LLM 译出到另一种语言，LLM 自由改写译回，最后一跳最小语义修复。3 次 LLM 调用 | 短文本或低风险文本，成本最低 |
 | `standard`（默认） | 两次往返：LLM 译出、LLM 译回、LLM 译出、LLM 译回，最后一跳修复。5 次 LLM 调用，成本约为 `light` 的 1.7 倍 | 大多数文本 |
-| `strong` | 把 `standard` 的链跑 5 次取最优，保留得分最低的一次。最多 25 次 LLM 调用，成本约为 `light` 的 8.5 倍。必须提供打分器（`--scorer` 或配置 `rewrite_scorer`），否则在运行前就以 `INVALID_INPUT` 失败 | 检测器得分最重要、且能运行打分器的文本 |
+| `strong` | 把 `standard` 的链跑 5 次，由 LLM 拿得分最低的一次与原文核对；发现严重语义错误就换下一个再核对。约 25 次 LLM 调用，外加 1 到 2 次核对，成本约为 `light` 的 8.5 倍。必须提供打分器（`--scorer` 或配置 `rewrite_scorer`），否则在运行前就以 `INVALID_INPUT` 失败 | 检测器得分最重要、且能运行打分器的文本 |
 
-三个预设都需要 LLM（`rewrite_llm`，默认 `opencode-cli`，可选 `claude-cli`），共调用数次 LLM，总计几十秒到数分钟。所有译回跳都看不到原文，只有修复跳能看到。没有任何预设使用机器翻译。`--best-of` 可以覆盖 `strong` 默认的 5 次。
+三个预设都需要 LLM（`rewrite_llm`，默认 `opencode-cli`，可选 `claude-cli`），共调用数次 LLM，总计几十秒到数分钟。所有译回跳都看不到原文，只有修复跳能看到。没有任何预设使用机器翻译。`--best-of`（1-10）可以覆盖 `strong` 默认的 5 次。
 
-`strong` 按检测器择优，所以收益主要体现在被选用的那个检测器上；换一个留出（held-out）的检测器，降幅小得多，语义错误也略多。仓库附带 `benches/detector/scorer-e5raid.sh` 和 `scorer-e5raid.cmd`：基于 e5-small RAID 检测器 `MayZhou/e5-small-lora-ai-generated-detector` 的 stdin 打分器，与 desklib 的 `scorer.sh` 共用同一个 venv。`scorer-tropa.sh` 和 `scorer-tropa.cmd` 改用 tropa-mini（约 1.6 GB）择优；推荐的仍是 e5raid，因为在 6 篇文本的对比里，e5raid 挑出的结果 desklib 均分 0.55，tropa 挑出的是 0.72，事实丢失相同（[详情](./benches/detector/README.md#tropa-mini-as-selector)）。0.4.0 之前的预设定义不同，见[更新日志](./docs/zh-cn/CHANGELOG.md)。
+给 `strong` 两个不同家族的模型来挑：写在 `models` 里（见[配置](#配置)），多次运行会轮流使用。最近的降幅大部分来自这里（[数据](#strong-配两个模型)）。仓库附带 `benches/detector/scorer-e5raid.sh` 和 `scorer-e5raid.cmd`：基于 e5-small RAID 检测器 `MayZhou/e5-small-lora-ai-generated-detector` 的 stdin 打分器，与 desklib 的 `scorer.sh` 共用同一个 venv。`scorer-tropa.sh` 和 `scorer-tropa.cmd` 改用 tropa-mini（约 1.6 GB）择优；推荐的仍是 e5raid，因为在 6 篇文本的对比里，e5raid 挑出的结果 desklib 均分 0.55，tropa 挑出的是 0.72，事实丢失相同（[详情](./benches/detector/README.md#tropa-mini-as-selector)）。0.4.0 之前的预设定义不同，见[更新日志](./docs/zh-cn/CHANGELOG.md)。
 
 `--preserve @code` 和 `--preserve @url` 让代码片段和链接原样保留。法律文本、API 参考，以及读者会逐行核对的数字，不要做往返改写。
 
@@ -137,7 +137,7 @@ flowchart LR
     E -->|有 token 丢失| G[列入 missingFacts]
 ```
 
-`light` 省掉第二次往返。`strong` 把整条链跑五次，保留打分器评分最低的一次。
+`light` 省掉第二次往返。`strong` 把整条链跑五次，保留通过语义检查的运行里得分最低的一次。
 
 每个预设都以修复跳收尾：LLM 能看到原文，只返回小的 JSON 片段编辑，恢复前面各跳丢失或改变的含义（人名、数字、日期、金额、ID、代码片段，被翻转的否定，被改动的限定词或确定程度，被改动的行为主体、原因或顺序，被丢掉或凭空添加的论断）。它会对照原文逐段检查有没有丢掉的论断。事实类编辑一律应用，其他编辑共用一份回填额度。它不会恢复被有意删掉的感受、表态或客套句，也不会把措辞往原文方向改回去。它还会收到事实核对给出的缺失 token 列表。
 
@@ -160,6 +160,19 @@ flowchart LR
 | 两跳机器翻译加最后一次修复 | 0.930 | 5.0 | 80% |
 
 机器翻译只换词、保留句子结构，所以纯机器翻译的链即使加上修复，得分也接近原文；得分下降来自 LLM 改写跳。在这次测试中，成本高于“LLM 译出、LLM 译回、修复”这条链的链没有一条得分更低；下面的 0.4.0 预设会再测一次。方法、完整表格和失败的实验见 [benches/prompt-lab](./benches/prompt-lab/README.md)。另有一个 8 篇文本的测试在 [benches/rewrite-depth](./benches/rewrite-depth/README.md)。
+
+### `strong` 配两个模型
+
+12 篇 AI 写的职场文本（[benches/external-sites](./benches/external-sites/README.md) 的 `src/*`）：6 篇用来调参，6 篇不参与调参。平均 P(AI)，越低越像人写的，对候选里能抽出的每一组 5 次运行取平均。由 e5raid 挑选，另外三个检测器都是留出的。
+
+| 6 篇未参与调参的文本 | desklib | SuperAnnotate | fakespot | e5raid（负责挑选） |
+| --- | --- | --- | --- | --- |
+| 原文 | 0.900 | 0.603 | 0.240 | 0.837 |
+| 一次 `standard` | 0.652 | 0.435 | 0.055 | 0.825 |
+| 0.5.1 的 `strong`，一个模型 | 0.529 | 0.411 | 0.033 | 0.826 |
+| `strong`，两个模型加语义检查 | **0.429** | **0.305** | 0.103 | **0.737** |
+
+改写仍是 25 次调用，另加平均约 1.4 次核对。在 6 篇调参文本上，SuperAnnotate 从 0.521 降到 0.372，fakespot 从 0.080 降到 0.020，desklib 基本不变（0.521 和 0.517）。fakespot 在未参与调参的文本上反而升高。把最终 6 篇输出逐一对照原文读过：没有严重错误，约五处小偏差，例如“within 60 seconds”变成“in roughly 60 seconds”；措辞比只用一个模型时粗糙，发出去之前请先读一遍。两个模型是 DeepSeek V4 Flash 和 gpt-oss-120b。方法和没有效果的尝试见 [benches/detector](./benches/detector/README.md#two-models-and-a-meaning-check)。
 
 ### 0.4.0 预设
 
@@ -191,9 +204,9 @@ flowchart LR
 
 这些数据没有说明的事：
 
-- 这只是一个开源检测器。检测器之间会有分歧，版本之间也会变，在这里低于 0.5 说明不了别的检测器：desklib 得分低的改写，在 GPTZero 上仍是 100% AI（[数据](./benches/external-sites/README.md)）。
+- 这些都是开源检测器。检测器之间会有分歧，版本之间也会变，在这里低于 0.5 说明不了别的检测器：desklib 得分低的改写，在 GPTZero 上仍是 100% AI（[数据](./benches/external-sites/README.md)）。
 - 语料是合成的，只有英文。LLM 跳会缩短文本，因为它们删掉了客套和表态。
-- 延迟取决于你的模型和套餐。`light` 调用 3 次 LLM，`standard` 5 次，`strong` 最多 25 次，所以 `strong` 可能要数分钟。
+- 延迟取决于你的模型和套餐。`light` 调用 3 次 LLM，`standard` 5 次，`strong` 约 27 次，所以 `strong` 可能要数分钟。
 
 ## 横向对比
 
@@ -205,7 +218,7 @@ flowchart LR
 | 可脚本化，带 CI 退出码 | 有 | 无 | 很少 |
 | 用你自己的订阅跑 | 是 | 是，在你的 agent 里 | 否，用他们的服务和额度 |
 | 开源 | 是 | 是（MIT） | 多数不是 |
-| 带方法的检测器数据 | 有，一个检测器，测试在仓库里 | 没有；它的 README 说明不针对检测器 | 厂商自述 |
+| 带方法的检测器数据 | 有，四个开源检测器，测试在仓库里 | 没有；它的 README 说明不针对检测器 | 厂商自述 |
 
 blader/humanizer 只要一个 skill 文件，不需要额外安装，对 AI 文风的描述也更细，本项目的 AI 味清单有不少改编自它。只想要一份 prompt 的话选它。脚本或评审需要看到事实没丢的话选 not-a-bot。
 
@@ -240,6 +253,9 @@ blader/humanizer 只要一个 skill 文件，不需要额外安装，对 AI 文�
 rewrite_preset = "standard"     # light, standard, strong
 rewrite_llm = "opencode-cli"    # 或 "claude-cli"
 # rewrite_scorer = "benches/detector/scorer-e5raid.sh"   # strong 预设必须配置
+
+# [provider.opencode-cli]
+# models = ["opencode-go/deepseek-v4.1-flash", "<provider/another-model>"]   # strong 的多次运行轮流使用
 ```
 
 环境变量 `NOT_A_BOT_REWRITE_PRESET` 和 `NOT_A_BOT_REWRITE_LLM` 会覆盖前两项。更多见[配置文件](./docs/zh-cn/cli/02-config-files.md)和[环境变量](./docs/zh-cn/env/01-variables.md)。

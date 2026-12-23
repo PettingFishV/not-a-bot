@@ -4,9 +4,20 @@
 
 ## 未发布
 
+### 新增
+
+- best-of 的多次运行可以用几个模型：在 `[provider.opencode-cli]` 或 `[provider.claude-cli]` 下写 `models = ["a", "b"]`，各次运行轮流使用。在 6 篇未参与调参的文本上，DeepSeek V4 Flash 加 gpt-oss-120b 用同样多的改写调用，把 `strong` 在留出检测器 desklib 上的均分从 0.529 降到 0.429，在留出检测器 SuperAnnotate 上从 0.411 降到 0.305；fakespot 从 0.033 升到 0.103。在 6 篇调参文本上 desklib 基本不变。不对任何文本或检测器作保证（[详情](../../benches/detector/README.md#two-models-and-a-meaning-check)）。
+- best-of 的语义检查。返回结果之前，由链里的 LLM 拿它与原文核对；有严重的矛盾、遗漏或凭空添加时，换下一个最优的。`candidates[].rejected` 列出原因；核对失败，或所有运行都被否决时，会有 `meaning check:` 警告。每核对一次多一次 LLM 调用，平均 1.4 次。
+- `benches/detector/holdout.py --model superannotate`。
+
 ### 变更
 
-- README、文档、包描述和 skill 写明目标（读起来自然、事实完整的文字）和限制（输出过不了 GPTZero）。
+- `--best-of` 接受 1-10（原来是 1-5）。`strong` 仍跑 5 次，`rewrite_parallel` 默认仍是 5。
+- README 和文档以“在较弱的检测器上降分，同时事实正确、文字自然”开头，并写明限制：输出过不了 GPTZero。
+
+### 修复
+
+- 只残留在代码串里的数字会报告为丢失：输出里的 `SAVE15` 不再能证明“15%”还在。`SAVE15` 这样的代码还在时，不再被误报为丢失。
 
 ## 0.5.1 — 2026-12-23
 

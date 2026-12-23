@@ -4,7 +4,7 @@
 
 # not-a-bot
 
-**Rewrite AI-assisted drafts into text that reads naturally, with the facts intact.**
+**Lower the scores weaker AI detectors give your drafts, with the facts right and the text natural.**
 
 [Quick start](#quick-start) · [Measured results](#measured-results) · [Agent skill](#install) · [Docs](./docs/README.md) · English | [简体中文](./README.zh-cn.md)
 
@@ -17,7 +17,7 @@
 
 not-a-bot rewrites AI-assisted text so it reads like one person wrote it, then checks that every name, number and path survived. It runs on your own Claude Code or OpenCode subscription, so there is no API key and no extra bill. An offline linter and an agent skill catch the tells before a reader does.
 
-> **Goal and limit.** The goal is text that reads naturally with the facts intact. The output does not pass GPTZero: all 8 `light` rewrites and all 8 skill rewrites of AI drafts we scanned there scored 100% AI, and so did 25 rewrites by other models and sites ([data](./benches/external-sites/README.md)). `strong` lowers scores on some weaker detectors by writing several versions and keeping the best one, with no guarantee for any text or detector.
+> **What to expect.** On 6 texts kept out of tuning, `strong` with two models took the mean score on two open detectors that had no part in the choice from 0.90 to 0.43 (desklib) and from 0.60 to 0.31 (SuperAnnotate). Single texts still ranged from 0.09 to 0.75 on desklib, so there is no guarantee for any text or detector. The output does not pass GPTZero: all 8 `light` rewrites and all 8 skill rewrites of AI drafts we scanned there scored 100% AI, and so did 25 rewrites by other models and sites ([data](./benches/external-sites/README.md)).
 
 ## Before and after
 
@@ -113,11 +113,11 @@ for f in $(git diff --cached --name-only -- '*.md'); do nab lint "$f" --strict |
 | --- | --- | --- |
 | `light` | One round trip: LLM out to another language, LLM back rewriting freely, then a minimal meaning-repair hop. 3 LLM calls. | Short or low-stakes text, and the lowest cost. |
 | `standard` (default) | Two round trips: LLM out, LLM back, LLM out, LLM back, then the repair hop. 5 LLM calls, about 1.7x the cost of `light`. | Most text. |
-| `strong` | The `standard` chain run best-of-5, keeping the lowest-scoring run. Up to 25 LLM calls, about 8.5x the cost of `light`. Needs a scorer (`--scorer` or config `rewrite_scorer`), else it fails with `INVALID_INPUT` before running anything. | Text where the detector score matters most and you can run a scorer. |
+| `strong` | The `standard` chain run best-of-5. An LLM checks the lowest-scoring run against the source; if it finds a serious meaning error, the next one is checked. About 25 LLM calls plus 1 or 2 checks, about 8.5x the cost of `light`. Needs a scorer (`--scorer` or config `rewrite_scorer`), else it fails with `INVALID_INPUT` before running anything. | Text where the detector score matters most and you can run a scorer. |
 
-All three presets need an LLM (`rewrite_llm`, default `opencode-cli`, or `claude-cli`) and make several LLM calls, tens of seconds to minutes in total. No return hop sees the original; only the repair hops do. No preset uses machine translation. `--best-of` overrides the default of 5 for `strong`.
+All three presets need an LLM (`rewrite_llm`, default `opencode-cli`, or `claude-cli`) and make several LLM calls, tens of seconds to minutes in total. No return hop sees the original; only the repair hops do. No preset uses machine translation. `--best-of` (1-10) overrides the default of 5 for `strong`.
 
-`strong` selects by a detector, so its gains are mostly against that detector. A second, held-out detector moves much less, and meaning errors are somewhat higher. The repo ships `benches/detector/scorer-e5raid.sh` and `scorer-e5raid.cmd`: a stdin scorer built on the e5-small RAID detector `MayZhou/e5-small-lora-ai-generated-detector`, using the same venv as the desklib `scorer.sh`. `scorer-tropa.sh` and `scorer-tropa.cmd` select with tropa-mini (about 1.6 GB) instead; e5raid stays the recommended one, because in a 6-text comparison its picks averaged 0.55 on desklib against 0.72 for tropa's, with the same facts lost ([details](./benches/detector/README.md#tropa-mini-as-selector)). Presets before 0.4.0 differed: see the [changelog](./docs/en/CHANGELOG.md).
+Give `strong` two model families to choose from: list them under `models` ([configuration](#configuration)) and its runs take turns. That is where most of its latest gain comes from ([numbers](#strong-with-two-models)). The repo ships `benches/detector/scorer-e5raid.sh` and `scorer-e5raid.cmd`: a stdin scorer built on the e5-small RAID detector `MayZhou/e5-small-lora-ai-generated-detector`, using the same venv as the desklib `scorer.sh`. `scorer-tropa.sh` and `scorer-tropa.cmd` select with tropa-mini (about 1.6 GB) instead; e5raid stays the recommended one, because in a 6-text comparison its picks averaged 0.55 on desklib against 0.72 for tropa's, with the same facts lost ([details](./benches/detector/README.md#tropa-mini-as-selector)). Presets before 0.4.0 differed: see the [changelog](./docs/en/CHANGELOG.md).
 
 Pass `--preserve @code` and `--preserve @url` to keep code spans and links verbatim. Do not round-trip legal text, API reference or numbers a reader will check line by line.
 
@@ -137,7 +137,7 @@ flowchart LR
     E -->|tokens missing| G[Reported in missingFacts]
 ```
 
-`light` skips the second round trip. `strong` runs the whole chain five times and keeps the run the scorer rates lowest.
+`light` skips the second round trip. `strong` runs the whole chain five times and keeps the lowest-scoring run that passes the meaning check.
 
 Every preset ends with a fix hop: an LLM that sees the original and returns small JSON span edits restoring meaning that earlier hops lost or changed (names, numbers, dates, amounts, IDs, code spans, flipped negations, changed qualifiers or certainty, changed actor, cause or order, dropped or invented claims). It checks the original paragraph by paragraph for dropped claims. Fact edits always apply; other edits share one copy-back budget. It never restores deliberately cut feeling, pledge or pleasantry sentences, and never moves wording back toward the original. It also receives the fact check's list of missing tokens.
 
@@ -160,6 +160,19 @@ The fact check compares names, numbers, versions, paths, IDs and code spans with
 | 2 machine-translation hops and a final fix | 0.930 | 5.0 | 80% |
 
 Machine translation changes words but keeps sentence structure, so machine-only chains stay near the source score even with repairs; the score drop comes from the LLM rewrite hop. In this run no chain that cost more than the LLM-out, LLM-back, fix chain scored lower; the 0.4.0 presets below test that again. Method, the full table and failed experiments: [benches/prompt-lab](./benches/prompt-lab/README.md). A second bench on 8 texts is in [benches/rewrite-depth](./benches/rewrite-depth/README.md).
+
+### `strong` with two models
+
+12 AI-written workplace texts (`src/*` in [benches/external-sites](./benches/external-sites/README.md)): 6 to tune on and 6 kept out of tuning. Mean P(AI), lower is more human, averaged over every set of 5 runs that can be drawn from the candidates. e5raid picks the run; the other three detectors are held out.
+
+| 6 unseen texts | desklib | SuperAnnotate | fakespot | e5raid (selects) |
+| --- | --- | --- | --- | --- |
+| Source texts | 0.900 | 0.603 | 0.240 | 0.837 |
+| One `standard` run | 0.652 | 0.435 | 0.055 | 0.825 |
+| `strong` as in 0.5.1, one model | 0.529 | 0.411 | 0.033 | 0.826 |
+| `strong`, two models, meaning check | **0.429** | **0.305** | 0.103 | **0.737** |
+
+It costs the same 25 rewrite calls plus about 1.4 checks. On the 6 tuning texts SuperAnnotate fell from 0.521 to 0.372 and fakespot from 0.080 to 0.020, while desklib stayed flat (0.521, 0.517). On the unseen texts fakespot rose. A reading of the 6 final unseen outputs against their sources found no serious error and about five small ones, such as "within 60 seconds" turned into "in roughly 60 seconds"; the wording is rougher than with one model, so read the result before you send it. The two models were DeepSeek V4 Flash and gpt-oss-120b. Method and what did not help: [benches/detector](./benches/detector/README.md#two-models-and-a-meaning-check).
 
 ### The 0.4.0 presets
 
@@ -191,9 +204,9 @@ Against 0.3.0 on desklib, `standard` is 48% lower on corpus30, 35% lower on aesl
 
 What this does not show:
 
-- It is one open detector. Detectors disagree with each other and change between versions, and a score under 0.5 here says nothing about another: rewrites with low desklib scores were 100% AI on GPTZero ([data](./benches/external-sites/README.md)).
+- These are open detectors. Detectors disagree with each other and change between versions, and a score under 0.5 here says nothing about another: rewrites with low desklib scores were 100% AI on GPTZero ([data](./benches/external-sites/README.md)).
 - The corpus is synthetic and in English only. The LLM hops shorten text because they cut pleasantries and pledges.
-- Latency depends on your model and plan. `light` makes 3 LLM calls, `standard` 5 and `strong` up to 25, so `strong` can take minutes.
+- Latency depends on your model and plan. `light` makes 3 LLM calls, `standard` 5 and `strong` about 27, so `strong` can take minutes.
 
 ## How it compares
 
@@ -205,7 +218,7 @@ What this does not show:
 | Scriptable, CI exit codes | Yes | No | Rarely |
 | Runs on your own subscription | Yes | Yes, in your agent | No, their service and credits |
 | Open source | Yes | Yes (MIT) | Mostly no |
-| Detector numbers with method | Yes, one detector, bench in the repo | None; its README says it does not target detectors | Vendor claims |
+| Detector numbers with method | Yes, four open detectors, bench in the repo | None; its README says it does not target detectors | Vendor claims |
 
 blader/humanizer needs no install beyond one skill file and is the more thorough reference for how AI prose reads; much of this project's tell catalogue is adapted from it. Pick it when you want a prompt and nothing else. Pick not-a-bot when a script or a reviewer has to see that the facts held.
 
@@ -240,6 +253,9 @@ For agents, every command takes `--format json`, and every failure carries `code
 rewrite_preset = "standard"     # light, standard, strong
 rewrite_llm = "opencode-cli"    # or "claude-cli"
 # rewrite_scorer = "benches/detector/scorer-e5raid.sh"   # required by the strong preset
+
+# [provider.opencode-cli]
+# models = ["opencode-go/deepseek-v4.1-flash", "<provider/another-model>"]   # the runs of strong take turns
 ```
 
 Environment variables `NOT_A_BOT_REWRITE_PRESET` and `NOT_A_BOT_REWRITE_LLM` override the first two. More: [config files](./docs/en/cli/02-config-files.md), [environment variables](./docs/en/env/01-variables.md).

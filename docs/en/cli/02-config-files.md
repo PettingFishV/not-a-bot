@@ -47,7 +47,7 @@ model = "haiku"
 bin = "claude"
 
 [provider.opencode-cli]
-model = "opencode-go/deepseek-v4.1-flash"
+models = ["opencode-go/deepseek-v4.1-flash", "<provider/another-model>"] # best-of runs take turns; or one `model`
 bin = "opencode"
 ```
 
@@ -59,7 +59,7 @@ Rules:
 - `race_width` sets how many providers may be in flight; `1` restores the strict sequential walk. The `--race` flag overrides it for one invocation.
 - `rewrite_pivot` is the default bridge for `rewrite` when the request says `"pivot": "auto"`.
 - `rewrite_preset` (`light`, `standard` or `strong`) picks the round trip when the request names no `chain`, `preset`, `depth` or `pivot`. `rewrite_llm` names the engine behind the LLM hops of every preset. `rewrite_scorer` is the detector command; `strong` fails with `INVALID_INPUT` without it. Before 0.4.0 `light` meant a Google-first chain; see the [changelog](../CHANGELOG.md).
-- `[provider.<name>]` accepts `base_url`, `model`, `region`, `instance`, `tier`, `bin`. Unknown keys there are rejected too.
+- `[provider.<name>]` accepts `base_url`, `model`, `models`, `region`, `instance`, `tier`, `bin`. Unknown keys there are rejected too. `models` is for `claude-cli` and `opencode-cli`: `--best-of` runs take the models in turn, everything else uses the first, and it overrides `model`.
 
 ## `credentials.toml`
 

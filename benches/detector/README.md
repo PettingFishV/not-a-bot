@@ -40,11 +40,33 @@ nab rewrite "<text>" --from en --preset standard --scorer benches/detector/score
 
 `detect.py --batch in.jsonl [--out out.jsonl]` scores many rows (a `text` field; adds `p_ai`) in one model load.
 
-`scorer-e5raid.sh` and `scorer-e5raid.cmd` do the same with `holdout.py --model e5raid`, the e5-small RAID detector (`MayZhou/e5-small-lora-ai-generated-detector`, MIT, about 130 MB, same venv). It is the selector `--preset strong` was tuned with, which leaves desklib as a held-out check on the result. `holdout.py --batch` scores rows with one of its other detectors (`fakespot`, `radar`, `hc3`) for the same purpose.
+`scorer-e5raid.sh` and `scorer-e5raid.cmd` do the same with `holdout.py --model e5raid`, the e5-small RAID detector (`MayZhou/e5-small-lora-ai-generated-detector`, MIT, about 130 MB, same venv). It is the selector `--preset strong` was tuned with, which leaves desklib as a held-out check on the result. `holdout.py --batch` scores rows with one of its other detectors (`fakespot`, `superannotate`, `radar`, `hc3`) for the same purpose. `superannotate` is `SuperAnnotate/ai-detector` (about 1.4 GB; its SAIPL licence limits use, read it on the model page first).
 
 ```sh
 nab rewrite --from en --preset strong --scorer benches/detector/scorer-e5raid.sh < draft.md
 ```
+
+### Two models and a meaning check
+
+Measured 2026-12-23. Texts: `src/*` in `benches/external-sites/texts.json`, 12 AI-written workplace texts. Tuning set h02, h04, h05, h07, h09, h11; unseen set h00, h01, h03, h06, h08, h10, kept out of tuning. One decision used both sets: dropping the second selecting detector. Per text, 4 or 5 `standard` runs by DeepSeek V4 Flash ("ds"; v4 and v4.1 endpoints in rotation) and 4 by gpt-oss-120b ("go"). Every run was scored by four detectors and checked once with the `judge` prompt; the selection rule was then applied to every subset of the given size, and the table has the mean. Cells are e5raid / SuperAnnotate / fakespot / desklib.
+
+| Pool and selection | Tuning | Unseen | Calls per text |
+| --- | --- | --- | --- |
+| Source texts | .925 / .589 / .272 / .862 | .837 / .603 / .240 / .900 | 0 |
+| 1 ds | .899 / .510 / .037 / .609 | .825 / .435 / .055 / .652 | 5 |
+| 5 ds, e5raid (`strong` in 0.5.1) | .881 / .521 / .080 / .521 | .826 / .411 / .033 / .529 | 25 |
+| 3 ds + 2 go, e5raid, meaning check (**shipped**) | .843 / .372 / .020 / .517 | .737 / .305 / .103 / .429 | 25 + 1.4 |
+| 4 ds + 4 go, e5raid, meaning check (`--best-of 8`) | .807 / .264 / .013 / .507 | .714 / .269 / .139 / .374 | 40 + 1.5 |
+| 3 ds + 2 go, e5raid and SuperAnnotate, meaning check | .845 / .343 / .020 / .506 | .740 / .285 / .094 / .438 | 25 + 1.4 |
+| The same without the meaning check | .830 / .255 / .014 / .430 | .694 / .146 / .093 / .324 | 25 |
+
+- The second model family gives most of the drop. With one family the meaning check changes nothing here: every e5raid pick passed.
+- The check costs score: without it, 25-30% of the picks carry an error it calls serious, such as a lost "15%" discount. It flagged 2 of 57 ds runs and 16 of 48 go runs. Some of its calls are strict ("should appear within five days" to "will appear").
+- A second selecting detector did nothing steady for desklib (better on one set, worse on the other), so it was dropped.
+- Also tried on the tuning texts and dropped: mixing paragraphs of different runs (desklib .330 to .440 on the pooled set), a machine-translation hop through Finnish (.641 on 3 texts), and a further round starting from the best run (flat or worse).
+- One reader compared the 6 final unseen outputs (h00_1, h01_4 by ds; h03_go1, h06_go2, h08_go1, h10_go3 by go) with their sources: no serious error, about five small ones, all in the go texts, which also read rougher.
+
+Limits: 6 texts per set, one language, one genre. Per text the unseen desklib mean ran from .09 to .75. The runs came from nab 0.5.0 (same rewrite code as 0.5.1) and the selection was replayed offline. The examples in the `judge` prompt resemble errors seen earlier in this project, so its hit rate may be flattering.
 
 ### tropa-mini as selector
 
