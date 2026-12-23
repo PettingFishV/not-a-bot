@@ -17,6 +17,8 @@ def _load():
     if _cache:
         return _cache["tok"], _cache["model"], _cache["dev"]
     import torch, torch.nn as nn
+    if not hasattr(torch.jit, "script"):  # gone in newer torch; transformers<5 decorates DeBERTa with it
+        torch.jit.script = lambda f, *a, **k: f
     from transformers import AutoTokenizer, AutoConfig, AutoModel, PreTrainedModel
 
     class DesklibAIDetectionModel(PreTrainedModel):
@@ -48,7 +50,7 @@ def score(texts):
     tok, model, dev = _load()
     out = []
     for t in texts:
-        enc = tok(t, padding="max_length", truncation=True, max_length=MAX_LEN, return_tensors="pt")
+        enc = tok(t, truncation=True, max_length=MAX_LEN, return_tensors="pt")
         with torch.no_grad():
             logits = model(enc["input_ids"].to(dev), attention_mask=enc["attention_mask"].to(dev))["logits"]
         out.append(float(torch.sigmoid(logits).item()))

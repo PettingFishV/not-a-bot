@@ -72,6 +72,9 @@ pub struct Settings {
 pub struct ProviderSettings {
     pub base_url: Option<String>,
     pub model: Option<String>,
+    /// CLI-backed providers: models that best-of runs take in turn; everything
+    /// else uses the first. Overrides `model`.
+    pub models: Vec<String>,
     pub region: Option<String>,
     pub instance: Option<String>,
     pub tier: Option<String>,
@@ -176,7 +179,7 @@ impl Settings {
     /// `bestOf` runs in flight at once.
     pub fn rewrite_parallel(&self) -> usize {
         self.rewrite_parallel
-            .unwrap_or(crate::core::scoring::MAX_BEST_OF as usize)
+            .unwrap_or(crate::core::scoring::STRONG_BEST_OF as usize)
             .max(1)
     }
 
@@ -244,6 +247,7 @@ pub const CONFIG_TEMPLATE: &str = r#"# not-a-bot config
 
 # [provider.opencode-cli]
 # model = "opencode-go/deepseek-v4.1-flash"
+# models = ["opencode-go/deepseek-v4.1-flash", "<provider/another-model>"]   # best-of runs take turns
 
 # [provider.openai]   # or anthropic, deepseek
 # base_url = "https://api.openai.com/v1"

@@ -26,6 +26,8 @@ MODELS = {
     # DeBERTa-v3-large fine-tuned from desklib (so desklib is not independent of it), Apache-2.0.
     # Four classes, 0 = human: p_ai = 1 - P(human).
     "tropa": ("wasitaigeneratedcom/tropa-mini-ai-text-detector", 0),
+    # RoBERTa-large with one output, SuperAnnotate licence (saipl). Trained with label smoothing: AI text tops out near 0.73.
+    "superannotate": ("SuperAnnotate/ai-detector", 0),
 }
 
 
@@ -48,6 +50,30 @@ def clean_text(t):
         t = t.replace(c, " ")
     t = t.replace(" ,", ",")
     return re.sub(" +", " ", t).strip()
+
+
+def load_superannotate(repo):
+    """Custom head on the first token; config.json names no model type, so the encoder config is spelled out."""
+    import torch.nn as nn
+    from huggingface_hub import hf_hub_download
+    from safetensors.torch import load_file
+    from transformers import RobertaConfig, RobertaModel
+
+    class SuperAnnotateModel(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.roberta = RobertaModel(RobertaConfig(
+                vocab_size=50265, hidden_size=1024, num_hidden_layers=24, num_attention_heads=16,
+                intermediate_size=4096, max_position_embeddings=514, type_vocab_size=1,
+                layer_norm_eps=1e-5), add_pooling_layer=False)
+            self.dense = nn.Linear(1024, 1)
+
+        def forward(self, **enc):
+            return SimpleNamespace(logits=self.dense(self.roberta(**enc)[0][:, 0]))
+
+    model = SuperAnnotateModel()
+    model.load_state_dict(load_file(hf_hub_download(repo, "model.safetensors")))
+    return model
 
 
 def load_tropa(path):
@@ -74,12 +100,16 @@ def load_tropa(path):
 
 def scorer(name):
     import torch
+    if not hasattr(torch.jit, "script"):  # gone in newer torch; transformers<5 decorates DeBERTa with it
+        torch.jit.script = lambda f, *a, **k: f
     from transformers import AutoTokenizer, AutoModelForSequenceClassification
     dev = torch.device("cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu")
     repo, label = MODELS[name]
     if name == "tropa":
         repo = os.environ.get("TROPA_MODEL") or repo
         load, max_len = load_tropa, 768
+    elif name == "superannotate":
+        load, max_len = load_superannotate, 512
     else:
         load, max_len = AutoModelForSequenceClassification.from_pretrained, 512
     tok = AutoTokenizer.from_pretrained(repo)
@@ -89,7 +119,8 @@ def scorer(name):
         enc = tok(clean_text(text) if name == "fakespot" else text, truncation=True, max_length=max_len,
                   return_tensors="pt").to(dev)
         with torch.no_grad():
-            p = torch.softmax(model(**enc).logits, dim=-1)[0, label].item()
+            logits = model(**enc).logits
+            p = (torch.sigmoid(logits) if name == "superannotate" else torch.softmax(logits, dim=-1))[0, label].item()
         return round(1 - p if name == "tropa" else p, 4)
     return score
 

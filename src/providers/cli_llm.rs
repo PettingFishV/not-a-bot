@@ -38,6 +38,9 @@ pub const DRIFT_KEY: &str = "not-a-bot.drift";
 /// sent unmasked because LLMs mangle opaque placeholders).
 pub const PRESERVE_KEY: &str = "not-a-bot.preserve";
 
+/// Metadata: number of the best-of run, which picks one of the configured `models`.
+pub const RUN_KEY: &str = "not-a-bot.run";
+
 /// Prompt clause listing [`PRESERVE_KEY`] spans; `None` when there are none.
 pub fn preserve_clause(req: &TranslateRequest) -> Option<String> {
     let spans: Vec<&str> = req
@@ -207,7 +210,23 @@ enum Cli {
 pub struct CliLlm {
     cli: Cli,
     bin: Option<String>,
-    model: String,
+    /// Never empty; best-of runs take them in turn.
+    models: Vec<String>,
+}
+
+/// `models`, else `model`, else `default`.
+fn models(cfg: &ProviderSettings, default: &str) -> Vec<String> {
+    let listed: Vec<String> = cfg
+        .models
+        .iter()
+        .map(|m| m.trim().to_string())
+        .filter(|m| !m.is_empty())
+        .collect();
+    if listed.is_empty() {
+        vec![cfg.model.clone().unwrap_or_else(|| default.into())]
+    } else {
+        listed
+    }
 }
 
 impl CliLlm {
@@ -215,7 +234,7 @@ impl CliLlm {
         Self {
             cli: Cli::Claude,
             bin: cfg.bin.clone(),
-            model: cfg.model.clone().unwrap_or_else(|| "haiku".into()),
+            models: models(cfg, "haiku"),
         }
     }
 
@@ -223,11 +242,14 @@ impl CliLlm {
         Self {
             cli: Cli::OpenCode,
             bin: cfg.bin.clone(),
-            model: cfg
-                .model
-                .clone()
-                .unwrap_or_else(|| "opencode-go/deepseek-v4.1-flash".into()),
+            models: models(cfg, "opencode-go/deepseek-v4.1-flash"),
         }
+    }
+
+    /// One best-of run keeps one model for all its hops.
+    fn model(&self, req: &TranslateRequest) -> &str {
+        let run = req.metadata.get(RUN_KEY).and_then(|v| v.as_u64());
+        &self.models[run.unwrap_or(0) as usize % self.models.len()]
     }
 
     fn name(&self) -> &'static str {
@@ -249,7 +271,7 @@ impl CliLlm {
         crate::process::resolve_on_path(wanted)
     }
 
-    fn command(&self, bin: &Path) -> tokio::process::Command {
+    fn command(&self, bin: &Path, model: &str) -> tokio::process::Command {
         let mut cmd = crate::process::command(bin);
         match self.cli {
             Cli::Claude => {
@@ -258,7 +280,7 @@ impl CliLlm {
                     "--setting-sources",
                     "",
                     "--model",
-                    &self.model,
+                    model,
                     "--tools",
                     "",
                     // The agent prompt, MCP tools and a saved session cost tokens
@@ -274,17 +296,23 @@ impl CliLlm {
             }
             // The message comes from stdin: Windows caps a .cmd command line near 8 KB.
             Cli::OpenCode => {
-                cmd.args(["run", "--archived", "-m", &self.model, "--format", "json"]);
+                cmd.args(["run", "--archived", "-m", model, "--format", "json"]);
             }
         }
         cmd.current_dir(std::env::temp_dir());
         cmd
     }
 
-    async fn run(&self, bin: &Path, prompt: String, timeout_ms: u64) -> Result<String> {
+    async fn run(
+        &self,
+        bin: &Path,
+        model: &str,
+        prompt: String,
+        timeout_ms: u64,
+    ) -> Result<String> {
         use crate::process::{run_with_input, RunError};
         let asked = prompt.clone();
-        let output = match run_with_input(self.command(bin), prompt, timeout_ms).await {
+        let output = match run_with_input(self.command(bin, model), prompt, timeout_ms).await {
             Ok(out) => out,
             Err(RunError::Spawn(e)) => {
                 tracing::warn!("{}: cannot start {}: {e}", self.name(), bin.display());
@@ -378,16 +406,22 @@ impl Provider for CliLlm {
             name: self.name().into(),
         })?;
         let prompt = build_prompt(req)?;
+        let model = self.model(req);
         let started = Instant::now();
         let text = self
-            .run(&bin, prompt, req.timeout_ms.unwrap_or(DEFAULT_TIMEOUT_MS))
+            .run(
+                &bin,
+                model,
+                prompt,
+                req.timeout_ms.unwrap_or(DEFAULT_TIMEOUT_MS),
+            )
             .await?;
         Ok(TranslateResponse {
             text,
             detected_source: req.source_lang.clone(),
             target_lang: req.target_lang.clone(),
             provider: self.name().into(),
-            engine: self.model.clone(),
+            engine: model.to_string(),
             latency_ms: started.elapsed().as_millis() as u64,
             request_id: String::new(),
             chars: Some(req.text.chars().count()),
@@ -802,8 +836,30 @@ mod tests {
     }
 
     #[test]
+    fn best_of_runs_take_the_models_in_turn() {
+        let cfg = |toml: &str| toml::from_str::<ProviderSettings>(toml).unwrap();
+        let run = |llm: &CliLlm, n: Option<u64>| {
+            let mut r = req(None, None);
+            if let Some(n) = n {
+                r.metadata.insert(RUN_KEY.into(), n.into());
+            }
+            llm.model(&r).to_string()
+        };
+        let two = CliLlm::opencode(&cfg(r#"model = "x"
+models = ["a", " ", "b"]"#));
+        assert_eq!(run(&two, None), "a", "outside best-of");
+        let turns: Vec<_> = (0..4).map(|n| run(&two, Some(n))).collect();
+        assert_eq!(turns, ["a", "b", "a", "b"]);
+        // One model, or blanks only: every run uses `model`, else the default.
+        let one = CliLlm::opencode(&cfg(r#"model = "x"
+models = [""]"#));
+        assert_eq!(run(&one, Some(3)), "x");
+        assert_eq!(run(&CliLlm::claude(&cfg("")), Some(1)), "haiku");
+    }
+
+    #[test]
     fn claude_runs_without_the_agent_prompt_mcp_or_a_saved_session() {
-        let cmd = CliLlm::claude(&ProviderSettings::default()).command(Path::new("claude"));
+        let cmd = CliLlm::claude(&ProviderSettings::default()).command(Path::new("claude"), "haiku");
         let args: Vec<_> = cmd
             .as_std()
             .get_args()

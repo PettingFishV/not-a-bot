@@ -12,7 +12,7 @@ use std::future::Future;
 use std::path::Path;
 use std::time::Instant;
 
-pub const MAX_BEST_OF: u8 = 5;
+pub const MAX_BEST_OF: u8 = 10;
 /// Runs `strong` makes when the request sets no `bestOf`.
 pub const STRONG_BEST_OF: u8 = 5;
 
@@ -424,7 +424,14 @@ where
     let mut best = None;
     let mut first_err = None;
     for (rung_label, rung) in rungs {
-        let pending: Vec<Fut> = (0..best_of).map(|_| run(rung.clone())).collect();
+        let pending: Vec<Fut> = (0..best_of)
+            .map(|i| {
+                let mut one = rung.clone();
+                one.metadata
+                    .insert(crate::providers::cli_llm::RUN_KEY.into(), i.into());
+                run(one)
+            })
+            .collect();
         let results: Vec<Result<RewriteOutcome>> = futures::stream::iter(pending)
             .buffered(settings.rewrite_parallel())
             .collect()
@@ -731,6 +738,23 @@ mod tests {
             .any(|w| w == "meaning check: run 1 (light) not checked: judge down"));
         let out = best_of_three(&[&s], &checker(&[("light#2", 1), ("light#3", 1)]), &[]).await;
         assert_eq!(out.text, "light#1", "unchecked beats rejected");
+    }
+
+    #[tokio::test]
+    async fn best_of_numbers_its_runs() {
+        let mut r = req("light");
+        r.best_of = Some(3);
+        let seen = Mutex::new(Vec::new());
+        let run = |r: RewriteRequest| {
+            let n = r.metadata[crate::providers::cli_llm::RUN_KEY].as_u64();
+            seen.lock().unwrap().push(n);
+            futures::future::ready(Ok(outcome("x", 0)))
+        };
+        let s = scorer(&[("x", 0.5)]);
+        search(&r, &Settings::default(), &[&s], &NoCheck, run)
+            .await
+            .unwrap();
+        assert_eq!(*seen.lock().unwrap(), [Some(0), Some(1), Some(2)]);
     }
 
     #[tokio::test]
@@ -1091,7 +1115,7 @@ fi
             (Some(2), None, false),
             (None, Some(0.3), false),
             (Some(0), None, true),
-            (Some(6), None, true),
+            (Some(MAX_BEST_OF + 1), None, true),
             (None, Some(1.5), true),
         ];
         for (best_of, target, with_scorer) in cases {
