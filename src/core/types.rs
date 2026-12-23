@@ -84,6 +84,21 @@ pub struct RewriteRequest {
     /// (0-1). Needs a scorer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub target_score: Option<f64>,
+    /// Deterministic plain-English rules run on an English result: rule names,
+    /// `all`, `default` or `none`. Overrides the configured `rewrite_plain`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub plain: Option<Vec<String>>,
+}
+
+/// JSON output of `plain`.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct PlainResponse {
+    pub text: String,
+    /// Names of the rules that ran, in order.
+    pub rules: Vec<String>,
+    /// Whether any rule changed the text.
+    pub changed: bool,
 }
 
 /// One finished run of a round trip, as scored for selection.
@@ -96,6 +111,9 @@ pub struct Candidate {
     pub score: Option<f64>,
     /// Number of facts the candidate lost.
     pub missing_facts: usize,
+    /// Length of its text in characters.
+    #[serde(default)]
+    pub chars: usize,
     /// Meaning errors that rejected it, empty when it passed. `null` when it
     /// was not checked: runs are checked best first until one passes.
     pub rejected: Option<Vec<String>>,

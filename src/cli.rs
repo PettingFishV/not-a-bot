@@ -181,6 +181,11 @@ pub enum Command {
         #[arg(long)]
         target_score: Option<f64>,
 
+        /// Plain-English rules for an English result: cliches, dashes, dates,
+        /// count, numbers, words, plus; or all, default, none.
+        #[arg(long, value_delimiter = ',')]
+        plain: Option<Vec<String>>,
+
         /// Full request as a JSON object; replaces the other flags.
         #[arg(long)]
         json: Option<String>,
@@ -264,6 +269,20 @@ pub enum Command {
 
     /// Probe every configured provider.
     Health,
+
+    /// Plain English by fixed rules: digits, month-first dates, short words. No model.
+    Plain {
+        /// English text. Omit to read stdin.
+        text: Option<String>,
+
+        /// cliches, dashes, dates, count, numbers, words, plus; or all, default.
+        #[arg(long, value_delimiter = ',', default_value = "default")]
+        rules: Vec<String>,
+
+        /// Regex for spans to leave alone. Repeatable.
+        #[arg(long)]
+        preserve: Vec<String>,
+    },
 
     /// Lint a draft for AI tells; with --source, diff facts against the original.
     Lint {
@@ -369,6 +388,11 @@ fn init_tracing(level: Option<&str>) {
 
 async fn dispatch(cli: &Cli) -> std::result::Result<(), Failure> {
     match &cli.command {
+        Command::Plain {
+            text,
+            rules,
+            preserve,
+        } => cmd_plain(cli, text.clone(), rules, preserve).map_err(Failure::from),
         Command::Schema => emit_json(cli, &schema_document()?).map_err(Failure::from),
         Command::Manifest => emit_json(cli, &manifest_document()?).map_err(Failure::from),
         Command::Init { path } => {
@@ -652,6 +676,23 @@ fn normalize_provider(name: &str) -> Option<String> {
     }
 }
 
+fn cmd_plain(cli: &Cli, text: Option<String>, rules: &[String], preserve: &[String]) -> Result<()> {
+    use crate::core::plain;
+    let rules = plain::parse(rules)?;
+    let input = text.map(Ok).unwrap_or_else(read_stdin_text)?;
+    let text = plain::apply(&input, &rules, preserve)?;
+    if cli.format == Format::Text {
+        println!("{text}");
+        return Ok(());
+    }
+    let out = crate::core::types::PlainResponse {
+        changed: text != input,
+        text,
+        rules: rules.iter().map(|r| r.name().to_string()).collect(),
+    };
+    emit_json(cli, &serde_json::to_value(&out).unwrap_or_default())
+}
+
 async fn cmd_rewrite(cli: &Cli, ctx: &Ctx) -> Result<()> {
     use crate::core::types::RewriteRequest;
 
@@ -670,6 +711,7 @@ async fn cmd_rewrite(cli: &Cli, ctx: &Ctx) -> Result<()> {
         scorer,
         best_of,
         target_score,
+        plain,
         json,
     } = &cli.command
     else {
@@ -696,6 +738,7 @@ async fn cmd_rewrite(cli: &Cli, ctx: &Ctx) -> Result<()> {
             scorer: scorer.clone(),
             best_of: *best_of,
             target_score: *target_score,
+            plain: plain.clone(),
         },
     };
 
@@ -1213,6 +1256,11 @@ pub fn schema_document() -> Result<serde_json::Value> {
             serde_json::to_value(schema_for!(crate::core::lint::LintResponse))
                 .map_err(|e| Error::Internal(e.to_string()))?,
         ),
+        (
+            "PlainResponse",
+            serde_json::to_value(schema_for!(crate::core::types::PlainResponse))
+                .map_err(|e| Error::Internal(e.to_string()))?,
+        ),
     ] {
         defs.insert(name.to_string(), value);
     }
@@ -1246,6 +1294,7 @@ fn schema_types() -> &'static [&'static str] {
         "RewriteRequest",
         "RewriteResponse",
         "LintResponse",
+        "PlainResponse",
     ]
 }
 
@@ -1274,6 +1323,11 @@ pub fn manifest_document() -> Result<serde_json::Value> {
                 "command": "not-a-bot rewrite --json '{request}' --format json",
                 "description": "Translate through a chain of languages (machine translation or a local LLM CLI) and back into the source language, which rewrites the phrasing and strips machine-flavoured cadence. Reports missingFacts for names, numbers and IDs the output lost.",
                 "inputSchema": rewrite_schema
+            },
+            {
+                "name": "plain",
+                "command": "not-a-bot plain [--rules LIST] --format json",
+                "description": "Offline plain-English pass on stdin or the given text: digits for number words, month-first dates, short words for long ones, no stock openers or em dashes. Quotes, code, URLs and names stay as written."
             },
             {
                 "name": "lint",

@@ -385,6 +385,10 @@ impl Engine {
         if req.text.trim().is_empty() {
             return Err(Error::InvalidInput("text is empty".into()));
         }
+        let plain_rules = match req.plain.as_ref().or(self.settings.rewrite_plain.as_ref()) {
+            Some(names) => crate::core::plain::parse(names)?,
+            None => crate::core::plain::DEFAULT.to_vec(),
+        };
         let source = crate::core::lang::normalize(&req.source_lang);
         let is_llm = |name: &str| {
             self.registry
@@ -719,6 +723,20 @@ impl Engine {
                 .iter()
                 .map(|q| format!("quote check: no longer quoted verbatim: {q:?}")),
         );
+        // Facts are counted before the plain rules, which respell them ("omit"
+        // at a sentence start, "1 January") without dropping any.
+        let missing_facts =
+            crate::core::facts::missing_facts(&crate::core::drift::content(&req.text), &finished);
+        let english = match crate::core::lang::normalize(&from).as_str() {
+            "en" => true,
+            "auto" => crate::core::plain::looks_english(&finished),
+            _ => false,
+        };
+        let finished = if english {
+            crate::core::plain::apply(&finished, &plain_rules, &preserve)?
+        } else {
+            finished
+        };
         if finished != text {
             if let Some(last) = hops.last_mut() {
                 last.text.clone_from(&finished);
@@ -726,8 +744,6 @@ impl Engine {
             text = finished;
         }
 
-        let missing_facts =
-            crate::core::facts::missing_facts(&crate::core::drift::content(&req.text), &text);
         if !missing_facts.is_empty() {
             warnings.push(format!("fact check: missing {}", missing_facts.join(", ")));
         }
@@ -1699,6 +1715,7 @@ mod tests {
             scorer: None,
             best_of: None,
             target_score: None,
+            plain: None,
         }
     }
 

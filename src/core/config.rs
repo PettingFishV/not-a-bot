@@ -60,6 +60,8 @@ pub struct Settings {
     pub rewrite_parallel: Option<usize>,
     /// Presets tried in order when `--target-score` is not met.
     pub rewrite_ladder: Option<Vec<String>>,
+    /// Plain-English rules for English results (see `RewriteRequest::plain`).
+    pub rewrite_plain: Option<Vec<String>>,
     pub log: Option<String>,
     /// provider -> extra knobs (base_url, model, instance, ...).
     pub provider: BTreeMap<String, ProviderSettings>,

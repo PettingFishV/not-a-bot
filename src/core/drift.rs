@@ -5,7 +5,7 @@
 //! paragraph) where they disagree. It also keeps the original's ASCII
 //! punctuation habits and spots a model answering "nothing to translate".
 
-use crate::core::facts::{missing_facts, FUNCTION_WORDS};
+use crate::core::facts::{contains_word, missing_facts, FUNCTION_WORDS};
 use once_cell::sync::Lazy;
 use regex::Regex;
 use std::collections::BTreeMap;
@@ -71,7 +71,7 @@ const GROUPS: &[(&str, &[&str])] = &[
 /// Longest rewrite, as a multiple of the original word count (plus slack),
 /// before it counts as invented content; and the shortest, as a fraction.
 const MAX_GROWTH: f64 = 1.6;
-const MIN_KEEP: f64 = 0.5;
+const MIN_KEEP: f64 = 0.45;
 
 /// Whether `text` can be checked as English: plain ASCII letters and, past a few
 /// words, a normal share of English function words.
@@ -360,6 +360,74 @@ const FILLER_MARKERS: &[&str] = &[
 /// counts ("any questions", "may have caused") ride on cut filler too often.
 const GUARD_GROUPS: &[&str] = &["negation", "limit", "obligation"];
 
+/// Ways to say "no longer there" without a negation word.
+const GONE: &[&str] = &[
+    "gone",
+    "out",
+    "off",
+    "unavailable",
+    "stopped",
+    "dropped",
+    "ended",
+    "closed",
+    "cancelled",
+    "canceled",
+    "taken",
+    "fell through",
+];
+
+/// Losses that tighter wording explains: "no longer available" as "gone",
+/// "you need to sign" as "Sign ...", "Could you please confirm?" as "Please
+/// confirm." Returns how many of the original's (negations, obligations,
+/// questions) are kept that way.
+fn kept_tighter(original: &str, text: &str) -> (usize, usize, usize) {
+    static NO_LONGER: Lazy<Regex> = Lazy::new(|| Regex::new(r"(?i)\bno longer\b").unwrap());
+    // "must" and "required" are stronger than an instruction, so they stay.
+    static DUTY: Lazy<Regex> = Lazy::new(|| Regex::new(r"(?i)\bneeds? to ([a-z]{3,})").unwrap());
+    static ASK: Lazy<Regex> = Lazy::new(|| {
+        Regex::new(r"(?i)\b(?:(?:could|can|would|will) you (?:please|kindly)|would you (?:be able to|mind)|would it be possible to) ([a-z]{3,})[^.!?]*\?")
+            .unwrap()
+    });
+    static ORDER: Lazy<Regex> = Lazy::new(|| {
+        Regex::new(r"(?:^|[.!?:;,(\n]\s*|\b(?:and|so|then) )(?:please |just )?([a-z]{3,})").unwrap()
+    });
+    let lower = text.to_lowercase();
+    let orders: Vec<&str> = ORDER
+        .captures_iter(&lower)
+        .map(|c| c.get(1).unwrap().as_str())
+        .collect();
+    let ordered = |c: &regex::Captures| orders.contains(&c[1].to_lowercase().as_str());
+    let gone = GONE.iter().any(|w| contains_word(&lower, w));
+    let absent = if gone && !NO_LONGER.is_match(text) {
+        NO_LONGER.find_iter(original).count()
+    } else {
+        0
+    };
+    // "Let me know if you have questions" answers no ask.
+    let told = sentences(&lower).iter().any(|s| {
+        (contains_word(s, "let me know") || contains_word(s, "tell me")) && !s.contains("question")
+    });
+    (
+        absent,
+        DUTY.captures_iter(original).filter(|c| ordered(c)).count(),
+        ASK.captures_iter(original)
+            .filter(|c| told || ordered(c))
+            .count(),
+    )
+}
+
+/// The loss in "negation: 2 in the original, 1 in the rewrite", 0 for any
+/// other issue.
+fn lost_count(issue: &str) -> usize {
+    let mut n = issue
+        .split(|c: char| !c.is_ascii_digit())
+        .filter_map(|d| d.parse::<usize>().ok());
+    match (n.next(), n.next()) {
+        (Some(x), Some(y)) => x.saturating_sub(y),
+        _ => 0,
+    }
+}
+
 fn is_filler(sentence: &str) -> bool {
     let l = sentence.to_lowercase();
     FILLER_MARKERS.iter().any(|m| l.contains(m))
@@ -502,15 +570,24 @@ fn guard_issues(original: &str, text: &str) -> Vec<String> {
                 .filter(|f| keeps_fact_missing(f) && !stated_elsewhere(f))
                 .map(|f| format!("fact {f} is missing")),
         );
+        let (absent, duties, asks) = kept_tighter(&oc, text);
         out.extend(logic_issues(&oc, &tc).into_iter().filter(|i| {
             let group = i.split(':').next().unwrap_or("");
+            let kept = match group {
+                "negation" => absent,
+                "obligation" => duties,
+                _ => 0,
+            };
+            if kept > 0 && lost_count(i) <= kept {
+                return false;
+            }
             (!GROUPS.iter().any(|(g, _)| *g == group) || GUARD_GROUPS.contains(&group))
                 && !only_gained(i)
         }));
         // A lost question can drop an ask; a gained one recasts a claim
         // ("Why does it matter? Because ..."), so only losses fall back.
         let (x, y) = (oc.matches('?').count(), tc.matches('?').count());
-        if y < x {
+        if y + asks < x {
             out.push(format!(
                 "question marks: {x} in the original, {y} in the rewrite"
             ));
@@ -1502,6 +1579,73 @@ mod tests {
         assert!(guard_issues(t, o)
             .iter()
             .any(|i| i.starts_with("question marks")));
+    }
+
+    #[test]
+    fn guard_accepts_shorter_ways_to_say_the_same() {
+        for (o, t) in [
+            (
+                "The Pine Room is no longer available, so I booked the cafe.",
+                "The Pine Room is gone, so I booked the cafe.",
+            ),
+            (
+                "Could you please confirm by Friday whether this works?",
+                "Confirm by Friday if this works.",
+            ),
+            (
+                "Could you please confirm by Friday whether this works?",
+                "Let me know by Friday if this works.",
+            ),
+            (
+                "The Pine Room is no longer available, so I booked the cafe.",
+                "The Pine Room fell through, so I booked the cafe.",
+            ),
+            (
+                "You need to sign the form by Monday.",
+                "Sign the form by Monday.",
+            ),
+        ] {
+            assert!(guard_issues(o, t).is_empty(), "{:?}", guard_issues(o, t));
+        }
+    }
+
+    #[test]
+    fn guard_still_catches_a_lost_no_duty_or_question() {
+        for (o, t, group) in [
+            (
+                "The Pine Room is no longer available and we do not refund.",
+                "The Pine Room is gone and we refund.",
+                "negation",
+            ),
+            (
+                "Do not use the kettle at home.",
+                "Use the kettle at home.",
+                "negation",
+            ),
+            (
+                "Helpers need to sign the form by Monday.",
+                "Helpers signed the form by Monday.",
+                "obligation",
+            ),
+            (
+                "Could you please confirm by Friday whether this works?",
+                "This works by Friday.",
+                "question marks",
+            ),
+            (
+                "Could you please confirm by Friday whether this works?",
+                "Friday works. Let me know if you have any questions.",
+                "question marks",
+            ),
+            (
+                "Does the fee cover lunch on Friday?",
+                "The fee covers lunch on Friday.",
+                "question marks",
+            ),
+        ] {
+            let found = guard_issues(o, t);
+            assert!(found.iter().any(|i| i.starts_with(group)), "{t}: {found:?}");
+        }
     }
 
     #[test]

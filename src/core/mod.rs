@@ -12,6 +12,7 @@ pub mod keys;
 pub mod lang;
 pub mod lint;
 mod lint_data;
+pub mod plain;
 pub mod preserve;
 pub mod quotes;
 pub mod register;

@@ -9,14 +9,15 @@ use regex::Regex;
 use std::ops::Range;
 
 static CODE: Lazy<Regex> = Lazy::new(|| Regex::new(r"`([^`\n]+)`").unwrap());
-static URL: Lazy<Regex> = Lazy::new(|| Regex::new(r#"https?://[^\s<>"'`]+"#).unwrap());
-static PATH: Lazy<Regex> = Lazy::new(|| {
+pub(crate) static URL: Lazy<Regex> = Lazy::new(|| Regex::new(r#"https?://[^\s<>"'`]+"#).unwrap());
+pub(crate) static PATH: Lazy<Regex> = Lazy::new(|| {
     Regex::new(
         r"(?:[A-Za-z]:\\|\.{1,2}/|~/|/)?[A-Za-z0-9_.-]+(?:[/\\][A-Za-z0-9_.-]+)+|\b[A-Za-z0-9_-]+\.(?:rs|py|js|ts|tsx|jsx|md|json|toml|ya?ml|txt|csv|html|css|sh|ps1|go|java|c|h|cpp|log|xml|pdf|png|jpe?g|zip|exe|dll|lock|sql)\b",
     )
     .unwrap()
 });
-static TICKET: Lazy<Regex> = Lazy::new(|| Regex::new(r"\b[A-Z][A-Z0-9]{1,9}-\d+\b").unwrap());
+pub(crate) static TICKET: Lazy<Regex> =
+    Lazy::new(|| Regex::new(r"\b[A-Z][A-Z0-9]{1,9}-\d+\b").unwrap());
 static MENTION: Lazy<Regex> = Lazy::new(|| {
     Regex::new(r"(?:^|[^A-Za-z0-9_@])(@[A-Za-z0-9_](?:[A-Za-z0-9_.-]*[A-Za-z0-9_])?)").unwrap()
 });
@@ -72,6 +73,12 @@ const STARTERS: &[&str] = &[
     "experience",
     "unlock",
     "elevate",
+    "unfortunately",
+    "additionally",
+    "hopefully",
+    "regrettably",
+    "sadly",
+    "luckily",
 ];
 
 /// Lowercase English function words and common sentence starters. A
@@ -462,7 +469,7 @@ fn touches_word(text: &str, r: &Range<usize>) -> bool {
 }
 
 /// First word of the text, a sentence, a line or a list item.
-fn sentence_initial(text: &str, start: usize) -> bool {
+pub(crate) fn sentence_initial(text: &str, start: usize) -> bool {
     for c in text[..start].chars().rev() {
         match c {
             '\n' => return true,

@@ -51,12 +51,15 @@ const INTRODUCED_SCRIPT: &str = "introduced-script";
 const WEAK_CLUSTER: usize = 2;
 const WEAK_WORDS_PER_HIT: usize = 150;
 
+/// Fewest sentences whose order says anything about the shape.
+const SKELETON_SENTENCES: usize = 5;
+
 /// One flagged spot. `line` is 1-based; 0 means the whole text.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Tell {
     /// Category: `vocab`, a phrase family, `staged-contrast`, `us-spelling`,
     /// `bold-label-bullet`, `horizontal-rule`, `repeated-openings`,
-    /// `punctuation`, `introduced-script` or a rule family such as
+    /// `punctuation`, `introduced-script`, `same-skeleton` or a rule family such as
     /// `fragment-question`, `closer` or `scaffold`.
     pub kind: String,
     pub line: usize,
@@ -636,6 +639,35 @@ fn source_diff(src: &str, draft: &str) -> Diff {
     }
 }
 
+/// Same paragraph and sentence counts, and most sentences in place share half
+/// their words: words were swapped, the shape was not.
+fn same_skeleton(src: &str, draft: &str) -> bool {
+    let shape = |t: &str| -> Vec<usize> {
+        t.split("\n\n")
+            .filter(|p| !p.trim().is_empty())
+            .map(|p| sentences(p.trim()).len())
+            .collect()
+    };
+    let (a, b) = (sentences(src.trim()), sentences(draft.trim()));
+    if a.len() < SKELETON_SENTENCES || shape(src) != shape(draft) || a.len() != b.len() {
+        return false;
+    }
+    let alike = a
+        .iter()
+        .zip(&b)
+        .filter(|(x, y)| {
+            let (x, y) = (words(&x.to_lowercase()), words(&y.to_lowercase()));
+            let there = counts(&y);
+            let shared: usize = counts(&x)
+                .iter()
+                .map(|(w, n)| (*n).min(there.get(w).copied().unwrap_or(0)))
+                .sum();
+            shared * 2 >= x.len().max(y.len())
+        })
+        .count();
+    alike * 4 >= a.len() * 3
+}
+
 /// Lint `draft`; with `source`, also diff the fact tokens.
 pub fn lint(draft: &str, source: Option<&str>) -> Report {
     let lines = splitlines(draft);
@@ -676,6 +708,17 @@ pub fn lint(draft: &str, source: Option<&str>) -> Report {
                 "CJK characters in the draft but not the source",
                 "the draft switched script",
             ));
+        }
+        if same_skeleton(src, draft) {
+            response.tells.push(Tell {
+                weak: true,
+                ..tell(
+                    "same-skeleton",
+                    0,
+                    "same paragraphs and sentence order as the source",
+                    "change the opening, the order or the paragraph breaks",
+                )
+            });
         }
         source_summary = Some(d.summary);
     }
@@ -830,6 +873,25 @@ mod tests {
             assert!(m.contains(&want.to_string()), "missing {want} in {m:?}");
         }
         assert!(r.is_dirty());
+    }
+
+    #[test]
+    fn swapped_words_in_the_same_shape_are_reported() {
+        let src = "The gate opens at 8 each day. Staff check every bag at the door. \
+            Visitors obtain a pass from the desk. The cafe shuts at 4 on Friday. Dogs stay outside.";
+        let swapped = "The gate opens at 8 each day. Staff look at every bag at the door. \
+            Visitors get a pass from the desk. The cafe shuts at 4 on Friday. Dogs wait outside.";
+        let moved =
+            "Get a pass from the desk first. Gate opens at 8, and staff check every bag.\n\n\
+            No dogs. Cafe shuts at 4 on Friday.";
+        assert!(kinds(&lint(swapped, Some(src)))
+            .iter()
+            .any(|(k, _)| *k == "same-skeleton"));
+        for draft in [moved, "Dogs stay outside."] {
+            assert!(!kinds(&lint(draft, Some(src)))
+                .iter()
+                .any(|(k, _)| *k == "same-skeleton"));
+        }
     }
 
     #[test]
