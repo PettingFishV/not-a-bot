@@ -37,6 +37,9 @@ struct Choice {
 
 /// Build the translation prompt. Kept free so tests need no HTTP.
 fn build_prompt(req: &TranslateRequest) -> String {
+    if let Some(judge) = crate::providers::cli_llm::judge_prompt(req) {
+        return judge;
+    }
     let src = if req.source_lang == "auto" {
         "the detected source language"
     } else {

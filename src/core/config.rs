@@ -53,8 +53,10 @@ pub struct Settings {
     pub rewrite_preset: Option<String>,
     /// Engine behind the LLM hops and repairs of the presets.
     pub rewrite_llm: Option<String>,
-    /// Detector command for rewrite candidates (see `RewriteRequest::scorer`).
-    pub rewrite_scorer: Option<String>,
+    /// Detector command, or a list of them, for rewrite candidates (see
+    /// `RewriteRequest::scorer`).
+    #[serde(deserialize_with = "crate::core::types::one_or_many")]
+    pub rewrite_scorer: Vec<String>,
     /// `bestOf` runs in flight at once (default 5); `1` runs them in turn.
     /// Each LLM run holds one CLI process.
     pub rewrite_parallel: Option<usize>,
@@ -171,15 +173,6 @@ impl Settings {
             .unwrap_or_else(|| "opencode-cli".to_string())
     }
 
-    /// Configured scorer command; blank means none.
-    pub fn rewrite_scorer(&self) -> Option<String> {
-        self.rewrite_scorer
-            .as_deref()
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .map(str::to_string)
-    }
-
     /// `bestOf` runs in flight at once.
     pub fn rewrite_parallel(&self) -> usize {
         self.rewrite_parallel
@@ -238,7 +231,7 @@ pub const CONFIG_TEMPLATE: &str = r#"# not-a-bot config
 # rewrite_pivot = "zh"   # "auto" picks zh for non-Chinese text, en for Chinese
 # rewrite_preset = "standard"  # light (one LLM round trip) | standard (two) | strong (standard, best of 5; needs rewrite_scorer); all end in an LLM meaning repair
 # rewrite_llm = "opencode-cli"   # engine for preset LLM hops and the repair: opencode-cli | claude-cli
-# rewrite_scorer = "python score.py"   # detector: text on stdin, score 0-1 on the last stdout line
+# rewrite_scorer = "python score.py"   # detector: text on stdin, score 0-1 on the last stdout line; a list asks several
 # rewrite_ladder = ["light", "standard"]   # presets tried when --target-score is not met
 # log = "warn"
 
@@ -290,6 +283,15 @@ mod tests {
         std::fs::write(&path, "bogus = 1\n").unwrap();
         let err = Settings::load(Some(path)).unwrap_err();
         assert_eq!(err.code(), "CONFIG_ERROR");
+    }
+
+    #[test]
+    fn scorer_is_one_command_or_a_list() {
+        let read = |toml: &str| toml::from_str::<Settings>(toml).unwrap().rewrite_scorer;
+        assert_eq!(read("rewrite_scorer = \"a --x\""), ["a --x"]);
+        assert_eq!(read("rewrite_scorer = [\"a\", \" \", \"b\"]"), ["a", "b"]);
+        assert!(read("rewrite_scorer = \" \"").is_empty());
+        assert!(read("").is_empty());
     }
 
     #[test]

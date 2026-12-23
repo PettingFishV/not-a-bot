@@ -164,6 +164,37 @@ fn fix_register_clause(req: &TranslateRequest) -> String {
 /// Repair-brief rule for claims that go missing or change with courtesy text.
 const CLAIM_RULE: &str = "- A thank-you that says who did what is a claim: restore the name and what they did ('Aroha Ngata\'s planning kept it on track'), without the thanks. An aim ('we are committed to', 'we want to') that became a promise ('we will', 'we promise') goes back to an aim. Take out a contact route, place to visit or option the ORIGINAL does not offer, and turn advice to the reader back into the statement it was.\n";
 
+/// Brief of the meaning check (style `judge`): the text is a rewrite of
+/// [`ORIGINAL_KEY`], the answer the JSON [`crate::core::judge::parse`] reads.
+/// `None` for any other request.
+pub fn judge_prompt(req: &TranslateRequest) -> Option<String> {
+    if req.metadata.get(STYLE_KEY).and_then(|v| v.as_str()) != Some("judge") {
+        return None;
+    }
+    let original = req.metadata.get(ORIGINAL_KEY)?.as_str()?;
+    Some(format!(
+        "Below are an ORIGINAL text and a REWRITE of it. The rewrite deliberately changed wording, structure and order, and cut greetings, thanks and sentences that only express feelings or pledges; none of that is an error.\n\
+         Find the places where a reader of the REWRITE would believe something that the ORIGINAL contradicts or does not say, or would miss a rule or fact. Go through every rule, condition and claim of the ORIGINAL, then every claim of the REWRITE, and check who does what to whom.\n\
+         Report only these kinds:\n\
+         - \"contradiction\": the REWRITE states the opposite or something incompatible: a swapped actor or object (\"Dana approves the request\" became \"staff must approve Dana\"), a requirement that became a promise or a fact (\"needs written consent\" became \"will be consented to\"), a flipped negation, a changed number, limit, date or order.\n\
+         - \"dropped\": a condition, exception, limit, deadline or claim of the ORIGINAL is nowhere in the REWRITE.\n\
+         - \"invented\": the REWRITE adds a fact, role, reason, offer or commitment that the ORIGINAL does not state or imply.\n\
+         Set \"serious\" to true when a reader acting on the REWRITE would do the wrong thing, miss a duty, limit or condition, or believe a false fact; false for a nuance.\n\
+         A synonym, a looser or tighter phrasing with the same practical effect, a change of tone, and anything implied by the ORIGINAL are not errors.\n\
+         Answer with ONLY a JSON array, no prose and no code fence:\n\
+         [{{\"kind\": \"contradiction|dropped|invented\", \"original\": \"<exact words of ORIGINAL, empty when invented>\", \"rewrite\": \"<exact words of REWRITE, empty when dropped>\", \"why\": \"<few words>\", \"serious\": true|false}}]\n\
+         Answer [] when there is no such error.\n\
+         ORIGINAL:\n\
+         <<<\n\
+         {original}\n\
+         >>>\n\
+         REWRITE:\n\
+         <<<\n{}\n\
+         >>>\n",
+        req.text
+    ))
+}
+
 /// Replaces Claude Code's own system prompt.
 const SYSTEM_PROMPT: &str = "You write and edit text. Output only the text asked for.";
 
@@ -386,6 +417,9 @@ fn not_casual(req: &TranslateRequest) -> bool {
 
 /// The full prompt sent on stdin. Pure, so tests need no process.
 pub fn build_prompt(req: &TranslateRequest) -> Result<String> {
+    if let Some(judge) = judge_prompt(req) {
+        return Ok(judge);
+    }
     let source = match req.source_lang.as_str() {
         "auto" => "its original language".to_string(),
         code => language_label(code),
@@ -509,7 +543,7 @@ First compare the text with the original. Wherever meaning was lost, changed or 
         ),
         other => {
             return Err(Error::InvalidInput(format!(
-                "{STYLE_KEY} must be translate, humanize or fix, got {other}"
+                "{STYLE_KEY} must be translate, humanize, fix or judge (with {ORIGINAL_KEY}), got {other}"
             )))
         }
     };
@@ -747,6 +781,15 @@ mod tests {
 
     #[test]
     fn bad_style_or_history_is_invalid_input() {
+        assert_eq!(
+            build_prompt(&req(Some("judge"), None)).unwrap_err().code(),
+            "INVALID_INPUT",
+            "nothing to compare with"
+        );
+        let r = with(req(Some("judge"), None), ORIGINAL_KEY, "Dana approves it.");
+        let p = build_prompt(&r).unwrap();
+        assert!(p.contains("ORIGINAL:\n<<<\nDana approves it.\n>>>\nREWRITE:\n<<<\n"));
+        assert!(p.contains("[{\"kind\": \"contradiction|dropped|invented\""));
         assert_eq!(
             build_prompt(&req(Some("poem"), None)).unwrap_err().code(),
             "INVALID_INPUT"

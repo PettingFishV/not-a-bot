@@ -7,6 +7,7 @@ pub mod engine;
 pub mod error;
 pub mod facts;
 pub mod http;
+pub mod judge;
 pub mod keys;
 pub mod lang;
 pub mod lint;

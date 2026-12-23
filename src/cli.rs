@@ -167,17 +167,18 @@ pub enum Command {
         request_id: Option<String>,
 
         /// Detector command: text on stdin, score 0-1 (higher = more AI-like) on
-        /// its last stdout line. Split into words, no shell.
+        /// its last stdout line. Split into words, no shell. Repeatable;
+        /// several detectors weigh the same in the choice.
         #[arg(long)]
-        scorer: Option<String>,
+        scorer: Vec<String>,
 
-        /// Run the chain N times (1-5) and keep the run with the most facts,
-        /// then the lowest score. Needs a scorer above 1.
+        /// Run the chain N times (1-5) and keep the run that passes the meaning
+        /// check, then the most facts, then the lowest score. Needs a scorer above 1.
         #[arg(long, value_parser = clap::value_parser!(u8).range(1..=5))]
         best_of: Option<u8>,
 
-        /// Climb the preset ladder (rewrite_ladder) until the score is at or
-        /// below this (0-1). Needs a scorer.
+        /// Climb the preset ladder (rewrite_ladder) until every detector scores
+        /// at or below this (0-1). Needs a scorer.
         #[arg(long)]
         target_score: Option<f64>,
 
