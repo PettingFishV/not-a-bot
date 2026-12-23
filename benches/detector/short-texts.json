@@ -1,0 +1,1062 @@
+{
+ "s00": {
+  "set": "tuning",
+  "source": {
+   "chars": 407,
+   "scores": {
+    "e5raid": 0.942,
+    "sa": 0.735,
+    "fakespot": 0.998,
+    "desklib": 0.999
+   },
+   "text": "Hi Priya, I hope you're doing well! I just wanted to reach out regarding the venue for the team lunch on 14 March. Unfortunately, the Harbour Room is no longer available, so I have tentatively booked Olive & Rye for 12:30 instead. It seats 18 people, which should comfortably cover everyone who has replied so far. Could you please confirm by Friday whether this works for you? Thanks so much for your help!"
+  },
+  "0.6.0 deepseek-v4-flash": {
+   "chars": 341,
+   "scores": {
+    "e5raid": 0.911,
+    "sa": 0.734,
+    "fakespot": 0.974,
+    "desklib": 0.99
+   },
+   "text": "I just wanted to reach out regarding the venue for the team lunch on 14 March. Unfortunately, the Harbour Room is no longer available, so I have tentatively booked Olive & Rye for 12:30 instead. It seats 18 people, which should comfortably cover everyone who has replied so far. Could you please confirm by Friday whether this works for you?"
+  },
+  "new deepseek-v4-flash": {
+   "chars": 264,
+   "scores": {
+    "e5raid": 0.864,
+    "sa": 0.067,
+    "fakespot": 0.982,
+    "desklib": 0.504
+   },
+   "text": "Hey Priya, just a quick heads-up on the team lunch for March 14, Harbour Room's gone, so I've tentatively booked Olive & Rye for 12:30 instead. It fits 18, so we should be good for everyone who's replied so far. Can you let me know by Friday if that works? Thanks!"
+  },
+  "0.6.0 gemma-4-31b": {
+   "chars": 308,
+   "scores": {
+    "e5raid": 0.917,
+    "sa": 0.694,
+    "fakespot": 0.625,
+    "desklib": 0.913
+   },
+   "text": "Hi Priya, a quick update on the team lunch for March 14. Unfortunately, the Harbour Room is no longer available, so I have tentatively booked Olive & Rye for 12:30 instead. It fits 18 people—plenty of room for everyone who's said they're coming. Could you please confirm by Friday whether this works for you?"
+  },
+  "new gemma-4-31b": {
+   "chars": 170,
+   "scores": {
+    "e5raid": 0.757,
+    "sa": 0.011,
+    "fakespot": 0.007,
+    "desklib": 0.075
+   },
+   "text": "March 14 lunch venue's changed. Harbour Room's out, so I've tentatively got Olive & Rye at 12:30. Seats 18, enough for everyone so far. Let me know by Friday if it works."
+  }
+ },
+ "s01": {
+  "set": "tuning",
+  "source": {
+   "chars": 417,
+   "scores": {
+    "e5raid": 0.899,
+    "sa": 0.723,
+    "fakespot": 0.993,
+    "desklib": 0.853
+   },
+   "text": "Quick update on the export bug: after a thorough investigation, I was able to identify the root cause. The job was timing out because the date filter was being ignored, meaning it attempted to load all 2.4 million rows. I've deployed a fix to staging, and exports now complete in roughly 40 seconds. It would be greatly appreciated if someone could verify it on their end before I ship to production tomorrow morning."
+  },
+  "0.6.0 deepseek-v4-flash": {
+   "chars": 376,
+   "scores": {
+    "e5raid": 0.782,
+    "sa": 0.134,
+    "fakespot": 0.173,
+    "desklib": 0.166
+   },
+   "text": "Quick update on the export bug: after digging all the way through it, I found the root cause. The job was timing out because the date filter got ignored, so it tried to pull all 2.4 million rows. I've put the fix up on staging, and exports now take about 40 seconds. Before I push it to prod tomorrow morning, it'd be great if someone could give it a quick check on their end."
+  },
+  "new deepseek-v4-flash": {
+   "chars": 310,
+   "scores": {
+    "e5raid": 0.838,
+    "sa": 0.205,
+    "fakespot": 0.111,
+    "desklib": 0.105
+   },
+   "text": "Quick update on the export bug: after digging in, I found the root cause. The job was timing out because the date filter got ignored, so it tried to load all 2.4 million rows. Fix is up on staging now, and exports take about 40 seconds. Could you verify it on your end? I plan to push to prod tomorrow morning."
+  },
+  "0.6.0 gemma-4-31b": {
+   "chars": 281,
+   "scores": {
+    "e5raid": 0.75,
+    "sa": 0.604,
+    "fakespot": 0.373,
+    "desklib": 0.186
+   },
+   "text": "Found the root cause for that export bug—the date filter was getting ignored, so the job tried to pull all 2.4 million rows and timed out. Fix is up on staging now, and exports are taking about 40 seconds. Could someone double-check it before I push to production tomorrow morning?"
+  },
+  "new gemma-4-31b": {
+   "chars": 252,
+   "scores": {
+    "e5raid": 0.857,
+    "sa": 0.044,
+    "fakespot": 0.119,
+    "desklib": 0.358
+   },
+   "text": "Update on the export bug: found the cause. Date filters weren't working, so it tried to pull all 2.4 million rows and timed out. Fix is on staging now; exports take about 40 seconds. Someone please check it before I push to production tomorrow morning."
+  }
+ },
+ "s02": {
+  "set": "tuning",
+  "source": {
+   "chars": 528,
+   "scores": {
+    "e5raid": 0.922,
+    "sa": 0.731,
+    "fakespot": 0.997,
+    "desklib": 1
+   },
+   "text": "Thank you for contacting us about your recent order #48213. We sincerely apologize for the inconvenience caused by the damaged kettle. We understand how frustrating this must be. A replacement has been dispatched today and should arrive within 3-5 business days. There is no need to return the damaged item; however, please ensure that you unplug it and do not use it, as the cracked base may pose a safety risk. If the replacement does not arrive by 9 June, please reply to this email and we will issue a full refund of $64.90."
+  },
+  "0.6.0 deepseek-v4-flash": {
+   "chars": 394,
+   "scores": {
+    "e5raid": 0.855,
+    "sa": 0.669,
+    "fakespot": 0.053,
+    "desklib": 0.509
+   },
+   "text": "Thank you for contacting us about your recent order #48213. A replacement has been dispatched today and should arrive within 3-5 business days. Since the base is cracked and that’s a safety hazard, please unplug the kettle and don’t use it anymore—and no need to send the damaged one back. If the replacement doesn’t show up by 9 June, just reply to this email and we’ll refund the full $64.90."
+  },
+  "new deepseek-v4-flash": {
+   "chars": 413,
+   "scores": {
+    "e5raid": 0.841,
+    "sa": 0.685,
+    "fakespot": 0.036,
+    "desklib": 0.396
+   },
+   "text": "Thanks for reaching out about order #48213. Sorry about the damaged kettle, we get how annoying that is. We sent the replacement out today; it should get to you in 3-5 business days. You don’t need to send the broken one back, but do unplug it and don’t use it, since the cracked base could be dangerous. If the replacement hasn’t shown up by June 9, just reply to this email and we’ll refund you the full $64.90."
+  },
+  "0.6.0 gemma-4-31b": {
+   "chars": 530,
+   "scores": {
+    "e5raid": 0.921,
+    "sa": 0.726,
+    "fakespot": 0.95,
+    "desklib": 0.961
+   },
+   "text": "Regarding order #48213, we sent out a replacement kettle today. A replacement has been dispatched today and should arrive within 3-5 business days. There is no need to return the damaged item; however, please ensure that you unplug it and do not use it, as the cracked base may pose a safety risk. Don't bother sending the broken one back, but please pull the plug and stop using it because that cracked base is dangerous. If the new one hasn't shown up by 9 June, just hit reply to this email and we'll give you your $64.90 back."
+  },
+  "new gemma-4-31b": {
+   "chars": 275,
+   "scores": {
+    "e5raid": 0.854,
+    "sa": 0.044,
+    "fakespot": 0.034,
+    "desklib": 0.342
+   },
+   "text": "Sent a new kettle today for order #48213. Should be there in 3-5 business days. Don't send the old one back, but unplug it and stop using it since the cracked base is dangerous. If the new one isn't here by June 9, reply to this email and we'll give you back the full $64.90."
+  }
+ },
+ "s03": {
+  "set": "tuning",
+  "source": {
+   "chars": 543,
+   "scores": {
+    "e5raid": 0.902,
+    "sa": 0.725,
+    "fakespot": 0.999,
+    "desklib": 1
+   },
+   "text": "Overall, this is a well-structured draft that effectively communicates the main argument. However, there are a couple of areas that could benefit from further refinement. The second section claims that churn fell by 12%, but the chart on page 4 shows 9%, so these figures need to be reconciled. Additionally, the conclusion introduces a new pricing idea that is not discussed anywhere else, which may confuse readers. I would recommend either removing it or moving it into section 3. Once the numbers are fixed, I would be happy to approve it."
+  },
+  "0.6.0 deepseek-v4-flash": {
+   "chars": 316,
+   "scores": {
+    "e5raid": 0.857,
+    "sa": 0.018,
+    "fakespot": 0.033,
+    "desklib": 0.548
+   },
+   "text": "Section two says churn dropped 12%, but the chart on page 4 shows 9%—so those numbers need to match up. Also, the conclusion throws in a pricing idea that never comes up anywhere else, which could throw readers off. I'd say either cut it or move it into section 3. Once the numbers are fixed, I'm good to approve it."
+  },
+  "new deepseek-v4-flash": {
+   "chars": 404,
+   "scores": {
+    "e5raid": 0.538,
+    "sa": 0.009,
+    "fakespot": 0.031,
+    "desklib": 0.339
+   },
+   "text": "The draft's solid overall, clear structure, argument comes across fine. Just a few spots to tighten. Section 2 says churn dropped 12%, but the chart on page 4 shows 9%, so those don't match; gotta fix that. Also, the conclusion suddenly brings up a pricing plan that never shows up earlier, readers'll get confused. Better to cut it or move it to section 3. Once the numbers line up, I'm good to approve."
+  },
+  "0.6.0 gemma-4-31b": {
+   "chars": 426,
+   "scores": {
+    "e5raid": 0.88,
+    "sa": 0.654,
+    "fakespot": 0.875,
+    "desklib": 0.916
+   },
+   "text": "The draft's laid out well and the point comes across. The second section claims that churn fell by 12%, but the chart on page 4 shows 9%, so these figures need to be reconciled. Additionally, the conclusion introduces a new pricing idea that is not discussed anywhere else, which may confuse readers. I would recommend either removing it or moving it into section 3. I would be happy to approve it once the numbers are sorted."
+  },
+  "new gemma-4-31b": {
+   "chars": 310,
+   "scores": {
+    "e5raid": 0.704,
+    "sa": 0.007,
+    "fakespot": 0.007,
+    "desklib": 0.124
+   },
+   "text": "Draft's good and the point's clear. Just 2 fixes: section 2 says churn dropped 12%, but the chart on page 4 says 9%, so make those match. Also, that pricing idea in the conclusion comes out of nowhere and might confuse people, cut it or move it to section 3. Fix the numbers and I would be happy to approve it."
+  }
+ },
+ "s04": {
+  "set": "tuning",
+  "source": {
+   "chars": 370,
+   "scores": {
+    "e5raid": 0.939,
+    "sa": 0.733,
+    "fakespot": 0.998,
+    "desklib": 1
+   },
+   "text": "Hey team, just a friendly reminder that the office Wi-Fi will be undergoing scheduled maintenance this Thursday from 6pm to 9pm. During this window, both the guest and staff networks will be unavailable. If you plan on working late, please make sure to download any files you need in advance or use your phone's hotspot. Thank you for your understanding and cooperation!"
+  },
+  "0.6.0 deepseek-v4-flash": {
+   "chars": 308,
+   "scores": {
+    "e5raid": 0.931,
+    "sa": 0.703,
+    "fakespot": 0.84,
+    "desklib": 0.964
+   },
+   "text": "Hey all, quick heads-up: this Thursday, 6 to 9 PM, the office Wi-Fi's going down for routine maintenance. Both the guest and staff networks will be out during that window. If you're planning to stay late, grab any files you need beforehand, or just tether to your phone's hotspot. Thanks for rolling with it!"
+  },
+  "new deepseek-v4-flash": {
+   "chars": 267,
+   "scores": {
+    "e5raid": 0.92,
+    "sa": 0.712,
+    "fakespot": 0.802,
+    "desklib": 0.968
+   },
+   "text": "Hey team, quick heads-up: the office Wi-Fi's going down this Thursday, 6pm to 9pm, for maintenance. Both the guest and staff networks will be out. If you're staying late, grab any files you need beforehand or just use your phone's hotspot. Thanks for rolling with it!"
+  },
+  "0.6.0 gemma-4-31b": {
+   "chars": 255,
+   "scores": {
+    "e5raid": 0.927,
+    "sa": 0.648,
+    "fakespot": 0.106,
+    "desklib": 0.972
+   },
+   "text": "Hey team, office Wi-Fi's getting some scheduled maintenance this Thursday from 6pm to 9pm. Both the guest and staff networks will be down. If you're sticking around late, please make sure to download any files you need in advance or just use your hotspot."
+  },
+  "new gemma-4-31b": {
+   "chars": 157,
+   "scores": {
+    "e5raid": 0.907,
+    "sa": 0.642,
+    "fakespot": 0.052,
+    "desklib": 0.663
+   },
+   "text": "Hey, office Wi-Fi's down for maintenance this Thursday, 6pm to 9pm. Both networks will be out. Grab your files early or use a hotspot if you're staying late."
+  }
+ },
+ "s05": {
+  "set": "tuning",
+  "source": {
+   "chars": 457,
+   "scores": {
+    "e5raid": 0.905,
+    "sa": 0.722,
+    "fakespot": 0.979,
+    "desklib": 0.997
+   },
+   "text": "I wanted to follow up on our conversation about the storage unit. After careful consideration, I have decided not to renew the lease when it ends on 31 August. The monthly cost has increased from $180 to $235, and we are only utilizing about half of the space. Tomasz has kindly offered to store the camera gear in his garage, while the remaining furniture can be sold or donated. Please let me know by 15 August if there is anything you would like to keep."
+  },
+  "0.6.0 deepseek-v4-flash": {
+   "chars": 433,
+   "scores": {
+    "e5raid": 0.902,
+    "sa": 0.702,
+    "fakespot": 0.124,
+    "desklib": 0.389
+   },
+   "text": "I wanted to follow up on our conversation about the storage unit. After careful consideration, I have decided not to renew the lease when it ends on 31 August. The monthly cost has increased from $180 to $235, and we are only utilizing about half of the space. Tomasz’s offered to keep the camera gear in his garage, and the rest of the furniture we can sell or donate. If there’s anything you want to keep, let me know by 15 August."
+  },
+  "new deepseek-v4-flash": {
+   "chars": 427,
+   "scores": {
+    "e5raid": 0.911,
+    "sa": 0.654,
+    "fakespot": 0.615,
+    "desklib": 0.935
+   },
+   "text": "I wanted to follow up on our conversation about the storage unit. After careful consideration, I have decided not to renew the lease when it ends on August 31. The monthly cost has increased from $180 to $235, and we are only using about half of the space. Tomasz said he'd keep the camera gear in his garage, and the rest of the furniture can go, sold or donated. Let me know by August 15 if there's anything you want to keep."
+  },
+  "0.6.0 gemma-4-31b": {
+   "chars": 441,
+   "scores": {
+    "e5raid": 0.908,
+    "sa": 0.699,
+    "fakespot": 0.833,
+    "desklib": 0.982
+   },
+   "text": "I wanted to follow up on our conversation about the storage unit. After careful consideration, I have decided not to renew the lease when it ends on 31 August. The monthly cost has increased from $180 to $235, and we are only utilizing about half of the space. Tomasz is happy to keep the camera gear in his garage, so the rest of the furniture will be sold off or donated. Let me know by 15 August if there's anything you want to hang onto."
+  },
+  "new gemma-4-31b": {
+   "chars": 277,
+   "scores": {
+    "e5raid": 0.86,
+    "sa": 0.075,
+    "fakespot": 0.049,
+    "desklib": 0.904
+   },
+   "text": "I'm not renewing the storage unit after August 31. Rent jumped from $180 to $235 and we're only using half the space. Tomasz offered to store the camera gear in his garage; the rest can be sold or donate the rest of the furniture. Let me know by August 15 if you want anything."
+  }
+ },
+ "s06": {
+  "set": "tuning",
+  "source": {
+   "chars": 530,
+   "scores": {
+    "e5raid": 0.88,
+    "sa": 0.727,
+    "fakespot": 0.998,
+    "desklib": 0.999
+   },
+   "text": "Thank you for reporting this issue. I have reproduced the crash on version 3.2.1 when a file name contains an emoji. The root cause appears to be the thumbnail cache, which assumes that all names are plain ASCII. As a temporary workaround, you can disable thumbnails under Settings > Files. A permanent fix is planned for 3.2.2, although I cannot guarantee a specific release date at this stage. In the meantime, it would be helpful if you could share your operating system version, as I have only been able to test on Windows 11."
+  },
+  "0.6.0 deepseek-v4-flash": {
+   "chars": 466,
+   "scores": {
+    "e5raid": 0.905,
+    "sa": 0.721,
+    "fakespot": 0.996,
+    "desklib": 0.936
+   },
+   "text": "Thanks for flagging this. I managed to reproduce the crash on 3.2.1, and it happens when a file name has an emoji in it. The root cause is the thumbnail cache—it assumes every file name is plain ASCII. For now, you can work around it by turning off thumbnails under Settings > Files. We've got a fix planned for 3.2.2, though I can't promise an exact release date yet. Also, if you could share your OS version, that'd help—I've only tested this on Windows 11 so far."
+  },
+  "new deepseek-v4-flash": {
+   "chars": 360,
+   "scores": {
+    "e5raid": 0.748,
+    "sa": 0.014,
+    "fakespot": 0.33,
+    "desklib": 0.848
+   },
+   "text": "I've got the crash to happen too on 3.2.1 when a file name has an emoji in it. Looks like the thumbnail cache assumes names are all plain ASCII. Quick fix for now: turn off thumbnails under Settings > Files. We're planning a permanent fix for 3.2.2, but no set date yet. If you could tell me your OS version, that'd help, I've only tested on Windows 11 so far."
+  },
+  "0.6.0 gemma-4-31b": {
+   "chars": 341,
+   "scores": {
+    "e5raid": 0.801,
+    "sa": 0.588,
+    "fakespot": 0.096,
+    "desklib": 0.411
+   },
+   "text": "I hit that crash in 3.2.1—happens when there's an emoji in the filename. Turns out the thumbnail cache just expects plain ASCII.\n\nJust toggle off thumbnails under Settings > Files for now to get around it. It'll be fixed in 3.2.2, though I've got no set date for that yet.\n\nI've only tried this on Windows 11 so far. What OS are you running?"
+  },
+  "new gemma-4-31b": {
+   "chars": 226,
+   "scores": {
+    "e5raid": 0.818,
+    "sa": 0.01,
+    "fakespot": 0.019,
+    "desklib": 0.189
+   },
+   "text": "Got the crash on 3.2.1. Thumbnail cache thinks everything's ASCII when filenames have emojis.\n\nTurn off thumbnails in Settings > Files for now. 3.2.2'll fix it, but no date yet.\n\nI've only tried Windows 11. What OS are you on?"
+  }
+ },
+ "s07": {
+  "set": "report",
+  "source": {
+   "chars": 462,
+   "scores": {
+    "e5raid": 0.85,
+    "sa": 0.73,
+    "fakespot": 0.987,
+    "desklib": 0.954
+   },
+   "text": "Hi Marcus, thank you for sending through the quote. The overall price of $4,850 is slightly higher than we had anticipated, primarily because of the scaffolding cost. Would it be possible to remove the scaffolding if we only paint the ground floor this year? We would also like to request that work begins no earlier than 3 November, as we will be travelling until then. We look forward to hearing from you and hope we can find a mutually beneficial arrangement."
+  },
+  "0.6.0 deepseek-v4-flash": {
+   "chars": 401,
+   "scores": {
+    "e5raid": 0.864,
+    "sa": 0.34,
+    "fakespot": 0.869,
+    "desklib": 0.177
+   },
+   "text": "Marcus, got your quote. The $4,850 total runs a bit higher than we'd expected, and the scaffolding's the big chunk of that. Would it be possible to remove the scaffolding if we only paint the ground floor this year? Also, we'd want work to start no earlier than November 3rd, since we're both away until then. Let us know what you can tweak—we're hoping to land on something that works for both sides."
+  },
+  "new deepseek-v4-flash": {
+   "chars": 331,
+   "scores": {
+    "e5raid": 0.884,
+    "sa": 0.036,
+    "fakespot": 0.844,
+    "desklib": 0.132
+   },
+   "text": "Marcus, thanks for the quote. The $4,850 total runs a bit higher than we figured, and it's mostly the scaffolding. If we just paint the ground floor this year, could we drop that cost? Also, we'd want work to start no earlier than November 3, since we're away until then. Hope we can work something out, let us know what you think."
+  },
+  "0.6.0 gemma-4-31b": {
+   "chars": 259,
+   "scores": {
+    "e5raid": 0.87,
+    "sa": 0.029,
+    "fakespot": 0.038,
+    "desklib": 0.086
+   },
+   "text": "Hi Marcus, got the quote. $4,850 is a bit more than we thought, mostly because of that scaffolding cost. Could we just scrap the scaffolding if we only do the ground floor this year? Also, we're away on a trip, so don't start until no earlier than 3 November."
+  },
+  "new gemma-4-31b": {
+   "chars": 188,
+   "scores": {
+    "e5raid": 0.776,
+    "sa": 0.017,
+    "fakespot": 0.039,
+    "desklib": 0.22
+   },
+   "text": "Marcus,\n\n$4,850's a bit much, mostly because of the scaffolding. Can we scrap that if we just do the ground floor this year? Also, don't start until no earlier than November 3, we're away."
+  }
+ },
+ "s08": {
+  "set": "report",
+  "source": {
+   "chars": 363,
+   "scores": {
+    "e5raid": 0.873,
+    "sa": 0.706,
+    "fakespot": 0.273,
+    "desklib": 0.827
+   },
+   "text": "Just a heads-up that I'll be out of office on Monday for a medical appointment. In my absence, Lena will be handling any urgent support tickets, and she has access to everything she needs. The Q2 report is already complete and has been shared in the finance folder. I'll be back online on Tuesday morning and will respond to any outstanding messages at that time."
+  },
+  "0.6.0 deepseek-v4-flash": {
+   "chars": 326,
+   "scores": {
+    "e5raid": 0.765,
+    "sa": 0.618,
+    "fakespot": 0.207,
+    "desklib": 0.195
+   },
+   "text": "I'm taking Monday off for a doctor's appointment, so I won't be in the office. If anything urgent comes up with tickets, Lena's got it covered—she has full access to everything she needs. The Q2 report's done and sitting in the finance folder. I'll be back Tuesday morning and will catch up on any messages that piled up then."
+  },
+  "new deepseek-v4-flash": {
+   "chars": 233,
+   "scores": {
+    "e5raid": 0.687,
+    "sa": 0.014,
+    "fakespot": 0.006,
+    "desklib": 0.203
+   },
+   "text": "Heads up: I'm out Monday for a doctor's appointment. Lena's covering urgent support tickets, she's got everything she needs. The Q2 report's done and in the finance folder. I'm back Tuesday morning and will catch up on messages then."
+  },
+  "0.6.0 gemma-4-31b": {
+   "chars": 263,
+   "scores": {
+    "e5raid": 0.787,
+    "sa": 0.011,
+    "fakespot": 0.033,
+    "desklib": 0.182
+   },
+   "text": "Just a heads-up I'm off Monday for a doctor's appointment. Lena's covering any urgent support tickets—she's already got all the access she needs. Q2 report is done and sitting in the finance folder. I'll be back Tuesday morning to catch up on everything I missed."
+  },
+  "new gemma-4-31b": {
+   "chars": 182,
+   "scores": {
+    "e5raid": 0.65,
+    "sa": 0.008,
+    "fakespot": 0.002,
+    "desklib": 0.212
+   },
+   "text": "Out Monday for a doctor's visit. Lena's got the permissions to cover urgent support tickets. Q2 report's done and in the finance folder. Back Tuesday morning to catch up on messages."
+  }
+ },
+ "s09": {
+  "set": "report",
+  "source": {
+   "chars": 528,
+   "scores": {
+    "e5raid": 0.764,
+    "sa": 0.682,
+    "fakespot": 0.746,
+    "desklib": 0.993
+   },
+   "text": "I have reviewed the pull request, and overall the changes look solid. That said, there is one blocking issue that must be addressed before merging: the retry loop has no upper limit, so a permanently failing request would run forever. I would suggest capping it at 5 attempts. As a minor point, the function name `doStuff` is not particularly descriptive, and renaming it would improve readability. However, this is entirely optional. The test coverage is excellent, and I particularly appreciate the edge cases for empty input."
+  },
+  "0.6.0 deepseek-v4-flash": {
+   "chars": 434,
+   "scores": {
+    "e5raid": 0.759,
+    "sa": 0.682,
+    "fakespot": 0.637,
+    "desklib": 0.986
+   },
+   "text": "I looked through the pull request, and the changes are solid overall. That said, there is one blocking issue that must be addressed before merging: the retry loop has no upper limit, so a permanently failing request would run forever. I would suggest capping it at 5 attempts. As a minor point, the function name `doStuff` is not particularly descriptive, and renaming it would improve readability. However, this is entirely optional."
+  },
+  "new deepseek-v4-flash": {
+   "chars": 343,
+   "scores": {
+    "e5raid": 0.382,
+    "sa": 0.018,
+    "fakespot": 0.01,
+    "desklib": 0.157
+   },
+   "text": "Reviewed the pull request, the changes look solid overall. One blocker before merging: the retry loop has no cap, so a request that never succeeds will just run forever. Cap it at 5 tries. Minor thing: `doStuff` isn't a great name, renaming would help readability, but it's optional. Tests are solid, especially the edge cases for empty input."
+  },
+  "0.6.0 gemma-4-31b": {
+   "chars": 448,
+   "scores": {
+    "e5raid": 0.756,
+    "sa": 0.101,
+    "fakespot": 0.339,
+    "desklib": 0.809
+   },
+   "text": "Looked over the PR, and it's mostly fine.\n\nOne blocking issue that must be addressed before merging: the retry loop doesn't have a limit, so a request that keeps failing will just run forever. I suggest capping it at 5 attempts. As a minor point, the function name `doStuff` is not particularly descriptive, and renaming it would improve readability. However, this is entirely optional. Tests are great, especially those edge cases for empty input."
+  },
+  "new gemma-4-31b": {
+   "chars": 384,
+   "scores": {
+    "e5raid": 0.744,
+    "sa": 0.448,
+    "fakespot": 0.076,
+    "desklib": 0.719
+   },
+   "text": "I have reviewed the pull request, and overall the changes look solid. That said, there is one blocking issue that must be addressed before merging: the retry loop has no upper limit, so a permanently failing request would run forever. I suggest capping it at 5.\n\n`doStuff` is a vague name, maybe rename it so it's clearer? Up to you. Tests are great, especially the empty input cases."
+  }
+ },
+ "s10": {
+  "set": "report",
+  "source": {
+   "chars": 495,
+   "scores": {
+    "e5raid": 0.907,
+    "sa": 0.726,
+    "fakespot": 0.954,
+    "desklib": 0.999
+   },
+   "text": "Dear Mr. Okafor, we are writing to inform you that your appointment with Dr. Lindqvist on 22 May at 10:15 has been rescheduled due to unforeseen circumstances. Your new appointment is on 29 May at 14:00 at the same clinic. Please remember to bring your referral letter and a list of any medications you are currently taking. It is also important that you do not eat for 8 hours beforehand. If this time is not suitable, please call us on 555 0142 at least 48 hours in advance to avoid a $40 fee."
+  },
+  "0.6.0 deepseek-v4-flash": {
+   "chars": 473,
+   "scores": {
+    "e5raid": 0.92,
+    "sa": 0.535,
+    "fakespot": 0.049,
+    "desklib": 0.874
+   },
+   "text": "Mr. Okafor, we’re writing to let you know that your appointment with Dr. Lindqvist, originally set for 22 May at 10:15, has been moved due to something that came up. The new time is 29 May at 14:00, same clinic as before. Please bring your referral letter and a list of any medications you’re currently on. It is also important that you do not eat for 8 hours beforehand. If that time doesn’t work for you, call us on 555 0142 at least 48 hours ahead, or there’s a $40 fee."
+  },
+  "new deepseek-v4-flash": {
+   "chars": 327,
+   "scores": {
+    "e5raid": 0.871,
+    "sa": 0.024,
+    "fakespot": 0.084,
+    "desklib": 0.778
+   },
+   "text": "Mr. Okafor, your appointment with Dr. Lindqvist has been moved. It was set for May 22 at 10:15, but now it's on May 29 at 14:00, same clinic. Bring your referral letter and a list of meds you're taking. Don't eat for 8 hours before. If the new time doesn't work, call 555 0142 at least 48 hours ahead, or you'll be charged $40."
+  },
+  "0.6.0 gemma-4-31b": {
+   "chars": 330,
+   "scores": {
+    "e5raid": 0.815,
+    "sa": 0.013,
+    "fakespot": 0.005,
+    "desklib": 0.271
+   },
+   "text": "Mr. Okafor, your 22 May 10:15 slot with Dr. Lindqvist has moved. Now it's 29 May at 14:00, same clinic. Grab your referral letter and a list of whatever meds you're on. Also, don't eat for 8 hours before you come in. If that doesn't work for you, give us a ring at 555 0142 at least 48 hours early or you'll be hit with a $40 fee."
+  },
+  "new gemma-4-31b": {
+   "chars": 262,
+   "scores": {
+    "e5raid": 0.822,
+    "sa": 0.007,
+    "fakespot": 0.002,
+    "desklib": 0.354
+   },
+   "text": "Mr. Okafor, your May 22 10:15 slot with Dr. Lindqvist changed. Now it's May 29 at 14:00, same clinic.\n\nBring your referral letter and a list of meds. No eating 8 hours before.\n\nCall 555 0142 at least 48 hours early if that doesn't work, or you'll be charged $40."
+  }
+ },
+ "s11": {
+  "set": "report",
+  "source": {
+   "chars": 479,
+   "scores": {
+    "e5raid": 0.795,
+    "sa": 0.729,
+    "fakespot": 0.999,
+    "desklib": 0.991
+   },
+   "text": "After testing both options over the past two weeks, I believe that we should proceed with Falcon rather than Heron. Falcon completed the nightly import in 22 minutes, compared to 51 minutes for Heron, and it required significantly less configuration. While Heron does offer a more polished dashboard, this is not something our team would use on a daily basis. It is worth noting that Falcon costs $30 more per month, and I have not yet tested either tool with more than 50 users."
+  },
+  "0.6.0 deepseek-v4-flash": {
+   "chars": 522,
+   "scores": {
+    "e5raid": 0.671,
+    "sa": 0.729,
+    "fakespot": 0.993,
+    "desklib": 0.995
+   },
+   "text": "After testing both options over the past two weeks, I believe that we should proceed with Falcon rather than Heron. Falcon completed the nightly import in 22 minutes, compared to 51 minutes for Heron, and it required significantly less configuration. While Heron does offer a more polished dashboard, this is not something our team would use on a daily basis. Heron's dashboard is nicer, sure, but our team won't use it day to day. Falcon costs $30 more a month, and I haven't tried either one with more than 50 users yet."
+  },
+  "new deepseek-v4-flash": {
+   "chars": 322,
+   "scores": {
+    "e5raid": 0.577,
+    "sa": 0.039,
+    "fakespot": 0.011,
+    "desklib": 0.201
+   },
+   "text": "We tested both over 2 weeks, and I think we should go with Falcon, not Heron. Falcon finished the nightly import in 22 minutes; Heron took 51. It also needed a lot less setup. Heron’s dashboard is nicer, sure, but we won’t use it daily. Falcon costs $30 more a month, and I haven’t tried either one with over 50 users yet."
+  },
+  "0.6.0 gemma-4-31b": {
+   "chars": 614,
+   "scores": {
+    "e5raid": 0.682,
+    "sa": 0.714,
+    "fakespot": 0.652,
+    "desklib": 0.918
+   },
+   "text": "After testing both options over the past two weeks, I believe that we should proceed with Falcon rather than Heron. Falcon completed the nightly import in 22 minutes, compared to 51 minutes for Heron, and it required significantly less configuration. While Heron does offer a more polished dashboard, this is not something our team would use on a daily basis. It knocks out the nightly import in 22 minutes—Heron takes 51—and it was way easier to set up. Heron's dashboard looks nicer, but the team wouldn't really use it every day. Falcon is $30 more a month. Haven't tried either one with more than 50 users yet."
+  },
+  "new gemma-4-31b": {
+   "chars": 237,
+   "scores": {
+    "e5raid": 0.695,
+    "sa": 0.008,
+    "fakespot": 0.003,
+    "desklib": 0.16
+   },
+   "text": "2 weeks of testing, go with Falcon. Nightly imports take 22 minutes, Heron takes 51, and Falcon's way easier to set up. Heron has a better dashboard, but we won't really use it. Falcon's $30 more a month. Only tested with up to 50 users."
+  }
+ },
+ "s12": {
+  "set": "report",
+  "source": {
+   "chars": 497,
+   "scores": {
+    "e5raid": 0.943,
+    "sa": 0.723,
+    "fakespot": 1,
+    "desklib": 0.936
+   },
+   "text": "Congratulations on completing your first month with us! I wanted to take a moment to share some feedback. Your ticket responses have been clear and consistently on time, which has made a real difference to the team. One area for improvement would be to escalate billing disputes sooner; two cases last week sat for three days before Dana saw them. Going forward, please escalate any dispute over $200 on the same day. Let's schedule a catch-up next Wednesday to discuss how things are progressing."
+  },
+  "0.6.0 deepseek-v4-flash": {
+   "chars": 408,
+   "scores": {
+    "e5raid": 0.936,
+    "sa": 0.673,
+    "fakespot": 0.636,
+    "desklib": 0.454
+   },
+   "text": "Congrats on wrapping up your first month! Here’s some feedback: your ticket replies have been clear and on time, which has really helped the team. One thing to work on is escalating billing disputes sooner—last week two cases sat for three days before Dana saw them. Going forward, any dispute over $200, please escalate it the same day. Let’s set up a time next Wednesday to chat about how things are going."
+  },
+  "new deepseek-v4-flash": {
+   "chars": 397,
+   "scores": {
+    "e5raid": 0.895,
+    "sa": 0.64,
+    "fakespot": 0.081,
+    "desklib": 0.089
+   },
+   "text": "Congrats on wrapping up your first month! Your ticket replies have been clear and on time, and that’s made a real difference for the team. One thing to tighten up: escalate billing disputes faster. Last week, 2 cases sat for 3 days before Dana picked them up. From now on, any dispute over $200 gets escalated the same day. Let’s set up a quick catch-up next Wednesday to see how things are going."
+  },
+  "0.6.0 gemma-4-31b": {
+   "chars": 371,
+   "scores": {
+    "e5raid": 0.785,
+    "sa": 0.038,
+    "fakespot": 0.119,
+    "desklib": 0.25
+   },
+   "text": "You've hit the one-month mark. Your ticket replies are clear and always on time, which has really helped the team out. I'd say try to flag billing disputes sooner; last week two cases just sat there for three days before Dana spotted them. From now on, just kick any dispute over $200 up the chain on the same day. Let's catch up next Wednesday to see how it's all going."
+  },
+  "new gemma-4-31b": {
+   "chars": 277,
+   "scores": {
+    "e5raid": 0.718,
+    "sa": 0.006,
+    "fakespot": 0.03,
+    "desklib": 0.098
+   },
+   "text": "1 month in. Your ticket replies are clear and on time, which helps a lot. But move billing disputes up faster, 2 sat for 3 days last week before Dana saw 'em. From now on, any dispute over $200 needs to be escalated the same day. Let's chat next Wednesday about how it's going."
+  }
+ },
+ "s13": {
+  "set": "report",
+  "source": {
+   "chars": 472,
+   "scores": {
+    "e5raid": 0.936,
+    "sa": 0.734,
+    "fakespot": 0.987,
+    "desklib": 0.999
+   },
+   "text": "Hi everyone, I'm reaching out because we still need two volunteers for the school fair on Saturday, 20 September. The shift runs from 9am to 1pm and primarily involves setting up tables and selling drink tickets. No prior experience is required, but volunteers must be over 18 and need to sign the safety form by Wednesday. Lunch will be provided for all helpers. If you're interested, please message Aroha directly. Your support truly makes a difference to our community!"
+  },
+  "0.6.0 deepseek-v4-flash": {
+   "chars": 310,
+   "scores": {
+    "e5raid": 0.837,
+    "sa": 0.067,
+    "fakespot": 0.027,
+    "desklib": 0.961
+   },
+   "text": "The school fair still needs two more volunteers, Saturday 20 September, 9am to 1pm—mainly setting up tables and selling drink tickets. No experience needed, but you've gotta be over 18 and sign the safety form by Wednesday. Lunch is on us for everyone who helps out. Just message Aroha directly if you're keen."
+  },
+  "new deepseek-v4-flash": {
+   "chars": 332,
+   "scores": {
+    "e5raid": 0.871,
+    "sa": 0.04,
+    "fakespot": 0.018,
+    "desklib": 0.777
+   },
+   "text": "Hi all, the school fair is on Saturday, September 20, and we still need 2 volunteers. The shift's 9am to 1pm, mostly setting up tables and selling drink tickets. No experience needed, but you've got to be over 18 and sign the safety form by Wednesday. Lunch is on us for everyone who helps. Just message Aroha directly if you're in."
+  },
+  "0.6.0 gemma-4-31b": {
+   "chars": 292,
+   "scores": {
+    "e5raid": 0.894,
+    "sa": 0.084,
+    "fakespot": 0.025,
+    "desklib": 0.298
+   },
+   "text": "We're still looking for two more volunteers for the school fair on Saturday, September 20. It's from 9am to 1pm—mostly just sorting out tables and selling drink tickets. You've gotta be 18+ and get that safety form signed by Wednesday. Lunch is on us. Shoot a message to Aroha if you're keen."
+  },
+  "new gemma-4-31b": {
+   "chars": 264,
+   "scores": {
+    "e5raid": 0.852,
+    "sa": 0.02,
+    "fakespot": 0.007,
+    "desklib": 0.445
+   },
+   "text": "Still need 2 volunteers for the school fair on Saturday, September 20. 9am to 1pm, mostly setting up tables and selling drink tickets. No experience needed, but you've got to be 18+ and sign the safety form by Wednesday. Lunch is on us. Message Aroha if you're in."
+  }
+ },
+ "s14": {
+  "set": "new",
+  "source": {
+   "chars": 474,
+   "scores": {
+    "e5raid": 0.912,
+    "sa": 0.728,
+    "fakespot": 0.999,
+    "desklib": 1
+   },
+   "text": "Dear Ms. Halvorsen, I hope this message finds you well. I am writing to let you know that your library card will expire on 12 February. To renew it, please visit the front desk with a valid photo ID and proof of address. Renewal is free of charge for residents, while non-residents are required to pay an annual fee of $35. Please note that any holds you have placed will be cancelled if the card is not renewed in time. Thank you for being a valued member of our community!"
+  },
+  "0.6.0 deepseek-v4-flash": {
+   "chars": 360,
+   "scores": {
+    "e5raid": 0.883,
+    "sa": 0.723,
+    "fakespot": 0.989,
+    "desklib": 0.986
+   },
+   "text": "Dear Ms. Halvorsen, your library card expires on February 12. Bring a valid photo ID and proof of address to the front desk to renew it. Renewal is free of charge for residents, while non-residents are required to pay an annual fee of $35. If you don't renew in time, any books you've put on hold will be cancelled. Thanks for sticking with us all these years."
+  },
+  "new deepseek-v4-flash": {
+   "chars": 291,
+   "scores": {
+    "e5raid": 0.881,
+    "sa": 0.728,
+    "fakespot": 0.941,
+    "desklib": 0.901
+   },
+   "text": "Ms. Halvorsen, your library card expires on February 12. To renew, bring a photo ID and proof of address to the front desk. Renewal is free of charge for residents, while non-residents are required to pay an annual fee of $35. If you don't renew in time, any holds you have will be canceled."
+  },
+  "0.6.0 gemma-4-31b": {
+   "chars": 328,
+   "scores": {
+    "e5raid": 0.888,
+    "sa": 0.685,
+    "fakespot": 0.563,
+    "desklib": 0.262
+   },
+   "text": "Ms. Halvorsen, your library card runs out on 12 February. Just swing by the front desk with a photo ID and something that proves where you live to get it sorted via Renewal. Renewal is free of charge for residents, while non-residents are required to pay an annual fee of $35. Your holds'll be tossed if you don't renew in time."
+  },
+  "new gemma-4-31b": {
+   "chars": 327,
+   "scores": {
+    "e5raid": 0.881,
+    "sa": 0.725,
+    "fakespot": 0.918,
+    "desklib": 0.623
+   },
+   "text": "Ms. Halvorsen, your library card expires February 12. Swing by the front desk with a photo ID and proof of address to renew it. Renewal is free of charge for residents, while non-residents are required to pay an annual fee of $35. Please note that any holds you have placed will be cancelled if the card is not renewed in time."
+  }
+ },
+ "s15": {
+  "set": "new",
+  "source": {
+   "chars": 460,
+   "scores": {
+    "e5raid": 0.891,
+    "sa": 0.72,
+    "fakespot": 0.977,
+    "desklib": 0.999
+   },
+   "text": "I wanted to provide a brief update regarding the database migration. The first phase was successfully completed last night, and 14 of the 20 tables have now been moved to the new cluster. We did encounter one minor issue: the orders table took 3 hours instead of the expected 45 minutes due to a missing index. The remaining 6 tables will be migrated on Thursday night. Please avoid running any large reports after 8pm that evening, as they may be interrupted."
+  },
+  "0.6.0 deepseek-v4-flash": {
+   "chars": 356,
+   "scores": {
+    "e5raid": 0.733,
+    "sa": 0.201,
+    "fakespot": 0.075,
+    "desklib": 0.834
+   },
+   "text": "The first 14 of the 20 tables of the database migration went through fine last night. The remaining 6 tables will be migrated on Thursday night. We did hit one snag: the orders table took 3 hours instead of the 45 minutes we'd planned, all because of a missing index. Just a heads-up—don't run any big reports after 8pm Thursday, or they might get cut off."
+  },
+  "new deepseek-v4-flash": {
+   "chars": 348,
+   "scores": {
+    "e5raid": 0.736,
+    "sa": 0.015,
+    "fakespot": 0.009,
+    "desklib": 0.15
+   },
+   "text": "Quick update on the database migration. First phase wrapped up last night, and 14 of the 20 tables are now on the new cluster. One hiccup: the orders table took 3 hours instead of the 45 minutes we planned, because it was missing an index. The last 6 tables move Thursday night. After 8pm that evening, skip any big reports, they might get cut off."
+  },
+  "0.6.0 gemma-4-31b": {
+   "chars": 346,
+   "scores": {
+    "e5raid": 0.775,
+    "sa": 0.072,
+    "fakespot": 0.026,
+    "desklib": 0.11
+   },
+   "text": "Quick update on the database migration. Phase one wrapped up last night, and 14 out of 20 tables are over on the new cluster. We hit a snag with the orders table—it took 3 hours instead of 45 minutes because an index was missing. The last 6 tables go over Thursday night. Don't run any big reports after 8pm that night, or they might get cut off."
+  },
+  "new gemma-4-31b": {
+   "chars": 268,
+   "scores": {
+    "e5raid": 0.542,
+    "sa": 0.005,
+    "fakespot": 0.001,
+    "desklib": 0.046
+   },
+   "text": "Phase one of the migration wrapped last night, 14 of the 20 tables are on the new cluster. The orders table took 3 hours instead of 45 minutes because an index was missing. The last 6 tables move Thursday night. Don't run big reports after 8pm then or they'll cut out."
+  }
+ },
+ "s16": {
+  "set": "new",
+  "source": {
+   "chars": 466,
+   "scores": {
+    "e5raid": 0.939,
+    "sa": 0.739,
+    "fakespot": 0.998,
+    "desklib": 1
+   },
+   "text": "Hi Jonas, thank you for your interest in renting the cabin. Unfortunately, the weekend of 5 July is already booked; however, the following weekend is currently available at $210 per night, with a minimum stay of two nights. Pets are welcome, although we do charge a one-time cleaning fee of $40. If you would like to proceed, a deposit of 30% is required within 7 days to secure your reservation. Please don't hesitate to reach out if you have any further questions!"
+  },
+  "0.6.0 deepseek-v4-flash": {
+   "chars": 362,
+   "scores": {
+    "e5raid": 0.866,
+    "sa": 0.569,
+    "fakespot": 0.688,
+    "desklib": 0.996
+   },
+   "text": "Hey Jonas, thanks for reaching out about renting the cabin. That weekend of July 5th is already booked up, but the one right after it is still open—$210 a night, with a two-night minimum. Pets are fine, though there's a one-time $40 cleaning fee. If you wanna go ahead, we'd need a 30% deposit within 7 days to hold the spot. Any questions, just give me a shout."
+  },
+  "new deepseek-v4-flash": {
+   "chars": 310,
+   "scores": {
+    "e5raid": 0.866,
+    "sa": 0.069,
+    "fakespot": 0.071,
+    "desklib": 0.65
+   },
+   "text": "Hi Jonas, thanks for asking about the cabin. The weekend of July 5 is booked, but the one after that's open, $210 a night, and you'd need to stay at least 2 nights. Pets are fine, though there's a one-time $40 cleaning fee. To lock it in, just put down 30% within 7 days. Any questions, feel free to reach out."
+  },
+  "0.6.0 gemma-4-31b": {
+   "chars": 316,
+   "scores": {
+    "e5raid": 0.832,
+    "sa": 0.01,
+    "fakespot": 0.007,
+    "desklib": 0.903
+   },
+   "text": "Unfortunately, Jonas, that weekend of July 5th is gone. The one after that's still open, though—$210 a night, but you've gotta stay at least two nights. Pets are fine, just a one-off $40 cleaning fee. If you're in, a deposit is required a 30% deposit within 7 days to lock it in. Let me know if you've got questions."
+  },
+  "new gemma-4-31b": {
+   "chars": 181,
+   "scores": {
+    "e5raid": 0.732,
+    "sa": 0.009,
+    "fakespot": 0.013,
+    "desklib": 0.384
+   },
+   "text": "Jonas, July 5th weekend's gone. Next one's open, $210 a night, stay at least 2. Pets are fine, but there's a $40 cleaning fee. A 30% deposit is required within 7 days to lock it in."
+  }
+ },
+ "s17": {
+  "set": "new",
+  "source": {
+   "chars": 457,
+   "scores": {
+    "e5raid": 0.901,
+    "sa": 0.738,
+    "fakespot": 0.943,
+    "desklib": 0.998
+   },
+   "text": "Following our discussion this morning, I would like to summarise the key decisions. We agreed to postpone the launch to 18 October, primarily because the payment provider has not yet approved our account. Mei will follow up with them on a daily basis, and Viktor will update the landing page accordingly. We did not reach a decision on the referral bonus, so it will be revisited at Monday's meeting. If I have missed anything important, please let me know."
+  },
+  "0.6.0 deepseek-v4-flash": {
+   "chars": 352,
+   "scores": {
+    "e5raid": 0.879,
+    "sa": 0.46,
+    "fakespot": 0.063,
+    "desklib": 0.297
+   },
+   "text": "Following up on this morning's talk, here's where things landed. The launch is pushed to October 18th, mostly because the payment provider still hasn't approved our account. Mei's going to chase them daily, and Viktor will update the landing page to match. We did not reach a decision on the referral bonus, so it will be revisited at Monday's meeting."
+  },
+  "new deepseek-v4-flash": {
+   "chars": 309,
+   "scores": {
+    "e5raid": 0.671,
+    "sa": 0.027,
+    "fakespot": 0.004,
+    "desklib": 0.035
+   },
+   "text": "We’re pushing the launch to October 18, main reason is the payment provider still hasn’t approved our account. Mei’s on it daily, and Viktor will update the landing page to match. No decision yet on the referral bonus, so that’s back on the table for Monday’s meeting. If I left anything out, give me a shout."
+  },
+  "0.6.0 gemma-4-31b": {
+   "chars": 366,
+   "scores": {
+    "e5raid": 0.85,
+    "sa": 0.633,
+    "fakespot": 0.319,
+    "desklib": 0.585
+   },
+   "text": "Just to recap this morning's chat. We're pushing the launch back to 18 October, since the payment provider still hasn't signed off on our account. Mei's on it—she'll check in with them every day—and Viktor's going to tweak the landing page. No decision was reached on the referral bonus, so it will be revisited at Monday's meeting. Let me know if I missed anything."
+  },
+  "new gemma-4-31b": {
+   "chars": 354,
+   "scores": {
+    "e5raid": 0.877,
+    "sa": 0.095,
+    "fakespot": 0.406,
+    "desklib": 0.555
+   },
+   "text": "Following our discussion this morning, I would like to summarise the key decisions. We agreed to postpone the launch to October 18, mainly because the payment provider has not yet approved our account. Mei's on it daily, and Viktor's fixing the landing page. We did not reach a decision on the referral bonus, so it will be revisited at Monday's meeting."
+  }
+ },
+ "s18": {
+  "set": "new",
+  "source": {
+   "chars": 444,
+   "scores": {
+    "e5raid": 0.928,
+    "sa": 0.731,
+    "fakespot": 0.997,
+    "desklib": 1
+   },
+   "text": "We are pleased to announce that version 5.4 of the mobile app is now available. This release introduces offline mode, allowing you to view your last 30 days of trips without an internet connection. Additionally, we have resolved an issue that caused duplicate notifications on Android 14. Please be aware that offline mode does not currently support editing. If you are using version 4 or earlier, you will need to sign in again after updating."
+  },
+  "0.6.0 deepseek-v4-flash": {
+   "chars": 299,
+   "scores": {
+    "e5raid": 0.882,
+    "sa": 0.484,
+    "fakespot": 0.115,
+    "desklib": 0.423
+   },
+   "text": "App 5.4 is out now. It adds offline mode, so you can pull up your last 30 days of trips without a connection. We also fixed the duplicate notification thing on Android 14. Offline mode doesn't support editing yet. And if you're on version 4 or earlier, you'll need to sign in again after the update."
+  },
+  "new deepseek-v4-flash": {
+   "chars": 356,
+   "scores": {
+    "e5raid": 0.88,
+    "sa": 0.647,
+    "fakespot": 0.219,
+    "desklib": 0.636
+   },
+   "text": "The mobile app's 5.4 version is out now. It's got offline mode, so you can look at your last 30 days of trips without being online. We also fixed that bug where notifications kept duplicating on Android 14. Just so you know, offline mode doesn't let you edit anything yet. And if you're on version 4 or older, you'll have to sign in again after the update."
+  },
+  "0.6.0 gemma-4-31b": {
+   "chars": 409,
+   "scores": {
+    "e5raid": 0.912,
+    "sa": 0.691,
+    "fakespot": 0.095,
+    "desklib": 0.981
+   },
+   "text": "App version 5.4 is out. Now there's an offline mode, so you can check your trips from the last 30 days even if you've got no signal. We also fixed those annoying double notifications on Android 14. Just a heads up, you can't edit anything while offline. Please be aware that offline mode does not currently support editing. If you are using version 4 or earlier, you will need to sign in again after updating."
+  },
+  "new gemma-4-31b": {
+   "chars": 313,
+   "scores": {
+    "e5raid": 0.841,
+    "sa": 0.7,
+    "fakespot": 0.298,
+    "desklib": 0.736
+   },
+   "text": "App 5.4 is out. You can now see your trips from the last 30 days offline, though you can't edit anything yet. Fixed those double notifications on Android 14. Please be aware that offline mode does not currently support editing. If you are using version 4 or earlier, you will need to sign in again after updating."
+  }
+ },
+ "s19": {
+  "set": "new",
+  "source": {
+   "chars": 503,
+   "scores": {
+    "e5raid": 0.938,
+    "sa": 0.729,
+    "fakespot": 0.954,
+    "desklib": 0.991
+   },
+   "text": "Hello neighbours, as many of you are aware, the car park will be resurfaced between 3 and 5 June. During this period, all vehicles must be moved by 7am on the first day, otherwise they may be towed at the owner's expense. Alternative parking has been arranged at the school on Birch Road, which is approximately a five-minute walk away. Residents with limited mobility should contact Petra on 555 0177 so that a closer space can be reserved. We appreciate your patience and cooperation during this time."
+  },
+  "0.6.0 deepseek-v4-flash": {
+   "chars": 451,
+   "scores": {
+    "e5raid": 0.857,
+    "sa": 0.018,
+    "fakespot": 0.037,
+    "desklib": 0.919
+   },
+   "text": "Dear neighbours, the car park’s getting resurfaced from 3 to 5 June. During this period, all vehicles must be moved by 7am on the first day. All vehicles have to be moved by 7am on the first day, or they could get towed and you’d foot the bill. There’s alternative parking at the school on Birch Road, about a five-minute walk. If you’ve got trouble getting around, ring Petra on 555 0177 and she’ll sort out a closer spot. Thanks for bearing with us."
+  },
+  "new deepseek-v4-flash": {
+   "chars": 383,
+   "scores": {
+    "e5raid": 0.925,
+    "sa": 0.036,
+    "fakespot": 0.082,
+    "desklib": 0.972
+   },
+   "text": "Hi everyone, as most of you know, the car park is getting resurfaced from June 3 to 5. All cars have to be moved by 7am on the first day, or they could get towed at the owner's cost. There's temporary parking set up at the school on Birch Road, about a 5-minute walk away. If you have trouble getting around, call Petra at 555 0177 to reserve a closer spot. Thanks for your patience."
+  },
+  "0.6.0 gemma-4-31b": {
+   "chars": 351,
+   "scores": {
+    "e5raid": 0.851,
+    "sa": 0.022,
+    "fakespot": 0.017,
+    "desklib": 0.306
+   },
+   "text": "The car park's getting resurfaced from June 3 to 5. During this period, all vehicles must be moved by 7am on the first day, otherwise they may be towed at the owner's expense. There's Alternative parking over at the school on Birch Road—about a five-minute walk. Residents with limited mobility, give Petra a ring on 555 0177 to snag a spot closer by."
+  },
+  "new gemma-4-31b": {
+   "chars": 279,
+   "scores": {
+    "e5raid": 0.778,
+    "sa": 0.008,
+    "fakespot": 0.001,
+    "desklib": 0.236
+   },
+   "text": "Car park's getting resurfaced June 3-5. Get your cars out by 7am on the first day or you'll get towed and have to pay for it. Alternative parking at the school on Birch Road instead, about a 5-minute walk. Residents with limited mobility, call Petra (555 0177) for a closer spot."
+  }
+ }
+}

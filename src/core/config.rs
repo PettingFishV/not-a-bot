@@ -242,6 +242,7 @@ pub const CONFIG_TEMPLATE: &str = r#"# not-a-bot config
 # race_width = 3   # provider attempts in flight; 1 is strictly sequential
 # rewrite_pivot = "zh"   # "auto" picks zh for non-Chinese text, en for Chinese
 # rewrite_preset = "standard"  # light (one LLM round trip) | standard (two) | strong (standard, best of 5 with a meaning check; needs rewrite_scorer); all end in an LLM meaning repair
+# rewrite_plain = ["default"]  # fixed plain-English rules for English results; ["none"] turns them off, ["all"] adds the optional ones
 # rewrite_llm = "opencode-cli"   # engine for preset LLM hops and the repair: opencode-cli | claude-cli
 # rewrite_scorer = "python score.py"   # detector: text on stdin, score 0-1 on the last stdout line
 # rewrite_ladder = ["light", "standard"]   # presets tried when --target-score is not met

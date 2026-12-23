@@ -2,6 +2,23 @@
 
 Documentation history. Application changes are recorded here as well while the project is pre-1.0.
 
+## Unreleased
+
+### Added
+
+- `not-a-bot plain`: fixed plain-English rules, offline, no LLM. By default it cuts cliches, replaces em dashes, writes "January 1" and "3", and swaps stiff words for simple ones. `marks`, `repeats`, `count`, `commas` and `plus` are off by default. English `rewrite` results go through the same rules; `--plain` or config `rewrite_plain` picks them.
+- `benches/detector/short-texts.json`: 20 short messages with outputs, lengths and scores of four detectors.
+
+### Changed
+
+- `rewrite` writes shorter, plainer English: everyday words, short sentences, no greetings, run-ups, repeats or points the reader can work out. Numbers, names, dates, conditions and required actions stay. On 20 short messages with the same model on both sides, `light` cut desklib from 0.680 to 0.489 (DeepSeek V4 Flash) and from 0.565 to 0.372 (Gemma 4 31B) against 0.6.0, and the text got 13% and 29% shorter. No guarantee for any text or detector ([details](../../benches/detector/README.md#plain-short-english)).
+- Best-of runs whose scores are within 0.05 of each other count as a tie, and the shortest wins.
+- The agent skill opens with the same core style and ends with a side-by-side check of source and result.
+
+### Fixed
+
+- The drift guard takes more short rewordings as the same claim ("must" and "got to", "do not use" and "stop using"), so it puts fewer whole source sentences back, and it no longer adds a sentence the result already says elsewhere. "Co." or "a.m." inside a sentence no longer splits it.
+
 ## 0.6.0 — 2026-12-24
 
 ### Added

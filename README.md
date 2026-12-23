@@ -161,6 +161,21 @@ The fact check compares names, numbers, versions, paths, IDs and code spans with
 
 Machine translation changes words but keeps sentence structure, so machine-only chains stay near the source score even with repairs; the score drop comes from the LLM rewrite hop. In this run no chain that cost more than the LLM-out, LLM-back, fix chain scored lower; the 0.4.0 presets below test that again. Method, the full table and failed experiments: [benches/prompt-lab](./benches/prompt-lab/README.md). A second bench on 8 texts is in [benches/rewrite-depth](./benches/rewrite-depth/README.md).
 
+### Short messages
+
+Unreleased version against 0.6.0: 20 short AI-written workplace messages, one `light` run each, the same model on both sides. Nothing was selected by score, so all four detectors are held out. Mean P(AI), lower is more human.
+
+| 20 texts, 468 characters on average | Characters | desklib | SuperAnnotate | fakespot | e5raid |
+| --- | --- | --- | --- | --- | --- |
+| Source texts | 468 | 0.977 | 0.726 | 0.939 | 0.898 |
+| 0.6.0, DeepSeek V4 Flash | 384 | 0.680 | 0.489 | 0.429 | 0.850 |
+| New, DeepSeek V4 Flash | 336 | **0.489** | **0.234** | **0.264** | **0.789** |
+| 0.6.0, Gemma 4 31B | 364 | 0.565 | 0.386 | 0.305 | 0.840 |
+| New, Gemma 4 31B | 259 | **0.372** | **0.144** | **0.104** | **0.783** |
+| Human texts cut to a similar length (12) | - | 0.365 | 0.017 | 0.066 | 0.814 |
+
+Most of the drop comes from cutting. Single texts still go either way: per model and detector, 14 to 17 of the 20 scored lower. Many public detectors refuse text this short; that is not a human verdict. Every text and score: [benches/detector](./benches/detector/README.md#plain-short-english).
+
 ### `strong` with two models
 
 12 AI-written workplace texts (`src/*` in [benches/external-sites](./benches/external-sites/README.md)): 6 to tune on and 6 kept out of tuning. Mean P(AI), lower is more human, averaged over every set of 5 runs that can be drawn from the candidates. e5raid picks the run; the other three detectors are held out.

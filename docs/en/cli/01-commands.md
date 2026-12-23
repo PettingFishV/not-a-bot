@@ -49,6 +49,7 @@ not-a-bot rewrite "…" --from en --chain "opencode-cli:zh,edge:en,opencode-cli:
 | `--preset` | config `rewrite_preset` (`standard`) | `light` (LLM out, free LLM back, fix; 3 LLM calls), `standard` (two such round trips, then fix; 5 calls), `strong` (the `standard` chain best-of-5 by a scorer with a meaning check, about 27 calls; needs `--scorer` or `rewrite_scorer`, else `INVALID_INPUT`); every preset ends with a fix hop and needs an LLM `rewrite_llm`, else `INVALID_INPUT` |
 | `--scorer` | config `rewrite_scorer` | Detector command: text on stdin, score 0-1 (higher = more AI-like) on the last stdout line. Required by `strong`; the repo ships `benches/detector/scorer-e5raid.sh` (`.cmd` on Windows) |
 | `--best-of` | 1 (5 for `strong`) | Run the chain N times (1-10) and keep the lowest-scoring run that passes the meaning check and keeps the facts; above 1 needs a scorer |
+| `--plain` | config `rewrite_plain` (`default`) | [Plain-English rules](#plain) for an English result: names, `default`, `all` or `none` |
 | `--depth` | — | 1-3 machine-translation hops through zh, ja, fi (Chinese sources: en, ja, fi) |
 | `-p, --provider` | `auto` | Pin one provider for both hops |
 | `--fallback` | empty | Providers tried after the pinned one |
@@ -70,6 +71,30 @@ alternative for technical English. See
 
 A pivot equal to the source language is replaced with the other half of the
 pair, so `--from en --pivot en` becomes `en -> zh -> en` instead of a no-op.
+
+## `plain`
+
+```bash
+nab plain "We utilized three servers on 1 May." --format text   # We used 3 servers on May 1.
+nab plain --rules default,plus < draft.md
+```
+
+Fixed plain-English replacements: no network, no model. The same rules run on every English `rewrite` result, after the facts and quotes are checked; `rewrite --plain` or config `rewrite_plain` picks them. Text that is not English comes back unchanged.
+
+| Rule | Default | Does |
+| --- | --- | --- |
+| `cliches` | on | Cuts "It is worth noting that", "In conclusion," and similar |
+| `dashes` | on | Em dash to comma or colon |
+| `dates` | on | "1 January" to "January 1" |
+| `numbers` | on | "three" to "3" |
+| `words` | on | "obtain assistance" to "get help" |
+| `marks` | off | Curly quotes to straight ones; bold marks and separator lines out |
+| `repeats` | off | Drops a line that repeats an earlier one word for word |
+| `count` | off | "Run 1, Run 2 and Run 3" to "3 Run" |
+| `commas` | off | "2,400" to "2400" |
+| `plus` | off | "and" to "+" |
+
+`--rules` and `--plain` take rule names, `default`, `all` or `none`. Direct quotes, code, URLs, paths, IDs, names, headings, legal terms and `--preserve` spans are never changed. Output: `{"text": "...", "changed": true, "rules": ["cliches", ...]}`.
 
 ## `lint`
 

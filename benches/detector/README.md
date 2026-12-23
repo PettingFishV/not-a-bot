@@ -68,6 +68,71 @@ Measured 2026-12-23. Texts: `src/*` in `benches/external-sites/texts.json`, 12 A
 
 Limits: 6 texts per set, one language, one genre. Per text the unseen desklib mean ran from .09 to .75. The runs came from nab 0.5.0 (same rewrite code as 0.5.1) and the selection was replayed offline. The examples in the `judge` prompt resemble errors seen earlier in this project, so its hit rate may be flattering.
 
+### Plain, short English
+
+Measured 2026-12-24. Main measure: 20 short AI-written workplace messages (363-543 characters, `short-texts.json` has every source, output, length and score). One `light` run per text and model, 0.6.0 against this version, with the same two free models: DeepSeek V4 Flash and Gemma 4 31B. Nothing was selected by score, so all four detectors are held out here. Tuning texts s00-s06 chose the prompt; s07-s13 were read while the drift guard was fixed; s14-s19 were written after that. Cells are e5raid / SuperAnnotate / fakespot / desklib means, lower is better.
+
+| 20 short texts | Characters | Scores |
+| --- | --- | --- |
+| Source | 468 | .898 / .726 / .939 / .977 |
+| DeepSeek, 0.6.0 | 384 | .850 / .489 / .429 / .680 |
+| DeepSeek, new | 336 | .789 / .234 / .264 / .489 |
+| Gemma, 0.6.0 | 364 | .840 / .386 / .305 / .565 |
+| Gemma, new | 259 | .783 / .144 / .104 / .372 |
+
+| 6 texts written last (s14-s19) | Characters | Scores |
+| --- | --- | --- |
+| Source | 467 | .918 / .731 / .978 / .998 |
+| DeepSeek, 0.6.0 | 363 | .850 / .409 / .328 / .743 |
+| DeepSeek, new | 333 | .826 / .254 / .221 / .557 |
+| Gemma, 0.6.0 | 353 | .851 / .352 / .171 / .525 |
+| Gemma, new | 287 | .775 / .257 / .273 / .430 |
+
+- The new version scored lower on 14-17 of the 20 texts, per model and detector. It is no guarantee: fakespot went up for Gemma on the last 6 texts.
+- For scale, 12 openings of human texts cut to about 300 and 450 characters score .814 / .017 / .066 / .365. e5raid calls short human text machine-written too, so on short text it says little.
+- These four detectors score any length. Many public ones refuse short input, and 9 of the 20 new Gemma outputs are under 50 words (0.6.0: 3). "Too short to score" is not a human verdict.
+
+Longer texts, listed apart: h00, h01, h03, h06, h08, h10 of `benches/external-sites/texts.json`, one `standard` run per text and model. The drift guard was fixed after a first reading of these outputs and replayed on the same model answers, so they are not unseen.
+
+| 6 longer texts | Characters | Scores |
+| --- | --- | --- |
+| Source | 961 | .837 / .603 / .240 / .900 |
+| DeepSeek, 0.6.0 | 898 | .812 / .350 / .056 / .765 |
+| DeepSeek, new | 779 | .795 / .221 / .092 / .475 |
+| Gemma, 0.6.0 | 847 | .781 / .379 / .089 / .518 |
+| Gemma, new | 706 | .704 / .034 / .003 / .221 |
+| Better of the two by e5raid, 0.6.0 | 875 | .741 / .419 / .094 / .604 |
+| Better of the two by e5raid, new | 706 | .687 / .128 / .002 / .340 |
+
+A full `strong` run (five runs per text) of the new version was not measured: the free model pool was too slow.
+
+Meaning. One reader compared all 40 new short outputs and the 12 longer ones with their sources and found no serious error. Small ones: "may" to "will" in two texts, one ungrammatical repair, one repeated sentence, "5 requests per hour" to "5 keys per hour", and a sign-off folded into the last sentence of a longer Gemma text. The `judge` prompt called 3 of 38 new short outputs seriously wrong and 3 of 36 from 0.6.0; 6 checks got no answer. On the longer texts it called sentences invented that stand in the source, so its count there is not used.
+
+Which half does the work (tuning texts, Gemma, one run each):
+
+| Prompt | Characters | Scores |
+| --- | --- | --- |
+| 0.6.0 | 369 | .872 / .659 / .551 / .763 |
+| Only cut | 246 | .844 / .129 / .057 / .326 |
+| Only plain words | 310 | .859 / .175 / .099 / .453 |
+| Both (**shipped**) | 238 | .822 / .119 / .041 / .379 |
+| Both, and a new sentence order | 231 | .823 / .210 / .198 / .455 |
+| Both, and lists inline as (a) (b) (c) | 268 | .843 / .207 / .221 / .535 |
+
+Cutting gives most of the drop. The last two did not help and are not in the prompt.
+
+Fixed rules (`nab plain`), mean change on earlier `standard` rewrites that a rule touched, no LLM call:
+
+| Rule | Texts | Change |
+| --- | --- | --- |
+| `default` (cliches, dashes, dates, numbers, words) | 70 | -.024 / -.064 / -.015 / -.040 |
+| `numbers` | 31 | -.003 / -.015 / -.022 / -.035 |
+| `commas` | 25 | -.003 / -.027 / +.001 / -.016 |
+| `plus` ("and" to "+") | 89 | +.019 / -.060 / -.001 / -.067 |
+| `marks` | 73 | -.027 / +.022 / +.036 / +.133 |
+
+`plus` and `marks` stay off: detectors disagree on them. On raw AI drafts `default` moves every score by .021 or less.
+
 ### tropa-mini as selector
 
 `scorer-tropa.sh` and `scorer-tropa.cmd` run `holdout.py --model tropa`: `wasitaigeneratedcom/tropa-mini-ai-text-detector` (Apache-2.0, about 1.6 GB, max 768 tokens, about 2.7 GB peak memory on macOS). The score is 1 - P(human) over its four classes. To load a local copy of the model folder, set `TROPA_MODEL` to its path.
