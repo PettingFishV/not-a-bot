@@ -43,12 +43,15 @@ pub fn parse(raw: &str, original: &str, rewrite: &str) -> Result<Vec<String>, St
         .filter_map(|f| {
             let in_original = quotes(&original, &f.original);
             let in_rewrite = quotes(&rewrite, &f.rewrite);
+            // Judges also report as missing or added what both texts say.
+            let kept = quotes(&rewrite, &f.original);
+            let had = quotes(&original, &f.rewrite);
             let (what, grounded) = match f.kind.trim().to_lowercase().as_str() {
-                "dropped" => (format!("dropped: {:?}", f.original), in_original),
-                "invented" => (format!("invented: {:?}", f.rewrite), in_rewrite),
+                "dropped" => (format!("dropped: {:?}", f.original), in_original && !kept),
+                "invented" => (format!("invented: {:?}", f.rewrite), in_rewrite && !had),
                 "contradiction" => (
                     format!("contradiction: {:?} became {:?}", f.original, f.rewrite),
-                    in_original && in_rewrite,
+                    in_original && in_rewrite && !(kept && had),
                 ),
                 _ => return None,
             };
@@ -139,6 +142,11 @@ mod tests {
             serde_json::json!({"kind": "invented", "rewrite": "a new founder", "serious": true}),
             serde_json::json!({"kind": "dropped", "original": "within 30 days", "serious": true}),
             serde_json::json!({"kind": "contradiction", "original": "require", "rewrite": "", "serious": true}),
+            // Both texts say it.
+            serde_json::json!({"kind": "invented", "rewrite": "department head", "serious": true}),
+            serde_json::json!({"kind": "dropped", "original": "your department head", "serious": true}),
+            serde_json::json!({"kind": "contradiction", "original": "approval", "rewrite": "department head", "serious": true}),
+            serde_json::json!({"kind": "contradiction", "original": "department head", "rewrite": "department head", "serious": true}),
             serde_json::json!({"kind": "tone", "original": "require", "rewrite": "has to", "serious": true}),
         ] {
             assert!(
