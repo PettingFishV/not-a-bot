@@ -11,6 +11,7 @@
 - 步行距离仍然跟着它所说的地点。
 - 漂移检查放回的原文句子更少："within these boxes"、"the repair work required"，以及感谢或结尾句里别处已有的数字，不再算作丢失的期限、义务或事实。
 - 模型抄进答案的 prompt 标记会被删掉。
+- 模型服务把电话或邮箱替换成 `[REDACTED_PHONE]` 这类标记时，原文只有一个可能的值就填回去。
 - 模型服务返回的拦截提示会重试一次，不会当成改写结果交出去。
 - 原文写 "within 10 days" 时，"take up to 10 days" 保住上限；"past 8pm"、"24 hours' notice"、"toss" 按它们说的期限或义务计算；更多结尾客套不再放回。
 

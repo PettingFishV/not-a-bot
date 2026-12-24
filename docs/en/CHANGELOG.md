@@ -11,6 +11,7 @@ Documentation history. Application changes are recorded here as well while the p
 - A walking distance stays with the place it belongs to.
 - The drift guard pastes back fewer source sentences: "within these boxes", "the repair work required" and numbers in a thank-you or closing line that stand elsewhere no longer count as lost limits, duties or facts.
 - Prompt markers that a model copies into its answer are removed.
+- A phone number or email address that the model's service masked (`[REDACTED_PHONE]`) is filled in from the original when there is only one it can be.
 - A refusal notice from the model's service is retried once and never returned as the rewrite.
 - "Take up to 10 days" keeps its cap when the original says "within 10 days"; "past 8pm", "24 hours' notice" and "toss" count as the limit or duty they state, and more closing pleasantries stay cut.
 

@@ -586,6 +586,34 @@ fn keep_side(original: &str, text: &str) -> String {
     out
 }
 
+/// Some services mask a phone number or an address in the answer
+/// (`[REDACTED_PHONE]`): puts back the one the original holds. With several to
+/// choose from the mask stays, and the fact check reports the loss.
+pub fn unmask(original: &str, text: &str) -> String {
+    static MASK: Lazy<Regex> =
+        Lazy::new(|| Regex::new(r"\[[A-Z0-9_ -]*(PHONE|E-?MAIL)[A-Z0-9_ -]*\]").unwrap());
+    static PHONE: Lazy<Regex> = Lazy::new(|| Regex::new(r"\+?\(?\b\d[\d ().-]{5,}\d\b").unwrap());
+    static MAIL: Lazy<Regex> = Lazy::new(|| Regex::new(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+").unwrap());
+    static DATE: Lazy<Regex> = Lazy::new(|| Regex::new(r"^\d{4}-\d\d-\d\d$").unwrap());
+    if MASK.is_match(original) {
+        return text.to_string();
+    }
+    let only = |kind: &Regex| {
+        let mut all: Vec<&str> = kind
+            .find_iter(original)
+            .map(|m| m.as_str())
+            .filter(|m| !DATE.is_match(m))
+            .collect();
+        all.sort_unstable();
+        all.dedup();
+        (all.len() == 1).then(|| all[0].to_string())
+    };
+    MASK.replace_all(text, |c: &regex::Captures| {
+        only(if &c[1] == "PHONE" { &PHONE } else { &MAIL }).unwrap_or_else(|| c[0].to_string())
+    })
+    .into_owned()
+}
+
 /// Every repair that needs no model.
 pub fn keep_details(original: &str, text: &str) -> String {
     let t = keep_days(original, text);
@@ -620,6 +648,21 @@ pub fn lost_details(original: &str, whole: &str, text: &str) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_masked_contact_is_filled_in() {
+        let o = "Moved from 2026-05-22 to 29 May. Call 020 7946 0018 or write to desk@example.com.";
+        assert_eq!(
+            unmask(o, "Now 29 May. Call [REDACTED_PHONE] or email [EMAIL_1]."),
+            "Now 29 May. Call 020 7946 0018 or email desk@example.com."
+        );
+        // Two numbers to choose from: no guess.
+        let two = "Call 020 7946 0018, or 020 7946 0019 after 6pm.";
+        let t = "Call [PHONE], or [PHONE] after 6pm.";
+        assert_eq!(unmask(two, t), t);
+        let own = "Write your number as [PHONE] on form 020 7946 0018.";
+        assert_eq!(unmask(own, own), own);
+    }
 
     #[test]
     fn a_span_keeps_its_side_of_the_event() {
