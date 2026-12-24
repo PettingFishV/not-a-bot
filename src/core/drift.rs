@@ -3478,6 +3478,22 @@ mod tests {
     }
 
     #[test]
+    fn a_request_for_an_answer_needs_more_than_its_deadline() {
+        let original = "Parts take five days. Please let us know by Friday whether to go on.";
+        let gone = |t: &str| {
+            guard_issues(original, t)
+                .iter()
+                .any(|i| i.contains("request for an answer"))
+        };
+        assert!(gone("Parts take five days; Friday call."));
+        assert!(!gone(
+            "Parts take five days; tell us by Friday if it's a go."
+        ));
+        assert!(!gone("Parts take five days; go on? Yes or no by Friday."));
+        assert!(!gone("Parts take five days; call Hana by Friday to go on."));
+    }
+
+    #[test]
     fn a_plan_without_a_date_is_not_a_pledge() {
         assert!(!is_filler(
             "The supplier says this is planned, but it has not committed to a release date."
