@@ -746,7 +746,7 @@ mod tests {
 
 #[cfg(test)]
 mod phrase_tests {
-    use super::keep_within, single_limits;
+    use super::{keep_within, single_limits};
 
     #[test]
     fn two_phrases_for_one_thing_become_one() {
