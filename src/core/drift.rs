@@ -928,7 +928,11 @@ fn is_filler(sentence: &str) -> bool {
     static PURPOSE: Lazy<Regex> = Lazy::new(|| {
         Regex::new(r"(?i)^\s*(?:this|that|it) (?:also )?(?:ensures|helps|allows us)\b").unwrap()
     });
-    let l = sentence.to_lowercase();
+    // "It has not committed to a date" says something; "we are committed to" does not.
+    static NOT_COMMITTED: Lazy<Regex> = Lazy::new(|| {
+        Regex::new(r"(?i)(?:\b(?:not|never|nobody|no one|without)|n['\u{2019}]t)(?: yet)? (?:been )?committed\b").unwrap()
+    });
+    let l = NOT_COMMITTED.replace_all(sentence, "").to_lowercase();
     let purpose = PURPOSE.is_match(sentence) && {
         let c = group_counts(sentence);
         GUARD_GROUPS
@@ -1081,6 +1085,13 @@ fn strip_filler(original: &str) -> String {
 /// is measured against the whole original: a rewrite may keep a courtesy
 /// sentence's facts without its cheer.
 fn guard_issues(original: &str, text: &str) -> Vec<String> {
+    // "Let us know by Friday" may become "tell us by Friday", not "Friday call".
+    static ANSWER: Lazy<Regex> = Lazy::new(|| {
+        Regex::new(r"(?i)\b(?:let (?:us|me) know|get back to (?:us|me)|please (?:confirm|reply|respond))\b[^.!?]*\b(?:by|before)\b").unwrap()
+    });
+    static ANSWER_KEPT: Lazy<Regex> = Lazy::new(|| {
+        Regex::new(r"(?i)\b(?:let (?:us|me|\w+) know|tell|say|get back|confirm|reply|respond|answer|ping|text|write|e?mail|message|shout|holler|sing out|decide|hear|drop (?:us|me)|hit (?:us|me)|(?:call|ring|phone) \w+)\b|\?").unwrap()
+    });
     let (n, m) = (word_count(original) as f64, word_count(text) as f64);
     let longer = m > n * MAX_GROWTH + 3.0;
     let mut out = Vec::new();
@@ -1130,6 +1141,10 @@ fn guard_issues(original: &str, text: &str) -> Vec<String> {
             out.push(format!(
                 "question marks: {x} in the original, {y} in the rewrite"
             ));
+        }
+        let whole = if said.is_empty() { text } else { &said };
+        if ANSWER.is_match(&oc) && !ANSWER_KEPT.is_match(whole) {
+            out.push("the request for an answer is gone".to_string());
         }
         // A courtesy sentence with a fact in it may shrink to the fact.
         let plain: String = sentences(&oc)
@@ -1591,11 +1606,330 @@ fn guard_paragraph(original: &str, text: &str, warnings: &mut Vec<String>) -> St
             return out;
         }
     }
+    if os.len() > 1 {
+        if let Some((out, at)) = put_back_lost(original, text, &os, &ts, &found) {
+            warnings.extend(put_back_notes(&at, &os, &ts, &found));
+            return out;
+        }
+    }
     warnings.push(format!(
         "drift: kept original paragraph ({})",
         found.join("; ")
     ));
     format!("{}{}", content(original).trim_end(), trailing_space(text))
+}
+
+/// One warning per sentence [`put_back_lost`] restored, or a single one asking
+/// for a check when it found nothing lost.
+fn put_back_notes(at: &[usize], os: &[&str], ts: &[&str], found: &[String]) -> Vec<String> {
+    if at.is_empty() {
+        return vec![format!(
+            "drift: check against original paragraph ({})",
+            found.join("; ")
+        )];
+    }
+    let home = homes(os, ts);
+    at.iter()
+        .map(|n| {
+            let s = os[n - 1].trim();
+            let why = home[n - 1].map_or(Vec::new(), |k| guard_issues(s, ts[k].trim()));
+            let why = if why.is_empty() {
+                "said nowhere else".to_string()
+            } else {
+                why.join("; ")
+            };
+            format!("drift: kept original sentence {n} ({why})")
+        })
+        .collect()
+}
+
+/// Index of the sentence of `ts` that shares the most content words with `s`,
+/// at least two.
+fn nearest(s: &str, ts: &[&str]) -> Option<usize> {
+    let own = content_stems(s);
+    ts.iter()
+        .enumerate()
+        .map(|(k, t)| (own.intersection(&content_stems(t)).count(), k))
+        .filter(|(n, _)| *n >= 2)
+        .max_by_key(|(n, k)| (*n, std::cmp::Reverse(*k)))
+        .map(|(_, k)| k)
+}
+
+/// [`content_stems`] with number words as digits: "five working days", "5 workdays".
+fn topic(s: &str) -> std::collections::HashSet<String> {
+    const NUMBERS: [&str; 11] = [
+        "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
+    ];
+    let mut out = content_stems(s);
+    let lower = s.to_lowercase();
+    for (n, word) in NUMBERS.iter().enumerate() {
+        if has_phrase(&lower, word) {
+            out.insert((n + 2).to_string());
+        }
+    }
+    out
+}
+
+/// [`nearest`] for every sentence of `os`. One without a match takes the best
+/// sentence between its neighbours' matches that shares a content word none of
+/// the sentences matched to it explains; failing that, when it is the only one
+/// left over there, the first rewrite sentence nothing is matched to.
+fn homes(os: &[&str], ts: &[&str]) -> Vec<Option<usize>> {
+    let sure: Vec<Option<usize>> = os.iter().map(|s| nearest(s, ts)).collect();
+    (0..os.len())
+        .map(|i| {
+            if sure[i].is_some() || is_filler(os[i]) {
+                return sure[i];
+            }
+            let before = sure[..i].iter().rev().flatten().next().copied();
+            let after = sure[i + 1..].iter().flatten().next().copied();
+            if ts.is_empty() || (before.is_none() && after.is_none()) {
+                return None;
+            }
+            let (lo, hi) = (before.unwrap_or(0), after.unwrap_or(ts.len() - 1));
+            let own = topic(os[i]);
+            (lo..=hi)
+                .map(|k| {
+                    let mut shared = &own & &topic(ts[k]);
+                    for (o, _) in os.iter().zip(&sure).filter(|(_, h)| **h == Some(k)) {
+                        shared = &shared - &topic(o);
+                    }
+                    (shared.len(), k)
+                })
+                .filter(|(n, _)| *n > 0)
+                .max()
+                .map(|(_, k)| k)
+                .or_else(|| {
+                    before.and(after)?;
+                    let from = sure[..i].iter().rposition(Option::is_some)? + 1;
+                    let gap = os[from..].iter().zip(&sure[from..]);
+                    let alone = gap
+                        .take_while(|(_, h)| h.is_none())
+                        .filter(|(o, _)| !is_filler(o))
+                        .count()
+                        == 1;
+                    (lo + 1..hi).find(|k| alone && !sure.contains(&Some(*k)))
+                })
+        })
+        .collect()
+}
+
+/// No original sentence put back in `out` stands beside the rewrite sentence it
+/// belongs to, and none is missing because that rewrite sentence gave way.
+fn each_point_once(out: &str, os: &[&str], ts: &[&str]) -> bool {
+    let has = |s: &str| out.contains(s.trim());
+    let doc = sentences(out);
+    os.iter()
+        .zip(homes(os, ts))
+        .filter(|(s, _)| !is_filler(s))
+        .all(|(s, home)| match home {
+            Some(k) => match (has(s), has(ts[k])) {
+                (true, true) => s.trim() == ts[k].trim(),
+                (false, false) => doc.iter().any(|x| makes_point(s, x)),
+                _ => true,
+            },
+            None => true,
+        })
+}
+
+/// The rewrite lost something `s` says: a fact, or a negation, limit, duty or
+/// question that no one to three neighbouring rewrite sentences on its subject
+/// still have. A sentence that left no trace counts when `dropped`.
+fn really_lost(s: &str, whole: &str, dropped: bool) -> bool {
+    // Greetings and sign-offs have their own rule ([`keep_names`]).
+    let bare = word_count(s) < 4 && !s.contains(|c: char| c.is_ascii_digit() || ".!?".contains(c));
+    if is_filler(s) || is_salutation(s) || bare {
+        return false;
+    }
+    let all = sentences(whole);
+    let own = content_stems(s);
+    let mut near = false;
+    for n in 1..=3 {
+        for w in all.windows(n) {
+            let w = w.concat();
+            if own.intersection(&content_stems(&w)).count() < 2 {
+                continue;
+            }
+            near = true;
+            if guard_issues(s.trim(), w.trim())
+                .iter()
+                .all(|i| i.starts_with("much "))
+            {
+                return false;
+            }
+        }
+    }
+    near || dropped || {
+        let c = group_counts(s);
+        GUARD_GROUPS.iter().any(|g| c.contains_key(g))
+            || missing_facts(s, whole)
+                .iter()
+                .any(|f| keeps_fact_missing(f))
+    }
+}
+
+/// The rewrite with only the original sentences it really lost put back, and
+/// their numbers. A rewrite sentence that gives way takes with it every
+/// original sentence it stood for, so no point is made twice. `None` when that
+/// would cost a fact the rewrite had.
+fn put_back_lost(
+    original: &str,
+    text: &str,
+    os: &[&str],
+    ts: &[&str],
+    found: &[String],
+) -> Option<(String, Vec<usize>)> {
+    let whole = GUARD_TEXT.with(|d| d.borrow().clone());
+    let whole = if whole.is_empty() { text } else { &whole };
+    let dropped = found.iter().any(|i| i.starts_with("much shorter"));
+    let home = homes(os, ts);
+    let lost: Vec<usize> = (0..os.len())
+        .filter(|&i| {
+            really_lost(os[i], whole, dropped)
+                && home[i].is_none_or(|k| {
+                    let (own, theirs) = (content_stems(os[i]), content_stems(ts[k]));
+                    own.is_disjoint(&theirs)
+                        || guard_issues(os[i].trim(), ts[k].trim())
+                            .iter()
+                            .any(|x| !x.starts_with("much "))
+                })
+        })
+        .collect();
+    if lost.is_empty() {
+        return Some((text.to_string(), Vec::new()));
+    }
+    let gone: Vec<usize> = lost.iter().filter_map(|&i| home[i]).collect();
+    let back: Vec<usize> = (0..os.len())
+        .filter(|&i| {
+            lost.contains(&i) || (!is_filler(os[i]) && home[i].is_some_and(|k| gone.contains(&k)))
+        })
+        .collect();
+    // A sentence without a counterpart follows the one before it.
+    let mut slots: Vec<Vec<usize>> = vec![Vec::new(); ts.len() + 1];
+    let mut after = 0;
+    for (i, h) in home.iter().enumerate() {
+        if let Some(k) = h {
+            after = k + 1;
+        }
+        if back.contains(&i) {
+            slots[after].push(i);
+        }
+    }
+    let mut out = String::new();
+    let put = |out: &mut String, slot: &[usize], tail: &str| {
+        for &i in slot {
+            if !out.is_empty() && !out.ends_with(char::is_whitespace) {
+                out.push(' ');
+            }
+            out.push_str(os[i].trim_end());
+            out.push(' ');
+        }
+        if !slot.is_empty() && !tail.is_empty() {
+            out.truncate(out.trim_end().len());
+            out.push_str(tail);
+        }
+    };
+    put(&mut out, &slots[0], "");
+    for (k, t) in ts.iter().enumerate() {
+        if !gone.contains(&k) {
+            out.push_str(t);
+        }
+        put(&mut out, &slots[k + 1], trailing_space(t));
+    }
+    let had = missing_facts(original, whole);
+    if missing_facts(
+        original,
+        &format!("{out}\n\n{}", whole.replace(text.trim(), "")),
+    )
+    .iter()
+    .any(|f| !had.contains(f))
+    {
+        return None;
+    }
+    let out = format!("{}{}", out.trim_end(), trailing_space(text));
+    Some((out, back.iter().map(|i| i + 1).collect()))
+}
+
+/// The original's greeting line back on top, and the name under its sign-off
+/// back at the end, when the rewrite no longer says who the text is to or from.
+pub fn keep_names(original: &str, text: &str) -> String {
+    const NOBODY: &[&str] = &[
+        "hi",
+        "hello",
+        "hey",
+        "dear",
+        "good",
+        "morning",
+        "afternoon",
+        "evening",
+        "greetings",
+        "all",
+        "team",
+        "everyone",
+        "everybody",
+        "folks",
+        "there",
+        "sir",
+        "madam",
+        "colleague",
+        "colleagues",
+        "friend",
+        "friends",
+        "neighbour",
+        "neighbours",
+        "neighbor",
+        "neighbors",
+        "resident",
+        "customer",
+        "client",
+        "clients",
+        "guest",
+        "member",
+        "hiring",
+        "manager",
+        "support",
+        "valued",
+        "mr",
+        "mrs",
+        "ms",
+        "dr",
+        "prof",
+    ];
+    let said = text.to_lowercase();
+    let lost = |line: &str| {
+        line.split(|c: char| !c.is_alphanumeric() && c != '\'' && c != '-')
+            .filter(|w| w.chars().next().is_some_and(char::is_uppercase))
+            .filter(|w| {
+                let l = w.to_lowercase();
+                !NOBODY.contains(&l.as_str()) && !PEOPLE.contains(&l.as_str())
+            })
+            .any(|w| !has_phrase(&said, &w.to_lowercase()))
+    };
+    let lines: Vec<&str> = original
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .collect();
+    let mut out = text.to_string();
+    let Some(first) = lines.first().filter(|_| lines.len() > 2) else {
+        return out;
+    };
+    if is_salutation(first) && lost(first) {
+        let rest = match text.trim_start().split_once("\n\n") {
+            Some((top, rest)) if is_salutation(top) => rest,
+            _ => text.trim_start(),
+        };
+        out = format!("{first}\n\n{rest}");
+    }
+    let (closing, name) = (lines[lines.len() - 2], lines[lines.len() - 1]);
+    let bare_name = word_count(name) <= 3
+        && name
+            .chars()
+            .all(|c| c.is_alphabetic() || " '-.".contains(c));
+    if is_salutation(closing) && bare_name && lost(name) {
+        out = format!("{}\n\n{name}{}", out.trim_end(), trailing_space(&out));
+    }
+    out
 }
 
 /// Drift guard for a finished rewrite: paragraphs (and sentences) whose
@@ -1715,7 +2049,35 @@ pub fn settle(
         };
         out = next;
     }
-    (out, warnings)
+    place_put_backs(original, text, out, warnings)
+}
+
+/// Paragraphs matched wrongly leave a put-back beside the sentence that says it
+/// elsewhere, or drop a point with the sentence that gave way: then the lost
+/// sentences are placed over the whole text instead.
+fn place_put_backs(
+    original: &str,
+    text: &str,
+    out: String,
+    warnings: Vec<String>,
+) -> (String, Vec<String>) {
+    let (os, ts) = (sentences(original), sentences(text));
+    if out == text || each_point_once(&out, &os, &ts) {
+        return (out, warnings);
+    }
+    GUARD_DOC.with(|d| *d.borrow_mut() = original.to_string());
+    GUARD_TEXT.with(|d| *d.borrow_mut() = text.to_string());
+    let found = guard_issues(original, text);
+    let better = put_back_lost(original, text, &os, &ts, &found);
+    GUARD_DOC.with(|d| d.borrow_mut().clear());
+    GUARD_TEXT.with(|d| d.borrow_mut().clear());
+    match better {
+        Some((better, at)) if each_point_once(&better, &os, &ts) => {
+            let notes = put_back_notes(&at, &os, &ts, &found);
+            (better, notes)
+        }
+        _ => (out, warnings),
+    }
 }
 
 /// Drops a put-back sentence that the rewrite already says in its own words
@@ -1979,6 +2341,12 @@ const NO_TEXT: &[&str] = &[
     "prompt was blocked",
     "rephrasing your prompt",
     "rephrase your prompt",
+    // The model talked about itself instead of the text.
+    "just a text model",
+    "just a language model",
+    "as a language model",
+    "as an ai language model",
+    "\u{6211}\u{53ea}\u{662f}\u{4e00}\u{4e2a}\u{8bed}\u{8a00}\u{6a21}\u{578b}",
 ];
 
 /// The phrase that marks `output` as a "nothing to translate" answer rather
@@ -1992,11 +2360,11 @@ pub fn no_text_answer(original: &str, input: &str, output: &str) -> Option<&'sta
         input.to_lowercase(),
         output.to_lowercase(),
     );
+    let facts = missing_facts(input, "").len();
+    let kept = facts - missing_facts(input, output).len().min(facts);
     let phrase = NO_TEXT
         .iter()
         .find(|p| has_phrase(&o, p) && !has_phrase(&i, p) && !has_phrase(&r, p))?;
-    let facts = missing_facts(input, "").len();
-    let kept = facts - missing_facts(input, output).len().min(facts);
     (facts == 0 || kept * 2 < facts).then_some(*phrase)
 }
 
@@ -2317,7 +2685,8 @@ mod tests {
         let rewrite = "Ship once the freeze lifts, and Sam checks.";
         let (text, warnings) = guard(original, rewrite);
         assert_eq!(text, original);
-        assert!(warnings[0].starts_with("drift: kept original paragraph"));
+        // "once" for "not before" is no loss of sense, but the count cannot tell.
+        assert!(warnings[0].starts_with("drift: kept original sentence 1"));
     }
 
     #[test]
@@ -2357,6 +2726,15 @@ mod tests {
         assert!(no_text_answer("Hi all.", "大家好。", "Please paste the text here.").is_some());
         let refused = "This request was blocked by the filters. Please try rephrasing your prompt.";
         assert!(no_text_answer(steps, steps, refused).is_some());
+        // Seen mid-chain: accepted, it left nothing to rewrite and the guard restored the source.
+        let zh = "\u{7eed}\u{8d39}\u{4e3a} $4,200\u{ff0c}\u{65b0}\u{5e73}\u{53f0} $3,100\u{3002}";
+        let source = "The renewal costs $4,200, while the new platform is $3,100.";
+        for refused in [
+            "I'm just a text model, so I don't have that info or can't do it.",
+            "\u{6211}\u{53ea}\u{662f}\u{4e00}\u{4e2a}\u{8bed}\u{8a00}\u{6a21}\u{578b}\u{ff0c}\u{6ca1}\u{6cd5}\u{5e2e}\u{5230}\u{4f60}\u{3002}",
+        ] {
+            assert!(no_text_answer(source, zh, refused).is_some(), "{refused}");
+        }
         let said = "The request was blocked by the proxy at 09:00.";
         assert!(no_text_answer(said, "09:00 请求被代理拦截。", said).is_none());
     }
@@ -3016,5 +3394,130 @@ mod tests {
             let got = group_counts(t).get("obligation").copied().unwrap_or(0);
             assert_eq!(got, n, "{t}");
         }
+    }
+
+    #[test]
+    fn guard_keeps_the_rewrite_when_every_point_is_there() {
+        let original = "Option A is the stronger of the two options, primarily because it correctly identifies the root cause of the fault. The customer reported that the pump stops on runs longer than 40 minutes, and Option A accurately traces this to the heat cut-out, which is set to 60 degrees. It then provides a targeted fix that raises the limit for the main pump only, leaving all other pumps unchanged. It also includes a check that reproduces the fault before the fix is applied.\n\nOption B, by contrast, attributes the fault to a worn seal and recommends buying a larger pump. While this suggestion is clearly explained and well laid out, it does not address the actual cause, and the pump would continue to stop after the change. Furthermore, it modifies 3 parts that are unrelated to the request, which introduces unnecessary risk.\n\nOption A is not without its shortcomings. It does not mention that the controller must be restarted before the new limit takes effect, which could leave the customer confused. However, this is a minor omission compared to an incorrect diagnosis. Overall, Option A is significantly more helpful and should be preferred.";
+        let rewrite = "Option A wins, it caught the 60-degree heat cut-out on runs over 40 minutes, left other pumps alone, and added a check that fails before the fix.\n\nOption B's layout's neat, sure, still blames the seal, says get a bigger pump, the pump keeps stopping, and it touched 3 unrelated parts for nothing.\n\nDidn't mention restarting the controller for the limit to take, which could trip people up, way less bad than missing the fault, go Option A.";
+        let (text, warnings) = guard(original, rewrite);
+        let first = rewrite.split("\n\n").next().unwrap();
+        assert!(text.starts_with(first), "{text}");
+        for point in ["40 minutes", "seal", "3 ", "restart"] {
+            assert_eq!(text.matches(point).count(), 1, "{point}: {text}");
+        }
+        assert!(
+            !warnings
+                .iter()
+                .any(|w| w.contains("kept original paragraph")),
+            "{warnings:?}"
+        );
+    }
+
+    #[test]
+    fn guard_puts_back_only_the_sentence_that_was_lost() {
+        let original = "The lift will be out of service on Monday 4 May while the motor is replaced. Contractors expect the work to take around six hours. Please do not use the goods lift for passengers. The stairs at both ends of the building will stay open all day.";
+        let rewrite = "Lift's off Monday 4 May for a new motor, about six hours of work, and the stairs at both ends of the building stay open.";
+        let (text, _) = guard(original, rewrite);
+        assert!(text.contains("Please do not use the goods lift"), "{text}");
+        assert!(text.contains("Lift's off Monday 4 May"), "{text}");
+        assert_eq!(text.matches("4 May").count(), 1, "{text}");
+        assert_eq!(text.matches("both ends").count(), 1, "{text}");
+    }
+
+    /// What a rewrite goes through when the repair hop changes nothing.
+    fn guard_and_settle(original: &str, rewrite: &str) -> (String, Vec<String>) {
+        let (out, warnings) = guard(original, rewrite);
+        settle(original, rewrite, &out, warnings)
+    }
+
+    #[test]
+    fn a_put_back_neither_repeats_nor_drops_a_neighbouring_point() {
+        let original = "During the trial, the crew found that repeat orders could not be copied automatically. Each one would need to be typed in again by hand, which we estimate would take approximately 45 hours. In addition, the new system does not currently support shift swaps, which are essential for the way we handle late evenings. The supplier has indicated that this feature is planned, but it has not committed to a release date.";
+        let rewrite = "Trial won't copy repeat orders, about 45 hours of typing by hand. No swaps either, needed for late evenings; supplier says it's planned, no date.";
+        let (text, _) = guard_and_settle(original, rewrite);
+        assert_eq!(text.matches("repeat orders").count(), 1, "{text}");
+        assert_eq!(text.matches("45 hours").count(), 1, "{text}");
+        assert_eq!(text.matches("late evenings").count(), 1, "{text}");
+        assert_eq!(text.matches("planned").count(), 1, "{text}");
+        let original = "Staff feedback on the phone version was overwhelmingly positive. For this reason, I suggest that we revisit the decision before the next renewal, provided that shift swaps have been released by then. Until that condition is met, switching would create more work than it saves.";
+        let rewrite = "Staff love the phone version. We can check again before renewal if swaps ship; till then, switching takes more work than it saves.";
+        let (text, _) = guard_and_settle(original, rewrite);
+        assert_eq!(text.matches("renewal").count(), 1, "{text}");
+        assert_eq!(text.matches("work than it saves").count(), 1, "{text}");
+    }
+
+    #[test]
+    fn a_put_back_replaces_its_reworded_twin() {
+        let original = "The book fair takes place from 12 to 15 November. All tables must be fully set up by 9:30 on the first day, as the doors open shortly afterwards. Please note that tables may not be packed away before 16:00 on the last day. Electricity is included, but extension leads are not supplied. If you have any questions regarding access, please contact Hana on 555 0163.";
+        let rewrite = "Book fair Nov 12-15. Tables up by 9:30 day one, doors soon after, and pack them away after 16:00 last day. Power's on; bring cords. Access questions? Call Hana, 555 0163.";
+        let (text, _) = guard_and_settle(original, rewrite);
+        assert_eq!(text.matches("9:30").count(), 1, "{text}");
+        assert_eq!(text.matches("16:00").count(), 1, "{text}");
+        let cords = text.matches("cords").count() + text.matches("leads").count();
+        assert_eq!(cords, 1, "{text}");
+        assert!(text.contains("555 0163"), "{text}");
+    }
+
+    #[test]
+    fn a_put_back_at_the_end_does_not_repeat_the_last_sentence() {
+        let original = "The total cost is estimated at $190, and a deposit of 20% is payable before we order the parts. Should you decide to cancel after the parts have been ordered, a cancellation fee of $35 will apply. The work is expected to take five working days, although delivery delays may occur. Please let us know by Friday whether you would like to proceed.";
+        let rewrite = "It's about $190, 20% down before we order parts. Cancel after that and it's $35. 5 workdays, maybe more if shipping crawls; tell us by Friday.";
+        let (text, warnings) = guard_and_settle(original, rewrite);
+        for (a, b) in [("five working", "5 workdays"), ("tell us", "let us know")] {
+            let n = text.matches(a).count() + text.matches(b).count();
+            assert_eq!(n, 1, "{a}: {text} {warnings:?}");
+        }
+        assert_eq!(text.matches("Friday").count(), 1, "{text}");
+        assert!(text.contains("$35"), "{text}");
+        // A deadline without its request is no answer to "let us know by".
+        let vague = rewrite.replace("tell us by Friday", "Friday call");
+        let (text, _) = guard_and_settle(original, &vague);
+        assert!(text.contains("Please let us know by Friday"), "{text}");
+        assert_eq!(text.matches("Friday").count(), 1, "{text}");
+    }
+
+    #[test]
+    fn a_request_for_an_answer_needs_more_than_its_deadline() {
+        let original = "Parts take five days. Please let us know by Friday whether to go on.";
+        let gone = |t: &str| {
+            guard_issues(original, t)
+                .iter()
+                .any(|i| i.contains("request for an answer"))
+        };
+        assert!(gone("Parts take five days; Friday call."));
+        assert!(!gone(
+            "Parts take five days; tell us by Friday if it's a go."
+        ));
+        assert!(!gone("Parts take five days; go on? Yes or no by Friday."));
+        assert!(!gone("Parts take five days; call Hana by Friday to go on."));
+    }
+
+    #[test]
+    fn a_plan_without_a_date_is_not_a_pledge() {
+        assert!(!is_filler(
+            "The supplier says this is planned, but it has not committed to a release date."
+        ));
+        assert!(is_filler("We are committed to excellent service."));
+        let original = "The new system does not currently support shift swaps, which are essential for the way we run evenings. The supplier has indicated that this feature is planned, but it has not committed to a release date.";
+        let kept = "No shift swaps either, which we need for evenings; the supplier says it's planned, no date.";
+        assert!(guard(original, kept).0.contains("planned, no date"));
+        let lost = "No shift swaps either, which we need for evenings.";
+        let (text, _) = guard(original, lost);
+        assert!(text.contains("not committed to a release date"), "{text}");
+    }
+
+    #[test]
+    fn names_in_the_greeting_and_sign_off_come_back_once() {
+        let original = "Hi Priya,\n\nThe chairs are delayed until 12 June.\n\nKind regards,\nTomas";
+        assert_eq!(
+            keep_names(original, "Chairs are late, now 12 June."),
+            "Hi Priya,\n\nChairs are late, now 12 June.\n\nTomas"
+        );
+        let whole = "Hi Priya,\n\nChairs are late, now 12 June.\n\nTomas";
+        assert_eq!(keep_names(original, whole), whole);
+        let nobody = "Hi team,\n\nThe chairs are delayed.\n\nKind regards,\nThe Office Team";
+        let short = "Chairs are late.\n\nThe Office Team";
+        assert_eq!(keep_names(nobody, short), short);
     }
 }
