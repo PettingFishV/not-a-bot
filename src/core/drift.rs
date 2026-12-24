@@ -134,7 +134,7 @@ fn past_a_time(words: &[String], k: usize) -> bool {
         w.starts_with(|c: char| c.is_ascii_digit())
             || matches!(
                 w.as_str(),
-                "half" | "quarter" | "five" | "ten" | "twenty" | "minutes"
+                "the" | "half" | "quarter" | "five" | "ten" | "twenty" | "minutes"
             )
     };
     words.get(k + 1).is_some_and(|w| {
@@ -2948,6 +2948,7 @@ mod tests {
             ("The bus goes at half past 6.", 0),
             ("The bus goes at 10 past 6.", 0),
             ("We looked at past orders.", 0),
+            ("We ran it over the past 2 weeks.", 0),
         ] {
             assert_eq!(group_counts(t).get("limit").copied().unwrap_or(0), n, "{t}");
         }
