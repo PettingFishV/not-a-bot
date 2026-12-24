@@ -124,6 +124,23 @@ fn without_false_duties(lower: &str) -> String {
     MILD.replace_all(&s, "hardly $1").into_owned()
 }
 
+/// "Past 8pm" as "after 8pm"; "half past 8" and "ten past 8" tell the time.
+fn past_a_time(words: &[String], k: usize) -> bool {
+    let clock = |w: &String| {
+        w.starts_with(|c: char| c.is_ascii_digit())
+            || matches!(
+                w.as_str(),
+                "half" | "quarter" | "five" | "ten" | "twenty" | "minutes"
+            )
+    };
+    words.get(k + 1).is_some_and(|w| {
+        w.starts_with(|c: char| c.is_ascii_digit()) || w == "noon" || w == "midnight"
+    }) && !k
+        .checked_sub(1)
+        .and_then(|p| words.get(p))
+        .is_some_and(clock)
+}
+
 /// Lowercase word tokens with contractions expanded (`don't` -> `do not`,
 /// `I'll` -> `i will`) and the `i think` hedge as one token.
 fn tokens(text: &str) -> Vec<String> {
@@ -154,6 +171,8 @@ fn tokens(text: &str) -> Vec<String> {
     for (k, w) in words.iter().enumerate() {
         if w == "till" && k > 0 && !matches!(words[k - 1].as_str(), "the" | "a" | "our" | "each") {
             out.push("until".to_string());
+        } else if w == "past" && past_a_time(&words, k) {
+            out.push("after".to_string());
         } else if w == "gotta"
             || (w == "to" && k > 0 && matches!(words[k - 1].as_str(), "have" | "has" | "got"))
         {
@@ -650,7 +669,9 @@ fn kept_tighter(original: &str, text: &str) -> [usize; 4] {
             .unwrap()
     });
     static OR_ELSE: Lazy<Regex> = Lazy::new(|| {
-        Regex::new(r"(?i)\bor (?:else|i|you|your|we|they|it|the|any)\b|\botherwise\b").unwrap()
+        // "Move it by 9; anything left there may be towed" names the outcome too.
+        Regex::new(r"(?i)\bor (?:else|i|you|your|we|they|it|the|any)\b|\botherwise\b|\b(?:anything|whatever|any [a-z]+|those) (?:that's |that is |you )?(?:still|left|leave)\b")
+            .unwrap()
     });
     static OFFLINE: Lazy<Regex> = Lazy::new(|| {
         Regex::new(r"(?i)\bwithout (?:an? |any )?(?:internet|network|web|wi-?fi)\b").unwrap()
@@ -2870,6 +2891,26 @@ mod tests {
     fn a_farewell_does_not_replace_the_way_to_answer() {
         let o = "Meet the guide at Gate 4 at 9am.\n\nWe look forward to sharing a great day with you. If you have any questions about the gear or the refund, simply reply directly to this message and our team will assist you. Thank you for choosing us for your day out, and we wish you safe travels until we see you at Gate 4.";
         let t = "Meet the guide at Gate 4 at 9am.\n\nQuestions about the gear or the refund? Reply straight to this email; the team will help.";
+        assert_eq!(guard(o, t).0, t);
+    }
+
+    #[test]
+    fn past_a_time_is_after_it() {
+        for (t, n) in [
+            ("Skip big prints past 6pm.", 1),
+            ("Nobody gets in past midnight.", 1),
+            ("The bus goes at half past 6.", 0),
+            ("The bus goes at 10 past 6.", 0),
+            ("We looked at past orders.", 0),
+        ] {
+            assert_eq!(group_counts(t).get("limit").copied().unwrap_or(0), n, "{t}");
+        }
+    }
+
+    #[test]
+    fn an_order_with_its_outcome_is_as_firm_as_must() {
+        let o = "All bins must be moved by 8am on Monday, otherwise they may be taken away.";
+        let t = "Move your bins before 8am on Monday, anything left behind might get taken away.";
         assert_eq!(guard(o, t).0, t);
     }
 
