@@ -90,6 +90,26 @@
     "desklib": 0.075
    },
    "text": "March 14 lunch venue's changed. Harbour Room's out, so I've tentatively got Olive & Rye at 12:30. Seats 18, enough for everyone so far. Let me know by Friday if it works."
+  },
+  "0.7.0 DeepSeek V4.1 Flash": {
+   "chars": 266,
+   "scores": {
+    "e5raid": 0.848,
+    "sa": 0.221,
+    "fakespot": 0.044,
+    "desklib": 0.091
+   },
+   "text": "Priya, the venue for the March 14 team lunch changed: Harbour Room fell through, so I tentatively booked Olive & Rye for 12:30. It seats 18, so everyone who's said they're coming so far should fit with room to spare. Does that work for you? Please confirm by Friday."
+  },
+  "0.7.0 Gemini helium": {
+   "chars": 205,
+   "scores": {
+    "e5raid": 0.687,
+    "sa": 0.011,
+    "fakespot": 0.008,
+    "desklib": 0.059
+   },
+   "text": "Priya, team lunch on March 14 moved, no Harbour Room left, so I put a hold on Olive & Rye at 12:30 instead. Fits 18, which ought to cover who's said yes so far; let me know by Friday if that works for you."
   }
  },
  "s01": {
@@ -183,6 +203,26 @@
     "desklib": 0.358
    },
    "text": "Update on the export bug: found the cause. Date filters weren't working, so it tried to pull all 2.4 million rows and timed out. Fix is on staging now; exports take about 40 seconds. Someone please check it before I push to production tomorrow morning."
+  },
+  "0.7.0 DeepSeek V4.1 Flash": {
+   "chars": 312,
+   "scores": {
+    "e5raid": 0.82,
+    "sa": 0.05,
+    "fakespot": 0.028,
+    "desklib": 0.064
+   },
+   "text": "Quick update on the export bug: the date filter was ignored, so the job tried to load all 2.4 million rows and timed out. That's the root cause. I've deployed the fix to staging, and exports now take about 40 seconds. I ship to production tomorrow morning, and before then someone on your side needs to check it."
+  },
+  "0.7.0 Gemini helium": {
+   "chars": 194,
+   "scores": {
+    "e5raid": 0.81,
+    "sa": 0.016,
+    "fakespot": 0.022,
+    "desklib": 0.35
+   },
+   "text": "Export bug update: date filter got skipped, so it tried to pull all 2.4 million rows and timed out. Fix is up on staging now, takes about 40 sec. Check it before I push to prod tomorrow morning."
   }
  },
  "s02": {
@@ -276,6 +316,26 @@
     "desklib": 0.342
    },
    "text": "Sent a new kettle today for order #48213. Should be there in 3-5 business days. Don't send the old one back, but unplug it and stop using it since the cracked base is dangerous. If the new one isn't here by June 9, reply to this email and we'll give you back the full $64.90."
+  },
+  "0.7.0 DeepSeek V4.1 Flash": {
+   "chars": 348,
+   "scores": {
+    "e5raid": 0.875,
+    "sa": 0.675,
+    "fakespot": 0.061,
+    "desklib": 0.513
+   },
+   "text": "The kettle from order #48213 arrived damaged. We sent a replacement today, it should get there within 3-5 business days. You don't need to send the damaged one back, but unplug it and stop using it: the cracked base could be a safety risk. If the replacement hasn't arrived by June 9, reply to this email and we'll give you a full refund of $64.90."
+  },
+  "0.7.0 Gemini helium": {
+   "chars": 237,
+   "scores": {
+    "e5raid": 0.808,
+    "sa": 0.012,
+    "fakespot": 0.014,
+    "desklib": 0.144
+   },
+   "text": "A new kettle for order #48213 went out today, 3-5 business days to get there. Don't send the cracked one back, just pull the plug and leave it alone, it could be unsafe. No show by June 9? Reply here and we'll give back the whole $64.90."
   }
  },
  "s03": {
@@ -369,6 +429,26 @@
     "desklib": 0.124
    },
    "text": "Draft's good and the point's clear. Just 2 fixes: section 2 says churn dropped 12%, but the chart on page 4 says 9%, so make those match. Also, that pricing idea in the conclusion comes out of nowhere and might confuse people, cut it or move it to section 3. Fix the numbers and I would be happy to approve it."
+  },
+  "0.7.0 DeepSeek V4.1 Flash": {
+   "chars": 393,
+   "scores": {
+    "e5raid": 0.77,
+    "sa": 0.006,
+    "fakespot": 0.016,
+    "desklib": 0.14
+   },
+   "text": "The draft holds together and the main argument lands. 2 things could still use a pass. Section 2 says churn fell 12%, but the chart on page 4 shows 9%, those numbers have to match. And the conclusion brings up a new pricing idea that nothing else talks about, which could trip readers up. I'd recommend either cutting it or moving it into section 3. Once the numbers are fixed, I'd approve it."
+  },
+  "0.7.0 Gemini helium": {
+   "chars": 288,
+   "scores": {
+    "e5raid": 0.438,
+    "sa": 0.011,
+    "fakespot": 0.002,
+    "desklib": 0.026
+   },
+   "text": "Clear draft, main point's easy to follow, still needs a few fixes. Part 2 says churn dropped 12%, page 4's chart says 9%, so match those up. The ending drops a brand-new price idea out of nowhere, which'll trip people up; cut it or move it to part 3. Fix the numbers and I can approve it."
   }
  },
  "s04": {
@@ -462,6 +542,26 @@
     "desklib": 0.663
    },
    "text": "Hey, office Wi-Fi's down for maintenance this Thursday, 6pm to 9pm. Both networks will be out. Grab your files early or use a hotspot if you're staying late."
+  },
+  "0.7.0 DeepSeek V4.1 Flash": {
+   "chars": 213,
+   "scores": {
+    "e5raid": 0.915,
+    "sa": 0.612,
+    "fakespot": 0.034,
+    "desklib": 0.642
+   },
+   "text": "Hey, office Wi-Fi is off for planned maintenance this Thursday, 6–9pm. Both guest and staff networks will be unavailable, so plan ahead. Staying late? Download what you need before then, or use your phone hotspot."
+  },
+  "0.7.0 Gemini helium": {
+   "chars": 163,
+   "scores": {
+    "e5raid": 0.875,
+    "sa": 0.06,
+    "fakespot": 0.143,
+    "desklib": 0.281
+   },
+   "text": "Hey team, office Wi-Fi's down Thursday, 6pm–9pm, for planned work, both guest and staff lines. Staying late? Grab your files first, or hop on your phone's hotspot."
   }
  },
  "s05": {
@@ -555,6 +655,26 @@
     "desklib": 0.271
    },
    "text": "I'm not renewing the storage unit after August 31. Rent jumped from $180 to $235 and we're only using half the space. Tomasz is taking the camera gear in his garage; we can sell or donate the rest of the furniture. Let me know by August 15 if you want anything."
+  },
+  "0.7.0 DeepSeek V4.1 Flash": {
+   "chars": 414,
+   "scores": {
+    "e5raid": 0.921,
+    "sa": 0.716,
+    "fakespot": 0.895,
+    "desklib": 0.953
+   },
+   "text": "Quick follow-up on the storage unit we talked about. After thinking it over, I've decided not to renew the lease when it ends on August 31. The monthly cost went up from $180 to $235, and we're only using about half the space. Tomasz has kindly offered to store the camera gear in his garage, while the rest of the furniture can be sold or donated. If there's anything you'd like to keep, let me know by August 15."
+  },
+  "0.7.0 Gemini helium": {
+   "chars": 268,
+   "scores": {
+    "e5raid": 0.686,
+    "sa": 0.016,
+    "fakespot": 0.014,
+    "desklib": 0.294
+   },
+   "text": "I won't renew the storage lease on August 31, rent jumped from $180 to $235 and we only use half of it anyway. Tomasz offered to store the camera gear in his garage; we can sell or give away the rest of the furniture. Tell me by August 15 if you want to keep anything."
   }
  },
  "s06": {
@@ -648,6 +768,26 @@
     "desklib": 0.28
    },
    "text": "Got the crash on 3.2.1. Thumbnail cache thinks everything's ASCII when filenames have emojis.\n\nTurn off thumbnails in Settings > Files for now. 3.2.2 should fix it, but no date yet.\n\nI've only tried Windows 11. What OS are you on?"
+  },
+  "0.7.0 DeepSeek V4.1 Flash": {
+   "chars": 363,
+   "scores": {
+    "e5raid": 0.814,
+    "sa": 0.012,
+    "fakespot": 0.036,
+    "desklib": 0.444
+   },
+   "text": "I got the crash you reported to happen on 3.2.1: put an emoji in a file name and it dies. Looks like the thumbnail cache is behind it, it assumes every name is plain ASCII. For now, turn off thumbnails in Settings > Files. The real fix is planned for 3.2.2, though I can't promise a release date yet. Also, tell me your OS version, I've only tested on Windows 11."
+  },
+  "0.7.0 Gemini helium": {
+   "chars": 288,
+   "scores": {
+    "e5raid": 0.722,
+    "sa": 0.012,
+    "fakespot": 0.013,
+    "desklib": 0.069
+   },
+   "text": "Hit the same crash on 3.2.1 when a file name has an emoji. Looks like the thumbnail cache thinks everything's plain ASCII, so turn off thumbnails in Settings > Files for now. A real fix is lined up for 3.2.2, no date yet. I've only tried Windows 11, so tell me your OS version if you can."
   }
  },
  "s07": {
@@ -741,6 +881,26 @@
     "desklib": 0.232
    },
    "text": "Marcus,\n\n$4,850 is a bit much, mostly because of the scaffolding. Can we scrap that if we just do the ground floor this year? Also, don't start before November 3, we're away."
+  },
+  "0.7.0 DeepSeek V4.1 Flash": {
+   "chars": 261,
+   "scores": {
+    "e5raid": 0.849,
+    "sa": 0.015,
+    "fakespot": 0.02,
+    "desklib": 0.098
+   },
+   "text": "Hi Marcus, got the quote. $4,850 is a bit higher than we expected, mostly the scaffolding. If we're only painting the ground floor this year, can the scaffolding come out? Also, we're away travelling until November 3, so please start no earlier than November 3."
+  },
+  "0.7.0 Gemini helium": {
+   "chars": 215,
+   "scores": {
+    "e5raid": 0.855,
+    "sa": 0.022,
+    "fakespot": 0.42,
+    "desklib": 0.678
+   },
+   "text": "Marcus, $4,850 is more than we thought, mostly from the scaffolding. Can we drop it if we only paint downstairs this year? We're away till November 3, so don't start before then. Let's see what works for both of us."
   }
  },
  "s08": {
@@ -834,6 +994,26 @@
     "desklib": 0.212
    },
    "text": "Out Monday for a doctor's visit. Lena's got the permissions to cover urgent support tickets. Q2 report's done and in the finance folder. Back Tuesday morning to catch up on messages."
+  },
+  "0.7.0 DeepSeek V4.1 Flash": {
+   "chars": 276,
+   "scores": {
+    "e5raid": 0.763,
+    "sa": 0.025,
+    "fakespot": 0.034,
+    "desklib": 0.301
+   },
+   "text": "I'm out Monday for a medical appointment. Lena's covering urgent support tickets while I'm gone, and she has all the access she needs. The Q2 report is already done and shared in the finance folder. Back online Tuesday morning, and I'll reply to whatever's still waiting then."
+  },
+  "0.7.0 Gemini helium": {
+   "chars": 190,
+   "scores": {
+    "e5raid": 0.748,
+    "sa": 0.012,
+    "fakespot": 0.012,
+    "desklib": 0.149
+   },
+   "text": "Just a heads-up: I'm out Monday for a doctor visit, Lena's got urgent tickets and all the access she needs. Q2 report's done in the finance folder; I'll catch up on messages Tuesday morning."
   }
  },
  "s09": {
@@ -927,6 +1107,26 @@
     "desklib": 0.255
    },
    "text": "PR looks good overall. One dealbreaker though: the retry loop has no cap, so if a request keeps failing, it'll just run forever. Set it to 5.\n\n`doStuff` is a vague name, maybe rename it so it's clearer? Up to you. Tests are great, especially the empty input cases."
+  },
+  "0.7.0 DeepSeek V4.1 Flash": {
+   "chars": 384,
+   "scores": {
+    "e5raid": 0.632,
+    "sa": 0.024,
+    "fakespot": 0.018,
+    "desklib": 0.033
+   },
+   "text": "I've looked at the pull request and the changes are fine overall. One thing blocks the merge: the retry loop has no cap, so a request that keeps failing would retry forever. I'd cap it at 5 tries. Minor too: `doStuff` doesn't say what it does, and a clearer name would read better, though that's fully optional. Tests are great, and the empty-input edge cases are especially thorough."
+  },
+  "0.7.0 Gemini helium": {
+   "chars": 281,
+   "scores": {
+    "e5raid": 0.733,
+    "sa": 0.01,
+    "fakespot": 0.003,
+    "desklib": 0.027
+   },
+   "text": "PR's mostly good, just one thing that has to stop the merge: the retry loop has no cap, so a call that keeps failing runs forever, suggest capping it at 5 attempts. Renaming `doStuff` would make it easier to read, though you don't have to. Tests cover a lot, empty-input cases too."
   }
  },
  "s10": {
@@ -1020,6 +1220,26 @@
     "desklib": 0.354
    },
    "text": "Mr. Okafor, your May 22 10:15 slot with Dr. Lindqvist changed. Now it's May 29 at 14:00, same clinic.\n\nBring your referral letter and a list of meds. No eating 8 hours before.\n\nCall 555 0142 at least 48 hours early if that doesn't work, or you'll be charged $40."
+  },
+  "0.7.0 DeepSeek V4.1 Flash": {
+   "chars": 355,
+   "scores": {
+    "e5raid": 0.856,
+    "sa": 0.011,
+    "fakespot": 0.009,
+    "desklib": 0.802
+   },
+   "text": "Mr. Okafor, your appointment with Dr. Lindqvist on May 22 at 10:15 got moved to May 29 at 14:00, same clinic, because something unexpected came up. Bring your referral letter and a list of all the medicines you take right now, and don't eat for 8 hours beforehand. If that time doesn't work, call 555 0142 at least 48 hours ahead or you'll be charged $40."
+  },
+  "0.7.0 Gemini helium": {
+   "chars": 234,
+   "scores": {
+    "e5raid": 0.862,
+    "sa": 0.007,
+    "fakespot": 0.005,
+    "desklib": 0.565
+   },
+   "text": "Mr. Okafor: Dr. Lindqvist moved your May 22, 10:15 slot to May 29 at 14:00, same clinic. Bring your referral letter and med list; no food for 8 hours before. If this time won't work, call 555 0142 at least 48 hours ahead, or it's $40."
   }
  },
  "s11": {
@@ -1113,6 +1333,26 @@
     "desklib": 0.16
    },
    "text": "2 weeks of testing, go with Falcon. Nightly imports take 22 minutes, Heron takes 51, and Falcon's way easier to set up. Heron has a better dashboard, but we won't really use it. Falcon's $30 more a month. Only tested with up to 50 users."
+  },
+  "0.7.0 DeepSeek V4.1 Flash": {
+   "chars": 323,
+   "scores": {
+    "e5raid": 0.551,
+    "sa": 0.024,
+    "fakespot": 0.022,
+    "desklib": 0.227
+   },
+   "text": "Tested both over the last 2 weeks. I'd go with Falcon over Heron. Falcon's nightly import took 22 minutes, Heron's took 51, and Falcon needs way less setup. Heron's dashboard is nicer, sure, but our team wouldn't use it day to day. Falcon does cost $30 more a month, and I haven't tested either with more than 50 users yet."
+  },
+  "0.7.0 Gemini helium": {
+   "chars": 212,
+   "scores": {
+    "e5raid": 0.463,
+    "sa": 0.008,
+    "fakespot": 0.003,
+    "desklib": 0.227
+   },
+   "text": "Go with Falcon, skip Heron. Nightly import takes 22 min vs 51 min, way less setup. Heron's nicer dashboard won't get daily use. Falcon's $30/mo more, and neither got tested past 50 users after 2 weeks of testing."
   }
  },
  "s12": {
@@ -1206,6 +1446,26 @@
     "desklib": 0.098
    },
    "text": "1 month in. Your ticket replies are clear and on time, which helps a lot. But move billing disputes up faster, 2 sat for 3 days last week before Dana saw 'em. From now on, any dispute over $200 needs to be escalated the same day. Let's chat next Wednesday about how it's going."
+  },
+  "0.7.0 DeepSeek V4.1 Flash": {
+   "chars": 367,
+   "scores": {
+    "e5raid": 0.858,
+    "sa": 0.022,
+    "fakespot": 0.204,
+    "desklib": 0.097
+   },
+   "text": "You're a month in. Some feedback. Your ticket replies are clear and consistently on time, and they've helped the team a lot. One thing to work on: escalate billing disputes sooner. Last week 2 of them sat 3 days before Dana saw them. From now on, please escalate any dispute over $200 the same day. Let's find a time next Wednesday to talk about how things are going."
+  },
+  "0.7.0 Gemini helium": {
+   "chars": 224,
+   "scores": {
+    "e5raid": 0.547,
+    "sa": 0.009,
+    "fakespot": 0.077,
+    "desklib": 0.148
+   },
+   "text": "Your ticket replies are clear and on time, the crew already feels it. Flag billing fights sooner; 2 sat 3 days before Dana saw 'em. Going forward, pass along any dispute over $200 the same day. Let's catch up next Wednesday."
   }
  },
  "s13": {
@@ -1299,6 +1559,26 @@
     "desklib": 0.445
    },
    "text": "Still need 2 volunteers for the school fair on Saturday, September 20. 9am to 1pm, mostly setting up tables and selling drink tickets. No experience needed, but you've got to be 18+ and sign the safety form by Wednesday. Lunch is on us. Message Aroha if you're in."
+  },
+  "0.7.0 DeepSeek V4.1 Flash": {
+   "chars": 288,
+   "scores": {
+    "e5raid": 0.839,
+    "sa": 0.018,
+    "fakespot": 0.015,
+    "desklib": 0.499
+   },
+   "text": "School fair's Saturday, Sept 20, and we still need 2 volunteers. Shift's 9am to 1pm, mostly setting up tables and selling drink tickets. No experience needed, but you have to be over 18 and sign the safety form by Wednesday. Everyone who helps gets lunch. Want in? Message Aroha directly."
+  },
+  "0.7.0 Gemini helium": {
+   "chars": 219,
+   "scores": {
+    "e5raid": 0.769,
+    "sa": 0.024,
+    "fakespot": 0.006,
+    "desklib": 0.448
+   },
+   "text": "Still need 2 volunteers for the school fair on Sat, Sept 20, 9am to 1pm, putting out tables and selling drink tickets. No experience needed, just 18+, sign the safety form by Wed. Free lunch. Message Aroha if you're in."
   }
  },
  "s14": {
@@ -1392,6 +1672,26 @@
     "desklib": 0.71
    },
    "text": "Ms. Halvorsen, your library card expires February 12. Swing by the front desk with a valid photo ID and proof of address to renew. It's free for residents, but non-residents pay $35 a year. Renew it in time or you'll lose your holds."
+  },
+  "0.7.0 DeepSeek V4.1 Flash": {
+   "chars": 256,
+   "scores": {
+    "e5raid": 0.875,
+    "sa": 0.716,
+    "fakespot": 0.151,
+    "desklib": 0.879
+   },
+   "text": "Ms. Halvorsen,\n\nYour library card expires on February 12. To renew it, bring a valid photo ID and proof of address to the front desk. Residents renew free; non-residents pay $35 a year. If you don't renew in time, any holds you've placed will be cancelled."
+  },
+  "0.7.0 Gemini helium": {
+   "chars": 206,
+   "scores": {
+    "e5raid": 0.724,
+    "sa": 0.019,
+    "fakespot": 0.01,
+    "desklib": 0.619
+   },
+   "text": "Ms. Halvorsen, your library card runs out Feb 12. Bring valid photo ID and proof of address to the desk to renew it, free if you live here, $35 a year if you don't. Miss the date and your holds get dropped."
   }
  },
  "s15": {
@@ -1485,6 +1785,26 @@
     "desklib": 0.046
    },
    "text": "Phase one of the migration wrapped last night, 14 of the 20 tables are on the new cluster. The orders table took 3 hours instead of 45 minutes because an index was missing. The last 6 tables move Thursday night. Don't run big reports after 8pm then or they'll cut out."
+  },
+  "0.7.0 DeepSeek V4.1 Flash": {
+   "chars": 318,
+   "scores": {
+    "e5raid": 0.486,
+    "sa": 0.011,
+    "fakespot": 0.007,
+    "desklib": 0.073
+   },
+   "text": "First phase of the database migration finished last night. 14 of the 20 tables are on the new cluster now. One small snag: the orders table had no index, so it took 3 hours instead of the 45 minutes we expected. The last 6 tables go Thursday night. Don't run any big reports after 8 that night, they might get cut off."
+  },
+  "0.7.0 Gemini helium": {
+   "chars": 230,
+   "scores": {
+    "e5raid": 0.657,
+    "sa": 0.006,
+    "fakespot": 0.008,
+    "desklib": 0.064
+   },
+   "text": "Phase one wrapped last night, 14 of 20 tables are on the new cluster. Hit one snag: `orders` took 3 hours instead of 45 minutes because it missed an index. Last 6 move Thursday night; skip big reports after 8pm or they'll cut out."
   }
  },
  "s16": {
@@ -1578,6 +1898,26 @@
     "desklib": 0.358
    },
    "text": "Jonas, July 5th weekend's gone. Next one's open, $210 a night, stay at least 2. Pets are fine, but there's a $40 cleaning fee. Pay a 30% deposit within 7 days to lock it in."
+  },
+  "0.7.0 DeepSeek V4.1 Flash": {
+   "chars": 236,
+   "scores": {
+    "e5raid": 0.761,
+    "sa": 0.01,
+    "fakespot": 0.011,
+    "desklib": 0.532
+   },
+   "text": "You want to rent the cabin. July 5 weekend's already booked. The one after is open, $210 a night, 2 nights minimum. Pets are fine, just a one-time $40 cleaning fee. If you want it, you must pay a 30% deposit within 7 days to lock it in."
+  },
+  "0.7.0 Gemini helium": {
+   "chars": 222,
+   "scores": {
+    "e5raid": 0.717,
+    "sa": 0.014,
+    "fakespot": 0.007,
+    "desklib": 0.074
+   },
+   "text": "Jonas, July 5 weekend's gone, though the next one's open at $210 a night, 2-night minimum. Pets can come, just a one-off $40 cleaning fee; to lock it in, drop a 30% deposit within 7 days. Ping me if anything else comes up."
   }
  },
  "s17": {
@@ -1671,6 +2011,26 @@
     "desklib": 0.058
    },
    "text": "Launch's pushed to October 18 since the payment provider hasn't cleared the account. Mei's on it daily, and Viktor's fixing the landing page. Referral bonus, we'll talk about that Monday."
+  },
+  "0.7.0 DeepSeek V4.1 Flash": {
+   "chars": 314,
+   "scores": {
+    "e5raid": 0.863,
+    "sa": 0.185,
+    "fakespot": 0.037,
+    "desklib": 0.154
+   },
+   "text": "After this morning's talk, we agreed to push the launch to October 18. Main reason: the payment provider still hasn't approved our account. Mei will follow up with them every day, and Viktor will update the landing page to match. We didn't settle the referral bonus yet, so it's coming back up at Monday's meeting."
+  },
+  "0.7.0 Gemini helium": {
+   "chars": 240,
+   "scores": {
+    "e5raid": 0.462,
+    "sa": 0.008,
+    "fakespot": 0.008,
+    "desklib": 0.021
+   },
+   "text": "Launch's moved to Oct 18, payment folks still haven't OK'd our account. Mei's on them every day, Viktor's changing the landing page to match, and we haven't picked a referral bonus yet, so Monday's meeting. Tell me if I missed anything big."
   }
  },
  "s18": {
@@ -1764,6 +2124,26 @@
     "desklib": 0.563
    },
    "text": "App 5.4 is out. You can now see your trips from the last 30 days offline, though you can't edit anything yet. Fixed those double notifications on Android 14. If you're on version 4 or older, you'll have to sign in again after the update."
+  },
+  "0.7.0 DeepSeek V4.1 Flash": {
+   "chars": 305,
+   "scores": {
+    "e5raid": 0.823,
+    "sa": 0.065,
+    "fakespot": 0.028,
+    "desklib": 0.391
+   },
+   "text": "Mobile app 5.4 is out. It comes with offline mode: you can look at your last 30 days of trips with no internet. The duplicate notification problem on Android 14 is fixed too. One catch: you can't edit in offline mode yet. And if you're on version 4 or older, you'll have to sign in again after you update."
+  },
+  "0.7.0 Gemini helium": {
+   "chars": 211,
+   "scores": {
+    "e5raid": 0.781,
+    "sa": 0.072,
+    "fakespot": 0.013,
+    "desklib": 0.058
+   },
+   "text": "App 5.4 is out. You can look at your last 30 days of trips offline now, and we squashed that Android 14 double-alert bug. Can't edit stuff offline yet; on v4 or older, you'll have to sign back in after updating."
   }
  },
  "s19": {
@@ -1857,6 +2237,26 @@
     "desklib": 0.486
    },
    "text": "Car park's getting resurfaced June 3-5. Get your cars out by 7am on the first day or you may get towed and have to pay for it. Park at the school on Birch Road instead, about a 5-minute walk. If you struggle to get around, call Petra (555 0177) for a closer spot."
+  },
+  "0.7.0 DeepSeek V4.1 Flash": {
+   "chars": 292,
+   "scores": {
+    "e5raid": 0.729,
+    "sa": 0.009,
+    "fakespot": 0.001,
+    "desklib": 0.133
+   },
+   "text": "Car park gets resurfaced June 3 to 5. All cars must be gone by 7am on the first day, or they could be towed and the owner pays. Parking is sorted at the school on Birch Road, about a 5-minute walk. If getting about is hard for you, ring Petra on 555 0177 so a closer spot can be kept for you."
+  },
+  "0.7.0 Gemini helium": {
+   "chars": 250,
+   "scores": {
+    "e5raid": 0.836,
+    "sa": 0.009,
+    "fakespot": 0.001,
+    "desklib": 0.194
+   },
+   "text": "Car park gets redone between June 3 and 5. Move all cars before 7am on the first day, or they may get towed and you pay. Use the school on Birch Road, about 5 minutes on foot. Residents with limited mobility: call Petra on 555 0177 for a closer spot."
   }
  },
  "s20": {
@@ -1990,6 +2390,26 @@
     "desklib": 0.045
    },
    "text": "Laura, bring back the media-room projector by 5 pm Thursday, May 14, another team needs it for a client demo. If you don't return it by then, you may lose borrowing for 30 days. HDMI cable and signed checkout slip too. Need more time, ping me."
+  },
+  "0.7.0 DeepSeek V4.1 Flash": {
+   "chars": 339,
+   "scores": {
+    "e5raid": 0.779,
+    "sa": 0.689,
+    "fakespot": 0.023,
+    "desklib": 0.533
+   },
+   "text": "Laura, the projector you borrowed from the media room last week needs to be back by 5 pm Thursday, May 14. Another team already booked it for a client demo. If it isn't back by then, your borrowing privileges may be suspended for 30 days. Bring the HDMI cable and the signed checkout form when you return it. Need an extension? Contact me."
+  },
+  "0.7.0 Gemini helium": {
+   "chars": 303,
+   "scores": {
+    "e5raid": 0.747,
+    "sa": 0.087,
+    "fakespot": 0.054,
+    "desklib": 0.414
+   },
+   "text": "Laura, the media-room projector you took last week has to be back by 5 pm on Thursday, May 14, because another group booked it for a client demo. If you don't return it by then, you could lose borrowing rights for 30 days. Bring the HDMI cable and signed checkout slip. Need more time? Tell me straight."
   }
  },
  "s21": {
@@ -2123,6 +2543,26 @@
     "desklib": 0.015
    },
    "text": "Checkout was slow 'cause a query lacked an index, burning ~4.2s per hit. Added it yesterday at 16:30, now 310 ms on average, though peak load's untested so we might tweak it. Load test's maybe September 22; no bulk imports till then."
+  },
+  "0.7.0 DeepSeek V4.1 Flash": {
+   "chars": 371,
+   "scores": {
+    "e5raid": 0.81,
+    "sa": 0.16,
+    "fakespot": 0.119,
+    "desklib": 0.192
+   },
+   "text": "We've finished looking into the slow checkout page. One query had no index and was taking about 4.2 seconds per request. We added the index yesterday at 16:30, and average response time is down to 310 ms. Haven't tested it under peak load yet, so we might need more tweaks. The load test is tentatively set for September 22. Please don't run any bulk imports before then."
+  },
+  "0.7.0 Gemini helium": {
+   "chars": 264,
+   "scores": {
+    "e5raid": 0.518,
+    "sa": 0.008,
+    "fakespot": 0.011,
+    "desklib": 0.044
+   },
+   "text": "Found what slowed checkout down: a query didn't have an index, eating ~4.2s a hit. Added it yesterday at 16:30, now it's averaging 310 ms, though we haven't hit peak load yet so we might tweak more. Load test's maybe September 22, don't run bulk imports till then."
   }
  },
  "s22": {
@@ -2236,6 +2676,36 @@
     "desklib": 0.272
    },
    "text": "Pool on 3 is down for fixes Oct 8–11; gym and sauna stay running except Tuesday mornings. Flash a valid room card for free laps at Alder Inn, our partner spot, but no towels are provided there, plus kids under 12 have to stick with a grown-up the whole time."
+  },
+  "0.7.0 DeepSeek V4.1 Flash": {
+   "chars": 295,
+   "scores": {
+    "e5raid": 0.763,
+    "sa": 0.022,
+    "fakespot": 0.005,
+    "desklib": 0.739
+   },
+   "text": "The 3rd floor pool is shut for maintenance from October 8 to 11. The gym and sauna stay open the whole time, except Tuesday morning. With a valid room card, you can use the pool at our partner hotel Alder Inn for free. No towels there, though. Kids under 12 need an adult with them at all times."
+  },
+  "0.7.0 Gemini helium": {
+   "chars": 266,
+   "scores": {
+    "e5raid": 0.403,
+    "sa": 0.007,
+    "fakespot": 0.001,
+    "desklib": 0.349
+   },
+   "text": "Pool on level 3 shut for work for maintenance Oct 8 to 11. Gym and sauna stay open, not Tue morning though. Valid room card gets you in free at the Alder Inn pool, bring your own towels; none provided there. Kids under 12 have to stay with a grown-up the whole time."
+  },
+  "0.7.0 strong, DeepSeek V4.1 Flash + Gemini helium": {
+   "chars": 215,
+   "scores": {
+    "e5raid": 0.604,
+    "sa": 0.008,
+    "fakespot": 0.001,
+    "desklib": 0.039
+   },
+   "text": "Level 3 pool's out for fixes Oct 8–11. Gym and sauna stay up, except Tuesday morning. Flash your valid room card for a free dip at Alder Inn, bring your own towel. Under-12s must stay with a grown-up the whole time."
   }
  },
  "s23": {
@@ -2359,6 +2829,36 @@
     "desklib": 0.12
    },
    "text": "Can't OK your Lisbon claim yet, missing the €612 hotel bill, and the March 3 taxi slip has no price. Upload both by Wednesday; payback's usually within 10 workdays after that. No Meals over €55/day unless Ingrid cleared it first."
+  },
+  "0.7.0 DeepSeek V4.1 Flash": {
+   "chars": 375,
+   "scores": {
+    "e5raid": 0.788,
+    "sa": 0.534,
+    "fakespot": 0.03,
+    "desklib": 0.619
+   },
+   "text": "I can't approve the Lisbon trip expense report as it is now. The €612 hotel invoice isn't attached, and the taxi receipt from March 3 doesn't show an amount. Please upload both by Wednesday. Once they're in, the reimbursement should be processed within 10 working days.\n\nMeals are capped at €55 a day. Anything over that only gets reimbursed if Ingrid approves it in advance."
+  },
+  "0.7.0 Gemini helium": {
+   "chars": 292,
+   "scores": {
+    "e5raid": 0.608,
+    "sa": 0.007,
+    "fakespot": 0.003,
+    "desklib": 0.1
+   },
+   "text": "Can't sign off on your Lisbon expense report yet. Missing the €612 hotel bill, and the March 3 cab slip doesn't have a price on it, upload both by Wednesday, then it'll likely take within 10 working days to pay back. Meals over €55 a day won't get paid unless Ingrid approved them in advance."
+  },
+  "0.7.0 strong, DeepSeek V4.1 Flash + Gemini helium": {
+   "chars": 233,
+   "scores": {
+    "e5raid": 0.575,
+    "sa": 0.01,
+    "fakespot": 0.003,
+    "desklib": 0.173
+   },
+   "text": "Can't OK your Lisbon claim yet, no €612 hotel bill, no price on the March 3 cab slip. Upload both by Wednesday; payout should be processed within 10 working days after, and meals over €55/day don't count unless Ingrid said yes first."
   }
  },
  "s24": {
@@ -2482,6 +2982,36 @@
     "desklib": 0.454
    },
    "text": "Council green-lit our garden, up to $7,500 back on tools and dirt, nothing for work. Weather permitting, we should kick off late April and need 8+ folks that first weekend; no clue required, just ping Dmitri by April 2. We are currently looking for at least 8 volunteers for the first weekend. No prior gardening experience is necessary."
+  },
+  "0.7.0 DeepSeek V4.1 Flash": {
+   "chars": 313,
+   "scores": {
+    "e5raid": 0.89,
+    "sa": 0.084,
+    "fakespot": 0.057,
+    "desklib": 0.675
+   },
+   "text": "The council approved our community garden proposal. The grant covers up to $7,500 for tools and soil, but it can't pay for labor. Work is planned to start in late April, depending on the weather. We need at least 8 volunteers for the first weekend. Want in? Tell Dmitri by April 2. No gardening experience needed."
+  },
+  "0.7.0 Gemini helium": {
+   "chars": 265,
+   "scores": {
+    "e5raid": 0.712,
+    "sa": 0.01,
+    "fakespot": 0.005,
+    "desklib": 0.068
+   },
+   "text": "Council backed our garden plan, up to $7,500 for tools and dirt, and the grant can't pay for labour. Weather permitting, we should kick off in late April and need at least 8 folks for that first weekend; tell Dmitri by April 2 if you're in, no green thumb required."
+  },
+  "0.7.0 strong, DeepSeek V4.1 Flash + Gemini helium": {
+   "chars": 213,
+   "scores": {
+    "e5raid": 0.419,
+    "sa": 0.008,
+    "fakespot": 0.004,
+    "desklib": 0.061
+   },
+   "text": "Council said yes to our garden plan, up to $7,500, tools and dirt only, no paid crew. Late April if weather holds; need 8+ that first weekend, so ping Dmitri by April 2. No prior gardening experience is necessary."
   }
  },
  "s25": {
@@ -2605,6 +3135,248 @@
     "desklib": 0.044
    },
    "text": "Saturday at 22:00, DB hits 15.6, out ~45 mins, so save and unsaved work may be lost. Everyone must log out before it starts. Backups are set; sit tight; no extra action needed. If it tanks, we'll roll back to 14.9 and pick another slot. Farah'll post in status."
+  },
+  "0.7.0 DeepSeek V4.1 Flash": {
+   "chars": 365,
+   "scores": {
+    "e5raid": 0.881,
+    "sa": 0.022,
+    "fakespot": 0.086,
+    "desklib": 0.508
+   },
+   "text": "The database upgrades to 15.6 this Saturday at 22:00. Service will be down about 45 minutes, and unsaved work could get lost. Everyone has to log out before the maintenance window starts. Backups will be taken first, so you don't need to do anything extra. If the upgrade fails, we'll roll back to 14.9 and reschedule. Farah will post updates in the status channel."
+  },
+  "0.7.0 Gemini helium": {
+   "chars": 266,
+   "scores": {
+    "e5raid": 0.801,
+    "sa": 0.011,
+    "fakespot": 0.011,
+    "desklib": 0.2
+   },
+   "text": "DB's going to 15.6 this Saturday at 22:00, about 45 mins down, so save your stuff and log out before maintenance begins. Don't worry about backups, we've got that, and if it blows up we'll drop back to 14.9 and pick another time; Farah'll post in the status channel."
+  },
+  "0.7.0 strong, DeepSeek V4.1 Flash + Gemini helium": {
+   "chars": 216,
+   "scores": {
+    "e5raid": 0.837,
+    "sa": 0.007,
+    "fakespot": 0.002,
+    "desklib": 0.23
+   },
+   "text": "Saturday 22:00: DB to 15.6 (~45 min down). All users must log out before maintenance starts; save first or unsaved work may be lost. Backups handled; if it breaks, back to 14.9 and try later. Farah'll post in status."
+  }
+ },
+ "s26": {
+  "set": "fresh",
+  "source": {
+   "chars": 458,
+   "scores": {
+    "e5raid": 0.915,
+    "sa": 0.729,
+    "fakespot": 0.807,
+    "desklib": 0.498
+   },
+   "text": "Dear exhibitors, we would like to share the final arrangements for the craft market, which will take place from 12 to 15 November. All stands must be fully set up by 9:30 on the first day, as the doors open to the public shortly afterwards. Please note that stands may not be dismantled before 16:00 on the last day. Electricity is included, but extension leads are not supplied. If you have any questions regarding access, please contact Wiremu on 555 0163."
+  },
+  "0.6.0 DeepSeek V4.1 Flash": {
+   "chars": 377,
+   "scores": {
+    "e5raid": 0.833,
+    "sa": 0.022,
+    "fakespot": 0.013,
+    "desklib": 0.258
+   },
+   "text": "Dear exhibitors,\n\nThe craft market is on from 12 to 15 November, and here are the final arrangements. All stands must be fully set up by 9:30 on the first day, as the doors open to the public soon afterwards. Last day, no dismantling before 16:00. Electricity is included. Extension leads aren't supplied. If you have any questions about access, give Wiremu a call on 555 0163."
+  },
+  "0.6.0 Gemini helium": {
+   "chars": 364,
+   "scores": {
+    "e5raid": 0.844,
+    "sa": 0.02,
+    "fakespot": 0.01,
+    "desklib": 0.191
+   },
+   "text": "The craft market runs 12 to 15 November—here is the final plan. All stands must be fully set up by 9:30 on the first day, since people will be coming through the doors right after. No packing up or taking stands down before 16:00 on the last day. Electricity is included, but extension leads are not supplied; if you hit a snag getting in, ring Wiremu on 555 0163."
+  },
+  "0.7.0 DeepSeek V4.1 Flash": {
+   "chars": 320,
+   "scores": {
+    "e5raid": 0.805,
+    "sa": 0.028,
+    "fakespot": 0.003,
+    "desklib": 0.154
+   },
+   "text": "Craft market runs November 12 to 15. Final arrangements: all stands must be fully set up by 9:30 on the first day, and the doors open to the public soon after. Nothing can be packed up before 16:00 on the last day. Electricity is included, but extension leads aren't. Any questions about access, call Wiremu on 555 0163."
+  },
+  "0.7.0 Gemini helium": {
+   "chars": 239,
+   "scores": {
+    "e5raid": 0.776,
+    "sa": 0.007,
+    "fakespot": 0.001,
+    "desklib": 0.286
+   },
+   "text": "Craft market runs Nov 12–15. All stands must be set up by 9:30 day one, doors open soon after. Stands may not be dismantled before 16:00 on the last day. Power's in, bring your own leads. Call Wiremu at 555 0163 if you're stuck getting in."
+  }
+ },
+ "s27": {
+  "set": "fresh",
+  "source": {
+   "chars": 427,
+   "scores": {
+    "e5raid": 0.907,
+    "sa": 0.719,
+    "fakespot": 0.965,
+    "desklib": 0.982
+   },
+   "text": "Hello Beatriz, thank you for choosing our workshop for the repair of your bicycle. The total cost is estimated at $180, and a deposit of 20% is payable before we order the parts. Should you decide to cancel after the parts have been ordered, a cancellation fee of $25 will apply. The work is expected to take five working days, although delivery delays may occur. Please let us know by Friday whether you would like to proceed."
+  },
+  "0.6.0 DeepSeek V4.1 Flash": {
+   "chars": 351,
+   "scores": {
+    "e5raid": 0.869,
+    "sa": 0.261,
+    "fakespot": 0.17,
+    "desklib": 0.346
+   },
+   "text": "Hi Beatriz, thanks for choosing our shop to fix your bike. We estimate the whole job at $180, and a 20% deposit is due before we order the parts. If you cancel after we've ordered the parts, a $25 cancellation fee applies. Five working days is what we're expecting, though delivery might run late. Let us know by Friday whether you'd like to go ahead."
+  },
+  "0.6.0 Gemini helium": {
+   "chars": 365,
+   "scores": {
+    "e5raid": 0.856,
+    "sa": 0.022,
+    "fakespot": 0.075,
+    "desklib": 0.122
+   },
+   "text": "Beatriz—so the bike repair's looking like an estimated $180 all in, and a 20% deposit is due before we actually ring up for the parts. Should you decide to cancel after the parts have been ordered, a cancellation fee of $25 will apply. Expected to take five working days, though shipping can always drag its feet. Let us know by Friday, latest, if we're good to go."
+  },
+  "0.7.0 DeepSeek V4.1 Flash": {
+   "chars": 291,
+   "scores": {
+    "e5raid": 0.833,
+    "sa": 0.027,
+    "fakespot": 0.049,
+    "desklib": 0.286
+   },
+   "text": "You picked our shop to fix your bike, Beatriz. The whole thing is estimated at $180, with a 20% deposit due before we order parts. Cancel after we've ordered them and there's a $25 fee. It should take 5 working days, though deliveries can run late. Tell us by Friday if you want to go ahead."
+  },
+  "0.7.0 Gemini helium": {
+   "chars": 212,
+   "scores": {
+    "e5raid": 0.67,
+    "sa": 0.01,
+    "fakespot": 0.016,
+    "desklib": 0.201
+   },
+   "text": "Beatriz, bike fix looks like ~$180, pay 20% deposit up front before we grab parts. If you cancel after we order parts, a $25 fee applies. 5 workdays, maybe longer if shipping drags, tell us by Friday if we're go."
+  }
+ },
+ "s28": {
+  "set": "fresh",
+  "source": {
+   "chars": 428,
+   "scores": {
+    "e5raid": 0.9,
+    "sa": 0.062,
+    "fakespot": 0.756,
+    "desklib": 0.993
+   },
+   "text": "I am writing to remind everyone that the staff trip to Lake Brennan is scheduled for 21 June. Final numbers must be confirmed with Oluwaseun by noon on the day before, since the caterer cannot accept later changes. Colleagues who cancel after that point may lose their contribution of $15. The bus will depart from the main entrance at 8:15 and is expected to return at around 18:00. We look forward to a wonderful day together!"
+  },
+  "0.6.0 DeepSeek V4.1 Flash": {
+   "chars": 356,
+   "scores": {
+    "e5raid": 0.873,
+    "sa": 0.007,
+    "fakespot": 0.019,
+    "desklib": 0.419
+   },
+   "text": "Quick reminder: the staff trip to Lake Brennan is set for 21 June. Final numbers must be confirmed with Oluwaseun by noon the day before, since the caterer won't take changes after that. Colleagues who cancels after that point might not get back the $15 they've already paid. The coach leaves from the main entrance at 8:15 and should be back around 18:00."
+  },
+  "0.6.0 Gemini helium": {
+   "chars": 317,
+   "scores": {
+    "e5raid": 0.661,
+    "sa": 0.012,
+    "fakespot": 0.005,
+    "desklib": 0.492
+   },
+   "text": "21 June for the Lake Brennan staff outing. Final numbers must be confirmed with Oluwaseun by noon on the day before, since the caterers won't take any changes after that cutoff, and colleagues who cancel past that mark might forfeit their $15 share. Main entrance at 8:15 for the bus; back around 18:00, give or take."
+  },
+  "0.7.0 DeepSeek V4.1 Flash": {
+   "chars": 330,
+   "scores": {
+    "e5raid": 0.854,
+    "sa": 0.015,
+    "fakespot": 0.017,
+    "desklib": 0.811
+   },
+   "text": "Quick reminder: the staff trip to Lake Brennan is on June 21. Final numbers have to be confirmed with Oluwaseun by noon the day before, since the caterer won't take changes after that. Anyone who cancels past then might not get back the $15 they paid. The bus leaves from the main entrance at 8:15 and should be back around 18:00."
+  },
+  "0.7.0 Gemini helium": {
+   "chars": 235,
+   "scores": {
+    "e5raid": 0.83,
+    "sa": 0.007,
+    "fakespot": 0.004,
+    "desklib": 0.347
+   },
+   "text": "Lake Brennan staff trip is on June 21; Oluwaseun must have the final count by noon the day before, because food can't change after that. Drop out late and you might kiss your $15 goodbye. Bus leaves front doors 8:15, back around 18:00."
+  }
+ },
+ "s29": {
+  "set": "fresh",
+  "source": {
+   "chars": 426,
+   "scores": {
+    "e5raid": 0.914,
+    "sa": 0.59,
+    "fakespot": 0.151,
+    "desklib": 0.648
+   },
+   "text": "We are pleased to inform you that your order of the oak desk is ready for collection from our Hastings store. As an apology for the delay, a discount of 12% has been applied to your balance, which is now $528. Please bring your order number, HB-2071, and a valid form of identification. Items that are not collected by 30 January may incur a storage fee of $8 per week. The store is closed on Monday afternoon for stocktaking."
+  },
+  "0.6.0 DeepSeek V4.1 Flash": {
+   "chars": 369,
+   "scores": {
+    "e5raid": 0.883,
+    "sa": 0.026,
+    "fakespot": 0.002,
+    "desklib": 0.137
+   },
+   "text": "Your oak desk order has arrived, and you can pick it up at our Hastings store. To make up for the delay, we've taken 12% off, so your balance is now $528. Bring your order number, HB-2071, and a valid form of identification when you collect it. Items not picked up by 30 January might get a storage fee of $8 a week. Our store's closed Monday afternoon for stocktaking."
+  },
+  "0.6.0 Gemini helium": {
+   "chars": 371,
+   "scores": {
+    "e5raid": 0.855,
+    "sa": 0.018,
+    "fakespot": 0.142,
+    "desklib": 0.172
+   },
+   "text": "Good news—your oak desk is sitting at the Hastings store waiting for you. Sorry we kept you waiting; we knocked 12% off to make up for it, so you've got $528 left to pay. Grab your order number, HB-2071, and some proper ID when you swing by. Leave it past 30 January, though, and they'll start tacking on $8 a week to store items. Oh, and don't try Monday arvo—stocktake."
+  },
+  "0.7.0 DeepSeek V4.1 Flash": {
+   "chars": 311,
+   "scores": {
+    "e5raid": 0.865,
+    "sa": 0.009,
+    "fakespot": 0.001,
+    "desklib": 0.18
+   },
+   "text": "Your oak desk order is in and ready to pick up at our Hastings store. We knocked 12% off for the delay, so your balance is now $528. Bring order number HB-2071 and valid ID when you come. We may charge $8 a week for storage on anything not collected by January 30. We're closed Monday afternoon for stocktaking."
+  },
+  "0.7.0 Gemini helium": {
+   "chars": 214,
+   "scores": {
+    "e5raid": 0.779,
+    "sa": 0.009,
+    "fakespot": 0.002,
+    "desklib": 0.082
+   },
+   "text": "Your oak desk's ready at Hastings. Sorry for the wait, we knocked 12% off, so you owe $528 now. Bring HB-2071 and valid ID; miss January 30 and it may cost $8 a week to store. Closed Monday afternoon for stocktake."
   }
  }
 }
