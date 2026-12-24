@@ -2,6 +2,16 @@
 
 文档修订历史。1.0 之前，应用变更也记录在此。
 
+## 未发布
+
+### 修复
+
+- `rewrite` 保留原文说明的风险：丢了 "any unsaved work may be lost" 这类句子时会放回去；"may" 发生的中断不再写成一定会发生。
+- "Tentatively booked" 保持暂定的意思，"up to 10 working days" 和原文给出的回复方式也会保留。
+- 步行距离仍然跟着它所说的地点。
+- 漂移检查放回的原文句子更少："within these boxes"、"the repair work required"，以及感谢或结尾句里别处已有的数字，不再算作丢失的期限、义务或事实。
+- 模型抄进答案的 prompt 标记会被删掉。
+
 ## 0.7.0 — 2026-12-24
 
 ### 新增

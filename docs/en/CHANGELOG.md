@@ -2,6 +2,16 @@
 
 Documentation history. Application changes are recorded here as well while the project is pre-1.0.
 
+## Unreleased
+
+### Fixed
+
+- `rewrite` keeps a stated risk: when "any unsaved work may be lost" goes missing, the sentence goes back in, and a break that "may" happen no longer becomes one that will.
+- "Tentatively booked" stays tentative, and "up to 10 working days" and a stated way to reply survive the rewrite.
+- A walking distance stays with the place it belongs to.
+- The drift guard pastes back fewer source sentences: "within these boxes", "the repair work required" and numbers in a thank-you or closing line that stand elsewhere no longer count as lost limits, duties or facts.
+- Prompt markers that a model copies into its answer are removed.
+
 ## 0.7.0 — 2026-12-24
 
 ### Added

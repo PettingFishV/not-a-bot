@@ -212,7 +212,7 @@ fn is_away(original: &str, place: &str) -> bool {
 fn right_place(original: &str, text: &str) -> String {
     static TAIL: Lazy<Regex> = Lazy::new(|| {
         re(
-            r"(?i),\s+((?:about |around |roughly )?an? [\w-]+(?: minute)?[- ](?:walk|drive|ride|stroll)) from (the|our|your) ([a-z]+)([^,.!?;\n]*)",
+            r"(?i)(?:,\s+|\s*[\u{2013}\u{2014}]\s*)((?:about |around |roughly )?an? [\w-]+(?: minute)?[- ](?:walk|drive|ride|stroll)) from (the|our|your) ([a-z]+)([^,.!?;\n]*)",
         )
     });
     TAIL.replace_all(text, |c: &regex::Captures| {
@@ -306,10 +306,12 @@ mod tests {
         let o = "The clinic has moved for May. You can use the branch on Hill Street, which is about a ten-minute walk away.";
         let bad = "The clinic moved for May, a 10-minute walk from the branch on Hill Street.";
         assert_eq!(lost_risks(o, bad).len(), 1);
-        assert_eq!(
-            keep_risks(o, bad),
-            "The clinic moved for May. The branch on Hill Street is a 10-minute walk away."
-        );
+        for bad in [bad.to_string(), bad.replace(", a", "\u{2014}a")] {
+            assert_eq!(
+                keep_risks(o, &bad),
+                "The clinic moved for May. The branch on Hill Street is a 10-minute walk away."
+            );
+        }
         for t in [
             "Clinic's moved for May. Use the Hill Street branch, 10 minutes on foot.",
             "Clinic's moved for May. The Hill Street branch is a 10-minute walk from here.",
