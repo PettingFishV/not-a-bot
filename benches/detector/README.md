@@ -95,9 +95,9 @@ Measured 2026-12-24 on the final 0.7.0 outputs. 30 short AI-written workplace me
 
 #### `strong` on longer texts
 
-Measured 2026-12-24 on five AI-written drafts of 349-390 words, picked before any score was seen: an office move, an incident report, a tour change, a project update and a volunteer guide. Five `standard` runs per draft, DeepSeek V4.1 Flash and Gemini helium in turn, the lowest e5raid score wins, then the meaning check. e5raid is the selector, so only the other three are held out. "Next version" is 0.7.0 plus the fixes listed under Unreleased in the changelog; it reused the 0.7.0 model answers where the prompts were the same.
+Measured 2026-12-24 on five AI-written drafts of 349-390 words, picked before any score was seen: an office move, an incident report, a tour change, a project update and a volunteer guide. Five `standard` runs per draft, DeepSeek V4.1 Flash and Gemini helium in turn, the lowest e5raid score wins, then the meaning check. e5raid is the selector, so only the other three are held out. 0.7.1 reused the 0.7.0 model answers where the prompts were the same.
 
-| Draft | Source | 0.6.0 | 0.7.0 | Next version |
+| Draft | Source | 0.6.0 | 0.7.0 | 0.7.1 |
 | --- | --- | --- | --- | --- |
 | Office move | 2256: .958 / .735 / 1.000 / 1.000 | 2033: .939 / .735 / 1.000 / 1.000 | 1195: .485 / .265 / .132 / .043 | 1043: .370 / .019 / .012 / .024 |
 | Incident report | 2565: .812 / .720 / .841 / .997 | 2237: .866 / .697 / .908 / .964 | 1593: .174 / .638 / .002 / .004 | 1593: .174 / .638 / .002 / .004 |
@@ -108,8 +108,8 @@ Measured 2026-12-24 on five AI-written drafts of 349-390 words, picked before an
 
 Cells are characters, then e5raid / SuperAnnotate / fakespot / desklib.
 
-- Source sentences put back by the drift guard explain most of the high scores. The guard put back 13 passages in the five 0.6.0 texts, 7 in the 0.7.0 texts and none in the next version.
-- One reader compared all 15 outputs with their sources. 0.7.0 lost the way to ask about the refund in the tour change, a serious error. The next version has none. 0.6.0 has none, but repeats itself in two texts and keeps whole source paragraphs in three.
+- Source sentences put back by the drift guard explain most of the high scores. The guard put back 13 passages in the five 0.6.0 texts, 7 in the 0.7.0 texts and none in 0.7.1.
+- One reader compared all 15 outputs with their sources. 0.7.0 lost the way to ask about the refund in the tour change, a serious error. 0.7.1 has none. 0.6.0 has none, but repeats itself in two texts and keeps whole source paragraphs in three.
 - Five drafts, one run of `strong` each: enough for a direction, too few for a rate.
 
 #### How the prompt and the guard were chosen
@@ -187,9 +187,9 @@ Longer texts, listed apart: h00, h01, h03, h06, h08, h10 of `benches/external-si
 Meaning. One reader compared these outputs with their sources. No number or name was wrong, but the shortest writer drops the most. Gemini helium lost "the first day" (s19), the word "deposit" (s16) and a "may" (s25), and made up "for reasons they didn't say" (s10). 0.7.0 has fixed rules for all four, added after the scores above.
 
 - The final outputs are scored in the first table of this section. Replayed on the same model answers, they changed s10, s16 and s19 for helium and none of s00-s19 for DeepSeek V4.1 Flash. Texts s20-s25 were partly written again by the models.
-- Helium wrote s10, s16, s19 and s25 three more times each. All 12 kept the day, the deposit and its amount, and none made up a reason. One of the three s25 runs says "save your stuff" and leaves out that unsaved work may be lost. The next version puts a lost risk back.
+- Helium wrote s10, s16, s19 and s25 three more times each. All 12 kept the day, the deposit and its amount, and none made up a reason. One of the three s25 runs says "save your stuff" and leaves out that unsaved work may be lost. 0.7.1 puts a lost risk back.
 - `strong` wrote s22 to s25 once more. The repeats, "No Meals" and "Tuesday mornings" are gone. The s24 text still ends on one formal source sentence, because the rewrite had lost that point.
-- Slips in the 0.7.0 helium texts: "shut for work for maintenance" (s22) and "it'll likely take within 10 working days" (s23). In one repeat each with the next version, helium wrote "shut for work" and "should take up to 10 working days". Read its output against the source before sending it.
+- Slips in the 0.7.0 helium texts: "shut for work for maintenance" (s22) and "it'll likely take within 10 working days" (s23). In one repeat each with 0.7.1, helium wrote "shut for work" and "should take up to 10 working days". Read its output against the source before sending it.
 
 Which half does the work (tuning texts, Gemma, one run each):
 

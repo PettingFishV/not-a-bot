@@ -1,6 +1,6 @@
 [package]
 name = "not-a-bot"
-version = "0.7.0"
+version = "0.7.1"
 edition = "2021"
 rust-version = "1.89"
 description = "Rewrite AI-assisted drafts into text that reads naturally, with the facts intact: LLM round-trip rewrite, fact check and offline AI-tell lint. Also a keyless translator."
