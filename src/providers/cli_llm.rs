@@ -638,8 +638,11 @@ fn language_label(code: &str) -> String {
 }
 
 /// Drop a leading "Here is the translation:" style line the model adds anyway.
+/// The prompt's `<<<` and `>>>` lines go too when the model copies them.
 pub fn strip_meta_line(text: &str) -> String {
     let text = text.trim();
+    let text = text.strip_prefix("<<<\n").unwrap_or(text);
+    let text = text.strip_suffix("\n>>>").unwrap_or(text).trim();
     let (first, rest) = match text.split_once('\n') {
         Some((first, rest)) => (first.trim(), rest),
         None => return text.to_string(),
@@ -1139,6 +1142,7 @@ Aroha owes NZD 18,900.
         assert_eq!(strip_meta_line("Here is the translation:\n你好"), "你好");
         assert_eq!(strip_meta_line("以下是翻译：\n你好"), "你好");
         assert_eq!(strip_meta_line("你好"), "你好");
+        assert_eq!(strip_meta_line("<<<\nBring a coat.\n>>>"), "Bring a coat.");
         assert_eq!(
             strip_meta_line("Steps:\n1. one"),
             "Steps:\n1. one",

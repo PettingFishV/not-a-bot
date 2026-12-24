@@ -522,13 +522,79 @@ fn no_empty_reason(original: &str, text: &str) -> String {
     out
 }
 
+/// "Do not eat for 8 hours beforehand" must not come back as "don't eat for 8
+/// hours": a bare span that opens or closes on the event says which side.
+fn keep_side(original: &str, text: &str) -> String {
+    const N: &str = r"(\d+|two|three|four|five|six|seven|eight|nine|ten|twelve)[ -](minute|hour|day|week|month)s?";
+    static SIDED: Lazy<Regex> = Lazy::new(|| {
+        re(&format!(
+            r"(?i)\bfor (?:at least |up to |about )?{N} (before|prior|after)(?:hand|wards?)?\b"
+        ))
+    });
+    static SPAN: Lazy<Regex> = Lazy::new(|| {
+        re(&format!(
+            r"(?i)\bfor (?:at least |up to |about )?{N}(?P<end>[.,;!?)\n]|\s+(?:and|or|but)\b|$)"
+        ))
+    });
+    static SAID: Lazy<Regex> = Lazy::new(|| {
+        re(
+            r"(?i)\b(?:before|beforehand|prior|ahead|advance|earlier|after|afterwards?|later|then|leading up|run-up|from)\b",
+        )
+    });
+    let number = |w: &str| {
+        const WORDS: [&str; 12] = [
+            "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+            "eleven", "twelve",
+        ];
+        let w = w.to_lowercase();
+        WORDS
+            .iter()
+            .position(|x| *x == w)
+            .map_or(w, |i| (i + 1).to_string())
+    };
+    let same = |a: &Captures, b: &Captures| {
+        number(&a[1]) == number(&b[1]) && a[2].eq_ignore_ascii_case(&b[2])
+    };
+    let mut out = text.to_string();
+    for c in SIDED.captures_iter(original) {
+        // The same span without a side elsewhere: which one is meant is open.
+        if SPAN.captures_iter(original).any(|s| same(&c, &s)) {
+            continue;
+        }
+        let at = {
+            let mut spans = SPAN.captures_iter(&out).filter(|s| same(&c, s));
+            let (Some(s), None) = (spans.next(), spans.next()) else {
+                continue;
+            };
+            let m = s.get(0).expect("match");
+            let around = crate::core::drift::sentences(&out)
+                .into_iter()
+                .find(|t| t.contains(m.as_str().trim_end()))
+                .unwrap_or(&out);
+            if SAID.is_match(around) {
+                continue;
+            }
+            s.name("end").expect("end").start()
+        };
+        let side = if c[3].eq_ignore_ascii_case("after") {
+            " after"
+        } else {
+            " before"
+        };
+        out.insert_str(at, side);
+    }
+    out
+}
+
 /// Every repair that needs no model.
 pub fn keep_details(original: &str, text: &str) -> String {
     let t = keep_days(original, text);
     let t = keep_labels(original, &t);
     let t = keep_unsure_amounts(original, &t);
     let t = keep_one_off(original, &t);
-    no_empty_reason(original, &t)
+    let t = no_empty_reason(original, &t);
+    let t = keep_side(original, &t);
+    crate::core::risks::keep_risks(original, &t)
 }
 
 /// Details of `original` that `text` lost. `whole` is the full original, where
@@ -545,6 +611,7 @@ pub fn lost_details(original: &str, whole: &str, text: &str) -> Vec<String> {
         .filter(|l| unnamed(l, text).is_some())
         .map(|l| format!("amount: {} is no longer called a {}", l.amount, l.name));
     days.chain(sums)
+        .chain(crate::core::risks::lost_risks(original, text))
         .filter(|i| seen.insert(i.clone()))
         .collect()
 }
@@ -552,6 +619,40 @@ pub fn lost_details(original: &str, whole: &str, text: &str) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_span_keeps_its_side_of_the_event() {
+        let o = "Your scan is on 3 May. Please do not drink coffee for six hours beforehand.";
+        for (t, want) in [
+            (
+                "Scan's on May 3. No coffee for 6 hours.",
+                "Scan's on May 3. No coffee for 6 hours before.",
+            ),
+            (
+                "Scan's on May 3, bring your card, and skip coffee for 6 hours, okay?",
+                "Scan's on May 3, bring your card, and skip coffee for 6 hours before, okay?",
+            ),
+            (
+                "Before your May 3 scan, skip coffee for 6 hours.",
+                "Before your May 3 scan, skip coffee for 6 hours.",
+            ),
+            (
+                "Scan's on May 3. No coffee 6 hours before.",
+                "Scan's on May 3. No coffee 6 hours before.",
+            ),
+        ] {
+            assert_eq!(keep_side(o, t), want);
+        }
+        assert_eq!(
+            keep_side(
+                "Do not lift anything for 2 days afterwards.",
+                "Lift nothing for 2 days."
+            ),
+            "Lift nothing for 2 days after."
+        );
+        let plain = "The pool is shut for 2 days.";
+        assert_eq!(keep_side(plain, plain), plain);
+    }
 
     #[test]
     fn a_lost_day_goes_back_beside_its_time() {

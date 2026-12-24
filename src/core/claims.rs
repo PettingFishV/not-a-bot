@@ -33,6 +33,11 @@ static SOFT: Lazy<Regex> = Lazy::new(|| {
         r"(?i)\b(?:may|might|could|can|should|maybe|perhaps|possibly|probably|likely|risk|chance|plan|plans|planned|planning|aim|aiming|hope|hoping|hopefully|expect|expected|expecting|tentative|tentatively|due|supposed|meant|think|target|targeting|if all goes well)\b",
     )
 });
+/// Whether a clause is hedged; "May 7" is a date.
+fn soft(clause: &str) -> bool {
+    static MONTH: Lazy<Regex> = Lazy::new(|| re(r"\bMay \d|\d(?:st|nd|rd|th)? May\b"));
+    SOFT.is_match(&MONTH.replace_all(clause, " "))
+}
 static CLAUSE: Lazy<Regex> =
     Lazy::new(|| re(r"[.!?;,:]\s+|\n|\s(?:or|and|but|so|because|though|although|if|when)\s"));
 
@@ -104,7 +109,7 @@ pub fn keep_certainty(original: &str, text: &str) -> String {
         let Some(verb) = FIRM.find(clause) else {
             continue;
         };
-        if SOFT.is_match(clause) {
+        if soft(clause) {
             continue;
         }
         let own = keys(clause);
@@ -159,7 +164,7 @@ fn keep_may(original: &str, text: &str) -> String {
         let own = keys(s);
         for part in sentences(&out.clone()) {
             // One modal covers the whole sentence: "you may be fined or lose it".
-            if SOFT.is_match(part) || FIRM.is_match(part) {
+            if soft(part) || FIRM.is_match(part) {
                 continue;
             }
             let hit = STATED.captures_iter(part).find(|c| {
@@ -196,23 +201,51 @@ fn keep_may(original: &str, text: &str) -> String {
     out
 }
 
-/// "Tentatively booked for 4 June" must not come back as "it's set for June 4".
+/// "Tentatively booked for 4 June" must not come back as "it's set for June 4"
+/// or "I've grabbed it for June 4".
 fn keep_tentative(source: &[&str], text: &str) -> String {
     static LOOSE: Lazy<Regex> =
         Lazy::new(|| re(r"(?i)\b(?:tentative|tentatively|provisional|provisionally)\b"));
+    static OPEN: Lazy<Regex> = Lazy::new(|| {
+        re(
+            r"(?i)\b(?:tentative|tentatively|provisional|provisionally|pencil\w*|for now|not (?:yet )?(?:confirmed|final|firm|fixed)|unconfirmed|on hold|placeholder)\b",
+        )
+    });
+    static ARRANGED: Lazy<Regex> = Lazy::new(|| re(r"(?i)\b(?:tentatively|provisionally) [a-z]+"));
     static SETTLED: Lazy<Regex> = Lazy::new(|| {
         re(
             r"(?i)(?:\b(?:is|are|was|were)|['\u{2019}](?:s|re)) ((?:set|scheduled|booked|down|slated|fixed) (?:for|on|to)\b)",
         )
     });
+    // "I've grabbed the hall", from "I have tentatively booked the hall".
+    static TOOK: Lazy<Regex> = Lazy::new(|| {
+        re(
+            r"(?i)\b(?:I|we|he|she|they)(?:['\u{2019}]ve|['\u{2019}]s| have| has)? (?:just )?((?:booked|grabbed|got|reserved|picked|chosen|chose|scheduled|arranged|set|lined up|gone with|went with)\b)",
+        )
+    });
     let mut out = text.to_string();
     for range in clauses(text).into_iter().rev() {
         let clause = &text[range.clone()];
+        let own = keys(clause);
+        if let Some(took) = TOOK.captures(clause).and_then(|c| c.get(1)) {
+            let shared = |s: &&&str| keys(s).intersection(&own).count();
+            let from = source.iter().max_by_key(|s| shared(s));
+            let around = sentences(text)
+                .into_iter()
+                .find(|s| s.contains(clause.trim()))
+                .unwrap_or(clause);
+            if !soft(clause)
+                && !OPEN.is_match(around)
+                && from.is_some_and(|s| ARRANGED.is_match(s) && shared(&s) >= 2)
+            {
+                out.insert_str(range.start + took.start(), "tentatively ");
+            }
+            continue;
+        }
         let Some(settled) = SETTLED.captures(clause).and_then(|c| c.get(1)) else {
             continue;
         };
-        let own = keys(clause);
-        if !SOFT.is_match(clause)
+        if !soft(clause)
             && !LOOSE.is_match(clause)
             && source
                 .iter()
@@ -314,7 +347,17 @@ pub fn single_limits(text: &str) -> String {
         .to_string()
     });
     let s = LATEST.replace_all(&s, "by");
-    MOST.replace_all(&s, "$1").into_owned()
+    let s = MOST.replace_all(&s, "$1");
+    // "It'll take within 10 days" and "shut for work for maintenance".
+    static TAKES: Lazy<Regex> =
+        Lazy::new(|| re(r"(?i)\b(takes?|taking|took|lasts?) within (\d|an?\b|one\b|two\b)"));
+    static TWO_FORS: Lazy<Regex> = Lazy::new(|| {
+        re(
+            r"(?i)\bfor (?:some )?(?:works?|repairs?|fixes|upkeep|maintenance) for ((?:\w+ )?(?:maintenance|repairs?|upkeep|cleaning|upgrades?|servicing)\b)",
+        )
+    });
+    let s = TAKES.replace_all(&s, "$1 up to $2");
+    TWO_FORS.replace_all(&s, "for $1").into_owned()
 }
 
 /// The lone verb of "so save and unsaved work may be lost".
@@ -470,6 +513,11 @@ mod tests {
                 "Choir rehearsal's set for June 4.",
                 "Choir rehearsal's tentatively set for June 4.",
             ),
+            (
+                "The hall is gone, so I have provisionally reserved the Elm Street gym for 7 May.",
+                "Hall's gone, so I got the Elm Street gym for May 7.",
+                "Hall's gone, so I tentatively got the Elm Street gym for May 7.",
+            ),
         ] {
             assert_eq!(keep_certainty(o, t), want);
         }
@@ -486,6 +534,14 @@ mod tests {
             (
                 "The dinner is booked for 4 June. The menu is tentative.",
                 "Dinner's set for June 4. The menu may change.",
+            ),
+            (
+                "We have tentatively booked the Elm Street gym for 7 May.",
+                "We've booked the Elm Street gym for May 7, not confirmed yet.",
+            ),
+            (
+                "We booked the Elm Street gym for 7 May. The menu is tentatively set.",
+                "We've booked the Elm Street gym for May 7.",
             ),
             ("You may bring a guest.", "Bring a guest if you like."),
             (
@@ -662,5 +718,30 @@ mod tests {
             "log in again",
             "log in again; open orders may be lost"
         ));
+    }
+}
+
+#[cfg(test)]
+mod phrase_tests {
+    use super::single_limits;
+
+    #[test]
+    fn two_phrases_for_one_thing_become_one() {
+        for (t, want) in [
+            (
+                "Once it's in, it'll take within 5 days to post.",
+                "Once it's in, it'll take up to 5 days to post.",
+            ),
+            (
+                "The lift is off for work for repairs on Monday.",
+                "The lift is off for repairs on Monday.",
+            ),
+            (
+                "Expect it within 5 days. Closed for repairs for 2 weeks.",
+                "Expect it within 5 days. Closed for repairs for 2 weeks.",
+            ),
+        ] {
+            assert_eq!(single_limits(t), want);
+        }
     }
 }

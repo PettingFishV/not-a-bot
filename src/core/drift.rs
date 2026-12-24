@@ -187,9 +187,31 @@ fn tokens(text: &str) -> Vec<String> {
     out
 }
 
+/// "Within these boxes" names a place; "within the next 3 days" sets a limit.
+fn inside_a_thing(after: &[String]) -> bool {
+    const POINTERS: &[&str] = &[
+        "the", "this", "that", "these", "those", "our", "your", "their", "its", "my",
+    ];
+    const BOUNDS: &[&str] = &[
+        "day", "hour", "week", "month", "minute", "year", "budget", "limit", "range", "scope",
+        "deadline", "window", "time",
+    ];
+    after
+        .first()
+        .is_some_and(|w| POINTERS.contains(&w.as_str()))
+        && !after.iter().take(4).any(|w| {
+            w.starts_with(|c: char| c.is_ascii_digit())
+                || BOUNDS.contains(&w.strip_suffix('s').unwrap_or(w))
+        })
+}
+
 fn group_counts(text: &str) -> BTreeMap<&'static str, usize> {
     let mut counts = BTreeMap::new();
-    for t in tokens(text) {
+    let all = tokens(text);
+    for (i, t) in all.iter().enumerate() {
+        if t == "within" && inside_a_thing(&all[i + 1..]) {
+            continue;
+        }
         for (name, words) in GROUPS {
             if words.contains(&t.as_str()) {
                 *counts.entry(*name).or_insert(0) += 1;
@@ -828,10 +850,33 @@ fn is_filler(sentence: &str) -> bool {
     });
     let l = sentence.to_lowercase();
     (FILLER_MARKERS.iter().any(|m| l.contains(m)) || RUN_UP.is_match(sentence))
-        && !sentence
-            .chars()
-            .any(|c| c.is_ascii_digit() || matches!(c, '`' | '@' | '/' | '#'))
+        && !sentence.chars().any(|c| matches!(c, '`' | '@' | '/' | '#'))
+        && (!sentence.contains(|c: char| c.is_ascii_digit())
+            || farewell_with_known_numbers(sentence))
         && !carries_content(sentence)
+}
+
+/// "Thank you, and see you at Gate 4" when another sentence of the document
+/// already gives Gate 4.
+fn farewell_with_known_numbers(sentence: &str) -> bool {
+    let l = sentence.trim_start().to_lowercase();
+    let numbers = |t: &str| -> std::collections::HashSet<String> {
+        t.split(|c: char| !c.is_alphanumeric())
+            .filter(|w| w.contains(|c: char| c.is_ascii_digit()))
+            .map(str::to_lowercase)
+            .collect()
+    };
+    ["thank you", "thanks", "we look forward", "looking forward"]
+        .iter()
+        .any(|m| l.starts_with(m))
+        && GUARD_DOC.with(|d| {
+            let doc = d.borrow();
+            let rest: String = sentences(&doc)
+                .into_iter()
+                .filter(|s| s.trim() != sentence.trim())
+                .collect();
+            numbers(sentence).is_subset(&numbers(&rest))
+        })
 }
 
 /// A courtesy-shaped sentence that routes the reader to a named contact
@@ -1478,6 +1523,18 @@ pub fn guard(original: &str, text: &str) -> (String, Vec<String>) {
     let facts = content(original);
     let had = missing_facts(&facts, text);
     if missing_facts(&facts, &out).iter().any(|f| !had.contains(f)) {
+        for w in &mut warnings {
+            *w = w.replacen("drift: kept original", "drift: check against original", 1);
+        }
+        out = text.to_string();
+    }
+    // Nor may one overwrite the only way to answer.
+    static ROUTE: Lazy<Regex> =
+        Lazy::new(|| Regex::new(r"(?i)\b(?:repl(?:y|ies)|e?mail|call|contact|message)\b").unwrap());
+    if out.contains('?')
+        && ROUTE.find_iter(&out).count() < ROUTE.find_iter(text).count()
+        && ROUTE.find_iter(&out).count() < ROUTE.find_iter(original).count()
+    {
         for w in &mut warnings {
             *w = w.replacen("drift: kept original", "drift: check against original", 1);
         }
@@ -2785,5 +2842,25 @@ mod tests {
         // A repeat the original also has stays.
         let original = "Check the log again now.\n\nCheck the log again now.";
         assert_eq!(drop_repeats(original, original), original);
+    }
+
+    #[test]
+    fn a_farewell_does_not_replace_the_way_to_answer() {
+        let o = "Meet the guide at Gate 4 at 9am.\n\nWe look forward to sharing a great day with you. If you have any questions about the gear or the refund, simply reply directly to this message and our team will assist you. Thank you for choosing us for your day out, and we wish you safe travels until we see you at Gate 4.";
+        let t = "Meet the guide at Gate 4 at 9am.\n\nQuestions about the gear or the refund? Reply straight to this email; the team will help.";
+        assert_eq!(guard(o, t).0, t);
+    }
+
+    #[test]
+    fn within_a_thing_is_no_limit() {
+        for (t, n) in [
+            ("Pack it within these provided boxes.", 0),
+            ("It stays within the team.", 0),
+            ("Reply within the next 3 days.", 1),
+            ("Keep it within the budget.", 1),
+            ("Reply within an hour.", 1),
+        ] {
+            assert_eq!(group_counts(t).get("limit").copied().unwrap_or(0), n, "{t}");
+        }
     }
 }

@@ -19,6 +19,7 @@ pub mod preserve;
 pub mod quotes;
 pub mod register;
 pub mod repair;
+mod risks;
 pub mod scoring;
 pub mod types;
 
