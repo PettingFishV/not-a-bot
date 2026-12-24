@@ -580,6 +580,11 @@ const GONE: &[&str] = &[
     "fell through",
 ];
 
+/// Orders to throw a thing away.
+const TOSS: &[&str] = &[
+    "discard", "dispose", "toss", "throw", "bin", "pitch", "chuck", "ditch", "dump",
+];
+
 /// "move" and "moved", "empty" and "emptied", "submit" and "submitted".
 fn same_verb(a: &str, b: &str) -> bool {
     let root = |w: &str| {
@@ -640,6 +645,13 @@ fn kept_tighter(original: &str, text: &str) -> [usize; 4] {
         )
         .unwrap()
     });
+    // "24 hours' notice" asks for at least that much.
+    static NOTICE: Lazy<Regex> = Lazy::new(|| {
+        Regex::new(r"(?i)\b(\d+) ?(?:hours?|hrs?|days?|weeks?|months?)['\u{2019}]?s? (?:notice|heads[- ]up|ahead|in advance|beforehand)\b")
+            .unwrap()
+    });
+    static MUST_BE: Lazy<Regex> =
+        Lazy::new(|| Regex::new(r"(?i)\bmust (?:all )?be ([a-z]{3,}ed)\b").unwrap());
     static UP_TO: Lazy<Regex> = Lazy::new(|| Regex::new(r"(?i)\bup to (\d+)").unwrap());
     static PAY: Lazy<Regex> = Lazy::new(|| {
         Regex::new(r"(?i)\b(?:must|required to|needs? to) pay\b[^.!?]*?([$€£]\d[\d,.]*\d|[$€£]\d)")
@@ -787,6 +799,15 @@ fn kept_tighter(original: &str, text: &str) -> [usize; 4] {
             })
         })
         .count();
+    // "Old food must be discarded" as "Toss old food".
+    let tossed = if orders.iter().any(|o| TOSS.contains(o)) {
+        MUST_BE
+            .captures_iter(original)
+            .filter(|c| TOSS.iter().any(|t| same_verb(&c[1].to_lowercase(), t)))
+            .count()
+    } else {
+        0
+    };
     let gone = GONE.iter().any(|w| contains_word(&lower, w));
     let absent = if gone && !NO_LONGER.is_match(text) {
         NO_LONGER.find_iter(original).count()
@@ -819,6 +840,7 @@ fn kept_tighter(original: &str, text: &str) -> [usize; 4] {
     let floors: Vec<String> = OR_MORE
         .captures_iter(text)
         .filter_map(|c| c.get(1).or(c.get(2)))
+        .chain(NOTICE.captures_iter(text).filter_map(|c| c.get(1)))
         .map(|m| m.as_str().to_string())
         .collect();
     let floor = AT_LEAST
@@ -838,7 +860,7 @@ fn kept_tighter(original: &str, text: &str) -> [usize; 4] {
             + first
             + own_gear
             + no_action,
-        paid + enforced
+        paid + enforced.max(tossed)
             + DUTY.captures_iter(original).filter(|c| ordered(c)).count()
             + if ["fix", "make", "correct", "resolve"]
                 .iter()
@@ -2487,6 +2509,14 @@ mod tests {
             (
                 "Please do not use the lamp, as the base is cracked.",
                 "Stop using the lamp, the base is cracked.",
+            ),
+            (
+                "If you cannot attend, tell the desk at least 48 hours in advance.",
+                "Can't come? Give the desk 48 hours' notice.",
+            ),
+            (
+                "Paint older than a year must be discarded, as it dries badly.",
+                "Toss paint older than a year, it dries badly.",
             ),
         ] {
             assert!(guard_issues(o, t).is_empty(), "{:?}", guard_issues(o, t));
