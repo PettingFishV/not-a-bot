@@ -3,6 +3,7 @@ mod claims;
 pub mod config;
 pub mod creds;
 pub mod crypto;
+mod details;
 pub mod drift;
 pub mod engine;
 pub mod error;

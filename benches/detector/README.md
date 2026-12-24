@@ -128,7 +128,7 @@ The six texts written last (s20-s25), new version only unless noted:
 
 - This is a small sample. Three texts show a direction only. In 0.6.0, one of the five runs failed on s20 and two on s21, so it had fewer to pick from.
 - The `strong` outputs were made before the last guard fixes and were not repeated. Two faults in them led to a fix: "No Meals" with a capital in s23, and two source sentences pasted back in s24 because the guard did not take "8+" for "at least 8".
-- Slips that remain: "Tuesday morning" became "Tuesday mornings" (s22), "should be processed within" became "usually within" (s23), and s25 says "so save and unsaved work may be lost".
+- Other slips in them: "Tuesday morning" became "Tuesday mornings" (s22), "should be processed within" became "usually within" (s23), and s25 says "so save and unsaved work may be lost". See the later runs below.
 - Not tested: `strong` on longer texts. A comparison of more free models was started and not finished, so it is not reported.
 
 Longer texts, listed apart: h00, h01, h03, h06, h08, h10 of `benches/external-sites/texts.json`, one `standard` run per text and model, measured before the last put-back fixes and not repeated.
@@ -141,7 +141,12 @@ Longer texts, listed apart: h00, h01, h03, h06, h08, h10 of `benches/external-si
 | Gemma 4 31B, 0.6.0 | 847 | .781 / .379 / .089 / .518 |
 | Gemma 4 31B, new | 706 | .704 / .034 / .003 / .221 |
 
-Meaning. One reader compared the new short outputs with their sources. No number or name is wrong, but the shortest writer drops the most. Gemini helium lost "the first day" in s19 ("on that day" after "June 3 to 5"), turned "unforeseen circumstances" into "reasons they didn't say" in s10, and "should be processed within 10 working days" into "so we can pay you back within 10 working days" in s23. The others have small slips only, such as a lost "please". Read helium output against the source before sending it.
+Meaning. One reader compared these outputs with their sources. No number or name was wrong, but the shortest writer drops the most. Gemini helium lost "the first day" (s19), the word "deposit" (s16) and a "may" (s25), and made up "for reasons they didn't say" (s10). 0.7.0 has fixed rules for all four, added after the scores above.
+
+- The outputs were not scored again after those rules. Replayed on the same model answers, they changed s10, s16 and s19 for helium and none of s00-s19 for DeepSeek V4.1 Flash. Texts s20-s25 were partly written again by the models.
+- Helium wrote s10, s16, s19 and s25 three more times each. All 12 kept the day, the deposit and its amount, and none made up a reason. One of the three s25 runs says "save your stuff" and leaves out that unsaved work may be lost.
+- `strong` wrote s22 to s25 once more. The repeats, "No Meals" and "Tuesday mornings" are gone. The s24 text still ends on one formal source sentence, because the rewrite had lost that point.
+- Slips that remain in helium texts: "shut for work for maintenance" (s22) and "it'll likely take within 10 working days" (s23). Read its output against the source before sending it.
 
 Which half does the work (tuning texts, Gemma, one run each):
 

@@ -644,6 +644,7 @@ impl Engine {
                 if crate::core::plain::looks_english(t) {
                     let t = crate::core::claims::keep_certainty(&req.text, t);
                     let t = crate::core::claims::keep_qualifiers(&req.text, &t);
+                    let t = crate::core::details::keep_details(&req.text, &t);
                     crate::core::claims::single_limits(&t)
                 } else {
                     t.to_string()

@@ -346,7 +346,7 @@ const PEOPLE: &[&str] = &[
 fn plural_noun(word: &str, original: &str) -> bool {
     const AFTER: &[&str] = &[
         "above", "after", "are", "before", "below", "between", "for", "from", "have", "in", "of",
-        "over", "that", "under", "were", "with", "without",
+        "over", "that", "under", "were", "which", "who", "with", "without",
     ];
     word.ends_with('s')
         && original.match_indices(word).any(|(at, w)| {
@@ -658,7 +658,10 @@ fn kept_tighter(original: &str, text: &str) -> [usize; 4] {
         .filter(|c| text.contains(&c[1]))
         .count()
         // "A deposit of 30% is required" as "pay a 30% deposit".
-        + if contains_word(&lower, "pay") || contains_word(&lower, "put down") {
+        + if ["pay", "put down", "drop", "send", "leave"]
+            .iter()
+            .any(|w| contains_word(&lower, w))
+        {
             sentences(original)
                 .iter()
                 .filter(|s| {
@@ -964,6 +967,16 @@ fn guard_issues(original: &str, text: &str) -> Vec<String> {
                 .filter(|f| keeps_fact_missing(f) && !stated_elsewhere(f))
                 .map(|f| format!("fact {f} is missing")),
         );
+        // The day beside a time, what an amount is for: lost here and everywhere.
+        let said = GUARD_TEXT.with(|d| d.borrow().clone());
+        out.extend(GUARD_DOC.with(|d| {
+            let doc = d.borrow();
+            let gone = crate::core::details::lost_details(&oc, &doc, &said);
+            crate::core::details::lost_details(&oc, &doc, text)
+                .into_iter()
+                .filter(|i| said.is_empty() || gone.contains(i))
+                .collect::<Vec<_>>()
+        }));
         let [absent, duties, limits, asks] = kept_tighter(&oc, text);
         out.extend(logic_issues(&oc, &tc).into_iter().filter(|i| {
             let group = i.split(':').next().unwrap_or("");

@@ -62,6 +62,7 @@ fn plain_verb(word: &str) -> String {
         "built" => "build",
         "held" => "hold",
         "lent" => "lend",
+        "lost" => "lose",
         _ => return stem(word),
     }
     .to_string()
@@ -141,6 +142,57 @@ pub fn keep_certainty(original: &str, text: &str) -> String {
             out.replace_range(at..range.start + verb.end(), &new);
         }
     }
+    keep_may(original, &out)
+}
+
+/// "Unsaved work may be lost" must not come back as "or lose unsaved work" or
+/// "unsaved work is lost".
+fn keep_may(original: &str, text: &str) -> String {
+    static STATED: Lazy<Regex> = Lazy::new(|| {
+        re(r"(?i)\b(or (?:else )?|you |we |they |it )([a-z]{3,})\b|\b(is|are|gets?) ([a-z]{3,})\b")
+    });
+    let mut out = text.to_string();
+    for s in clauses(original) {
+        let s = &original[s];
+        let Some(may) = MAY.captures(s) else { continue };
+        let verb = plain_verb(&may[2]);
+        let own = keys(s);
+        for part in sentences(&out.clone()) {
+            // One modal covers the whole sentence: "you may be fined or lose it".
+            if SOFT.is_match(part) || FIRM.is_match(part) {
+                continue;
+            }
+            let hit = STATED.captures_iter(part).find(|c| {
+                let word = c.get(2).or(c.get(4)).map_or("", |m| m.as_str());
+                let passive = c.get(4).is_some();
+                let base = !word.ends_with("ed") && !word.ends_with("ing");
+                let at = c.get(0).map_or(0, |m| m.start());
+                let clause = clauses(part)
+                    .into_iter()
+                    .find(|r| r.start <= at + 3 && at < r.end)
+                    .map_or("", |r| &part[r]);
+                plain_verb(&word.to_lowercase()) == verb
+                    && (passive || base)
+                    && keys(clause)
+                        .iter()
+                        .any(|k| own.contains(k) && *k != stem(&word.to_lowercase()))
+            });
+            let Some(c) = hit else { continue };
+            let whole = c.get(0).expect("match").as_str();
+            let m = &may[1];
+            let new = if let Some(be) = c.get(3) {
+                let get = be.as_str().to_lowercase().starts_with("get");
+                format!("{m} {} {}", if get { "get" } else { "be" }, &c[4])
+            } else if c[1].to_lowercase().starts_with("or") {
+                format!("{}you {m} {}", &c[1], &c[2])
+            } else {
+                format!("{}{m} {}", &c[1], &c[2])
+            };
+            let fixed = part.replacen(whole, &new, 1);
+            out = out.replacen(part, &fixed, 1);
+            break;
+        }
+    }
     out
 }
 
@@ -209,14 +261,20 @@ pub fn keep_qualifiers(original: &str, text: &str) -> String {
                         a.to_string()
                     }
                 });
-                // A sentence that opens on the noun would need a new capital.
                 let opens = article.is_none()
                     && out[..whole.start]
                         .trim_end()
                         .chars()
                         .next_back()
                         .is_none_or(|c| matches!(c, '.' | '!' | '?'));
-                if !opens {
+                if opens {
+                    // "Room card gets you in" as "Valid room card gets you in".
+                    let mut c = quality.chars();
+                    let first = c
+                        .next()
+                        .map_or(String::new(), |f| f.to_uppercase().to_string());
+                    out.replace_range(whole, &format!("{first}{} {noun}", c.as_str()));
+                } else {
                     let new = format!("{}{quality} {}", article.unwrap_or_default(), &hits[0][2]);
                     out.replace_range(whole, &new);
                 }
@@ -259,6 +317,23 @@ pub fn single_limits(text: &str) -> String {
     MOST.replace_all(&s, "$1").into_owned()
 }
 
+/// The lone verb of "so save and unsaved work may be lost".
+fn half_joined(lower: &str) -> Option<String> {
+    static HALF: Lazy<Regex> = Lazy::new(|| {
+        re(
+            r"(?:\b(?:so|then|please|just|or)|[;,:])\s+([a-z]{3,}) and ([a-z'\x{2019}-]+)(?: [a-z'\x{2019}-]+){0,3}? (?:may|might|will|could|can|should|must|is|are)\b",
+        )
+    });
+    HALF.captures_iter(lower)
+        .find(|c| {
+            !matches!(
+                &c[2],
+                "you" | "we" | "it" | "they" | "i" | "he" | "she" | "that" | "this"
+            )
+        })
+        .map(|c| c[1].to_string())
+}
+
 /// Whether swapping `from` for `to` in `before` leaves a sentence that does not
 /// hold together: a phrase or word said twice where they join ("the rest can
 /// be sold or donate the rest"), or a verb form its partner does not share.
@@ -281,6 +356,35 @@ pub fn breaks_sentence(before: &str, from: &str, to: &str) -> bool {
             .filter(|w| !w.is_empty())
             .collect()
     };
+    // "So save and log out" cut to "so save and unsaved work may be lost".
+    let was = format!("{head}{from}{tail}").to_lowercase();
+    if half_joined(&format!("{head}{to}{tail}").to_lowercase())
+        .is_some_and(|w| was.contains(&format!("{w} and ")) && half_joined(&was).is_none())
+    {
+        return true;
+    }
+    // "Do it by nine, otherwise or they tow it".
+    static TWO_JOINS: Lazy<Regex> = Lazy::new(|| {
+        re(
+            r"\b(?:otherwise,? (?:or|and|but|so)|or,? (?:and|but|because)|and,? (?:or|but)|but,? (?:or|and))\b",
+        )
+    });
+    if TWO_JOINS.is_match(&format!("{head}{to}{tail}").to_lowercase()) && !TWO_JOINS.is_match(&was)
+    {
+        return true;
+    }
+    // "Anyone who cancels" with a plural in place of "anyone".
+    static ONE: Lazy<Regex> =
+        Lazy::new(|| re(r"(?i)\b(?:any|every|some|no)(?:one|body)$|\bno one$|\bwhoever$"));
+    static MANY: Lazy<Regex> = Lazy::new(|| re(r"[a-z]{3,}[^s\W]s$"));
+    static SINGULAR: Lazy<Regex> =
+        Lazy::new(|| re(r"^ (?:who |that )?(?:is|has|was|does|[a-z]{2,}[^s\W]s)\b"));
+    if ONE.is_match(from.trim_end())
+        && MANY.is_match(to.trim_end())
+        && SINGULAR.is_match(&rest[..tail.len()])
+    {
+        return true;
+    }
     let twins = |mid: &str| -> usize {
         let w = words(&format!("{head}{mid}{tail}"));
         let doubled = w
@@ -474,5 +578,89 @@ mod tests {
         ));
         assert!(!breaks_sentence(t, "bikes", "3 bikes"));
         assert!(!breaks_sentence("It is safe and quick.", "safe", "tested"));
+    }
+
+    #[test]
+    fn a_risk_stays_a_risk() {
+        for (o, t, want) in [
+            (
+                "Parked bikes may be damaged by the machines.",
+                "Move your bike first, the machines come close and parked bikes get damaged.",
+                "Move your bike first, the machines come close and parked bikes may get damaged.",
+            ),
+            (
+                "Late applicants may lose their place on the course.",
+                "Apply on time or lose your place.",
+                "Apply on time or you may lose your place.",
+            ),
+            (
+                "Unsent drafts may be deleted.",
+                "Send your mail now, because unsent drafts are deleted.",
+                "Send your mail now, because unsent drafts may be deleted.",
+            ),
+        ] {
+            assert_eq!(keep_certainty(o, t), want);
+        }
+        for (o, t) in [
+            (
+                "Late applicants may lose their place on the course.",
+                "Apply on time or you risk losing your place.",
+            ),
+            (
+                "Members may be fined or lose their place.",
+                "You might be fined or lose your place.",
+            ),
+        ] {
+            assert_eq!(keep_certainty(o, t), t);
+        }
+    }
+
+    #[test]
+    fn a_condition_goes_back_at_the_start_of_a_sentence() {
+        let o = "Entry is free for members with a valid gym pass.";
+        assert_eq!(
+            keep_qualifiers(o, "It's simple. Gym pass gets you in free."),
+            "It's simple. Valid gym pass gets you in free."
+        );
+    }
+
+    #[test]
+    fn two_joining_words_in_a_row_are_refused() {
+        let t = "Hand the keys in by noon or we keep the bond.";
+        assert!(breaks_sentence(t, "by noon", "by noon, otherwise"));
+        assert!(!breaks_sentence(t, "noon or", "noon, otherwise"));
+        assert!(!breaks_sentence(t, "by noon", "by noon or so"));
+    }
+
+    #[test]
+    fn a_plural_does_not_take_the_place_of_anyone() {
+        let t = "Anyone who arrives late waits outside.";
+        assert!(breaks_sentence(t, "Anyone", "Students"));
+        assert!(!breaks_sentence(
+            t,
+            "Anyone who arrives",
+            "Students who arrive"
+        ));
+        assert!(!breaks_sentence(t, "Anyone", "Any student"));
+    }
+
+    #[test]
+    fn half_of_a_joined_order_is_no_sentence() {
+        let t = "The site goes down at 9, so wait and log in again.";
+        assert!(breaks_sentence(
+            t,
+            "wait and log in again",
+            "wait and open orders may be lost"
+        ));
+        assert!(!breaks_sentence(
+            t,
+            "wait and log in again",
+            "wait and you will be let in again"
+        ));
+        assert!(!breaks_sentence(
+            t,
+            "log in again",
+            "log in again; open orders may be lost"
+        ));
     }
 }
