@@ -537,7 +537,7 @@ impl Engine {
                     Some(format!("output is not in {to}"))
                 } else {
                     crate::core::drift::no_text_answer(&req.text, &text, t)
-                        .map(|p| format!("output says no text arrived (\"{p}\")"))
+                        .map(|p| format!("output is not the text (\"{p}\")"))
                 };
                 why
             };

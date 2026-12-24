@@ -114,7 +114,11 @@ fn without_false_duties(lower: &str) -> String {
     });
     static MILD: Lazy<Regex> =
         Lazy::new(|| Regex::new(r"\bnot (particularly|especially)\b").unwrap());
+    // "Those in need" and a "best-before date" state no duty and no limit.
+    static NOUN: Lazy<Regex> =
+        Lazy::new(|| Regex::new(r"\b(?:(in|of) need|best[- ]before)\b").unwrap());
     let s = NO_NEED.replace_all(lower, "$1 call");
+    let s = NOUN.replace_all(&s, "$1 noun");
     let s = NONE_REQUIRED.replace_all(&s, "${1}asked");
     let s = TOOK.replace_all(&s, "took $1");
     let s = WANTED.replace_all(&s, |c: &regex::Captures| match c.get(2) {
@@ -548,6 +552,12 @@ const FILLER_MARKERS: &[&str] = &[
     "completely understand",
     "understand how",
     "we understand",
+    "a meaningful difference",
+    "a real difference",
+    "smooth and productive",
+    "support is essential",
+    "together, we can",
+    "welcome aboard",
 ];
 
 /// Logic groups whose count change triggers a fallback. Quantifier and hedge
@@ -587,8 +597,9 @@ fn same_verb(a: &str, b: &str) -> bool {
 fn kept_tighter(original: &str, text: &str) -> [usize; 4] {
     static WITHIN: Lazy<Regex> =
         Lazy::new(|| Regex::new(r"(?i)\bwithin (?:the next )?([\d-]+)").unwrap());
-    static IN: Lazy<Regex> =
-        Lazy::new(|| Regex::new(r"(?i)\b(?:in|under|inside) (?:the next )?([\d-]+)").unwrap());
+    static IN: Lazy<Regex> = Lazy::new(|| {
+        Regex::new(r"(?i)\b(?:in|under|inside|up to) (?:the next )?([\d-]+)").unwrap()
+    });
     // "After a thorough investigation, I found" puts no limit on anything.
     static STUDY: Lazy<Regex> = Lazy::new(|| {
         Regex::new(r"(?i)(?:^|[.!?:]\s+)after (?:(?:a|an|some|much|further|careful) )?(?:[a-z]+ )?(?:investigation|investigating|analysis|consideration|review|reviewing|research|digging|discussion|(?:testing|trying|comparing) [^.!?,]+), (?:i|we)\b")
@@ -891,8 +902,18 @@ fn is_filler(sentence: &str) -> bool {
         Regex::new(r"(?i)\b(?:i|we)(?: would|['\u{2019}]d)? (?:like|want|wanted) to (?:quickly |briefly )?(?:summari[sz]e|recap|outline|go over|set out) (?:the |our |some )?(?:key |main |most important )?(?:decisions|points|takeaways|outcomes|next steps|changes|updates|findings)[.:]?\s*$")
             .unwrap()
     });
+    // "This ensures a safe space for all": the point of a rule, not a rule.
+    static PURPOSE: Lazy<Regex> = Lazy::new(|| {
+        Regex::new(r"(?i)^\s*(?:this|that|it) (?:also )?(?:ensures|helps|allows us)\b").unwrap()
+    });
     let l = sentence.to_lowercase();
-    (FILLER_MARKERS.iter().any(|m| l.contains(m)) || RUN_UP.is_match(sentence))
+    let purpose = PURPOSE.is_match(sentence) && {
+        let c = group_counts(sentence);
+        GUARD_GROUPS
+            .iter()
+            .all(|g| c.get(g).copied().unwrap_or(0) == 0)
+    };
+    (purpose || FILLER_MARKERS.iter().any(|m| l.contains(m)) || RUN_UP.is_match(sentence))
         && !sentence.chars().any(|c| matches!(c, '`' | '@' | '/' | '#'))
         && (!sentence.contains(|c: char| c.is_ascii_digit())
             || farewell_with_known_numbers(sentence))
@@ -1931,6 +1952,11 @@ const NO_TEXT: &[&str] = &[
     "there's no text",
     "there is no text",
     "no content to",
+    // The service refused, and its notice came back as the answer.
+    "request was blocked",
+    "prompt was blocked",
+    "rephrasing your prompt",
+    "rephrase your prompt",
 ];
 
 /// The phrase that marks `output` as a "nothing to translate" answer rather
@@ -2307,6 +2333,10 @@ mod tests {
         assert!(no_text_answer(said, said, out).is_none());
         assert!(no_text_answer(steps, steps, "Steps 5 and 6 run later.").is_none());
         assert!(no_text_answer("Hi all.", "大家好。", "Please paste the text here.").is_some());
+        let refused = "This request was blocked by the filters. Please try rephrasing your prompt.";
+        assert!(no_text_answer(steps, steps, refused).is_some());
+        let said = "The request was blocked by the proxy at 09:00.";
+        assert!(no_text_answer(said, "09:00 请求被代理拦截。", said).is_none());
     }
 
     #[test]
@@ -2892,6 +2922,22 @@ mod tests {
         let o = "Meet the guide at Gate 4 at 9am.\n\nWe look forward to sharing a great day with you. If you have any questions about the gear or the refund, simply reply directly to this message and our team will assist you. Thank you for choosing us for your day out, and we wish you safe travels until we see you at Gate 4.";
         let t = "Meet the guide at Gate 4 at 9am.\n\nQuestions about the gear or the refund? Reply straight to this email; the team will help.";
         assert_eq!(guard(o, t).0, t);
+    }
+
+    #[test]
+    fn need_and_best_before_as_nouns_are_no_claims() {
+        for t in [
+            "We cook for people in need.",
+            "The best-before date is on the lid.",
+        ] {
+            let c = group_counts(t);
+            assert!(
+                !c.contains_key("obligation") && !c.contains_key("limit"),
+                "{t}"
+            );
+        }
+        assert!(is_filler("This ensures a tidy room for everyone."));
+        assert!(!is_filler("This ensures the tap is off before you go."));
     }
 
     #[test]
