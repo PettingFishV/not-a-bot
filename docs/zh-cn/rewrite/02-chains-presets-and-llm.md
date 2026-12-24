@@ -83,6 +83,10 @@ rewrite_scorer = "benches/detector/scorer-e5raid.sh"  # strong 必须配置
 
 环境变量：`NOT_A_BOT_REWRITE_PRESET`、`NOT_A_BOT_REWRITE_LLM`。
 
+### 短而直白
+
+译回原语言的跳要求大幅压短、用日常大白话：问候、铺垫、收尾、重复和读者推得出的内容都删；数字、人名、日期、金额、截止时间、条件、限制、否定和必做动作都留。修复跳知道文本是有意压短的，只补回读者推不出的内容。多次取优时，得分相差 0.05 以内算打平，取更短的。英文结果最后再过一遍 [`plain` 规则](../cli/01-commands.md#plain)。
+
 ## LLM Provider 与额度
 
 两个 Provider 调用本机的 agent CLI，不需要 API key，用的是你已经在付费的订阅：

@@ -29,6 +29,7 @@ rewrite_preset = "standard" # 请求没给 chain、preset、depth、pivot 时的
 rewrite_llm = "opencode-cli" # 各预设里 LLM 跳所用的引擎；或 "claude-cli"
 rewrite_scorer = "benches/detector/scorer-e5raid.sh" # 检测器命令；`strong` 预设必须配置
 rewrite_parallel = 5   # best-of 同时在跑的次数；1 为逐次运行
+rewrite_plain = ["default"] # 英文结果用的大白话规则；["none"] 关闭
 concurrency = 4        # 预留：批次并发
 log = "warn"
 

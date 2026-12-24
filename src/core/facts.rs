@@ -9,14 +9,15 @@ use regex::Regex;
 use std::ops::Range;
 
 static CODE: Lazy<Regex> = Lazy::new(|| Regex::new(r"`([^`\n]+)`").unwrap());
-static URL: Lazy<Regex> = Lazy::new(|| Regex::new(r#"https?://[^\s<>"'`]+"#).unwrap());
-static PATH: Lazy<Regex> = Lazy::new(|| {
+pub(crate) static URL: Lazy<Regex> = Lazy::new(|| Regex::new(r#"https?://[^\s<>"'`]+"#).unwrap());
+pub(crate) static PATH: Lazy<Regex> = Lazy::new(|| {
     Regex::new(
         r"(?:[A-Za-z]:\\|\.{1,2}/|~/|/)?[A-Za-z0-9_.-]+(?:[/\\][A-Za-z0-9_.-]+)+|\b[A-Za-z0-9_-]+\.(?:rs|py|js|ts|tsx|jsx|md|json|toml|ya?ml|txt|csv|html|css|sh|ps1|go|java|c|h|cpp|log|xml|pdf|png|jpe?g|zip|exe|dll|lock|sql)\b",
     )
     .unwrap()
 });
-static TICKET: Lazy<Regex> = Lazy::new(|| Regex::new(r"\b[A-Z][A-Z0-9]{1,9}-\d+\b").unwrap());
+pub(crate) static TICKET: Lazy<Regex> =
+    Lazy::new(|| Regex::new(r"\b[A-Z][A-Z0-9]{1,9}-\d+\b").unwrap());
 static MENTION: Lazy<Regex> = Lazy::new(|| {
     Regex::new(r"(?:^|[^A-Za-z0-9_@])(@[A-Za-z0-9_](?:[A-Za-z0-9_.-]*[A-Za-z0-9_])?)").unwrap()
 });
@@ -72,6 +73,12 @@ const STARTERS: &[&str] = &[
     "experience",
     "unlock",
     "elevate",
+    "unfortunately",
+    "additionally",
+    "hopefully",
+    "regrettably",
+    "sadly",
+    "luckily",
 ];
 
 /// Lowercase English function words and common sentence starters. A
@@ -305,6 +312,35 @@ pub const FUNCTION_WORDS: &[&str] = &[
     "yourselves",
 ];
 
+/// Months and weekdays with their short forms, the full name first.
+const CALENDAR: &[&[&str]] = &[
+    &["January", "Jan"],
+    &["February", "Feb"],
+    &["March", "Mar"],
+    &["April", "Apr"],
+    &["June", "Jun"],
+    &["July", "Jul"],
+    &["August", "Aug"],
+    &["September", "Sept", "Sep"],
+    &["October", "Oct"],
+    &["November", "Nov"],
+    &["December", "Dec"],
+    &["Monday", "Mon"],
+    &["Tuesday", "Tues", "Tue"],
+    &["Wednesday", "Wed"],
+    &["Thursday", "Thurs", "Thu"],
+    &["Friday", "Fri"],
+    &["Saturday", "Sat"],
+    &["Sunday", "Sun"],
+];
+
+/// "8 October" as "Oct 8", either way round.
+fn in_short(word: &str, output: &str) -> bool {
+    CALENDAR
+        .iter()
+        .any(|names| names.contains(&word) && names.iter().any(|n| contains_word(output, n)))
+}
+
 /// Tokens of `source` absent from `output`: code spans (inner text), URLs,
 /// paths, ticket IDs, @mentions and numbers always; when both texts are Latin
 /// script, capitalised words as whole words: case-sensitive mid-sentence, and
@@ -403,13 +439,17 @@ pub fn missing_facts(source: &str, output: &str) -> Vec<String> {
                 }
                 let lower_output = output.to_lowercase();
                 if !contains_word(&lower_output, &lower)
+                    && !in_short(word, output)
                     && !contains_word(&lower_output, &code.to_lowercase())
                 {
                     flag(code, &mut missing);
                 }
                 continue;
             }
-            if !contains_word(output, word) && !contains_word(output, code) {
+            if !contains_word(output, word)
+                && !contains_word(output, code)
+                && !in_short(word, output)
+            {
                 flag(code, &mut missing);
             }
         }
@@ -462,7 +502,7 @@ fn touches_word(text: &str, r: &Range<usize>) -> bool {
 }
 
 /// First word of the text, a sentence, a line or a list item.
-fn sentence_initial(text: &str, start: usize) -> bool {
+pub(crate) fn sentence_initial(text: &str, start: usize) -> bool {
     for c in text[..start].chars().rev() {
         match c {
             '\n' => return true,
@@ -491,6 +531,17 @@ fn is_latin(text: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn short_month_and_day_names_are_the_same_fact() {
+        let src = "The store is shut from 3 November. We reopen on Thursday.";
+        assert!(missing_facts(src, "Store's shut from Nov 3, open again Thurs.").is_empty());
+        assert_eq!(
+            missing_facts(src, "Store's shut from Dec 3, open again Thurs."),
+            ["November"]
+        );
+        assert!(missing_facts("Pay by Feb 9.", "Pay by 9 February.").is_empty());
+    }
 
     #[test]
     fn respelled_name_is_missing() {

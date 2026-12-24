@@ -11,7 +11,7 @@ use not_a_bot::providers::KNOWN_PROVIDERS;
 use not_a_bot::{Error, Registry};
 use std::collections::BTreeMap;
 
-const WIRE_TYPES: [&str; 9] = [
+const WIRE_TYPES: [&str; 10] = [
     "TranslateRequest",
     "TranslateResponse",
     "ErrorResponse",
@@ -21,6 +21,7 @@ const WIRE_TYPES: [&str; 9] = [
     "RewriteRequest",
     "RewriteResponse",
     "LintResponse",
+    "PlainResponse",
 ];
 
 fn default_registry() -> Registry {
@@ -260,6 +261,7 @@ fn manifest_describes_the_cli_surface() {
             "health",
             "languages",
             "lint",
+            "plain",
             "providers",
             "rewrite",
             "translate"

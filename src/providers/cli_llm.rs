@@ -99,12 +99,11 @@ pub fn register_clause(req: &TranslateRequest) -> String {
     }
 }
 
-/// Repair-brief clause from [`DRIFT_KEY`]: the passages a drift check would
-/// put back and its reasons, so the repair keeps the rewrite there instead.
-fn drift_clause(req: &TranslateRequest) -> String {
-    let Some(d) = req.metadata.get(DRIFT_KEY) else {
-        return String::new();
-    };
+/// Whole prompt of the hop that answers the drift guard ([`DRIFT_KEY`]): the
+/// original sentences whose point the rewrite lost, each to be worked back in
+/// as a full sentence. `None` when the guard has nothing to put back.
+fn drift_prompt(req: &TranslateRequest, original: &str) -> Option<String> {
+    let d = req.metadata.get(DRIFT_KEY)?;
     let list = |k: &str| -> Vec<String> {
         d.get(k)
             .and_then(|v| v.as_array())
@@ -117,14 +116,23 @@ fn drift_clause(req: &TranslateRequest) -> String {
     };
     let (passages, reasons) = (list("passages"), list("reasons"));
     if passages.is_empty() {
-        return String::new();
+        return None;
     }
-    let quoted: Vec<String> = passages.iter().map(|p| format!("  <<<{p}>>>")).collect();
-    format!(
-        "- A drift check found the REWRITE's version of these ORIGINAL passages unsafe and will paste the ORIGINAL passage back over it unless you repair it:\n{}\n  Reasons: {}.\n  Repair the REWRITE's matching sentences so the check passes: keep every fact token, negation, limit, obligation and question of the ORIGINAL passage, invent nothing, and stay within its length. Keep the REWRITE's own wording everywhere else; do not copy the ORIGINAL passage back wholesale.\n",
+    let quoted: Vec<String> = passages.iter().map(|p| format!("- <<<{p}>>>")).collect();
+    Some(format!(
+        "REWRITE is a short, plain version of ORIGINAL. A check found that REWRITE lost or changed a point of these ORIGINAL sentences:\n{}\nWhat the check saw: {}.\n\n\
+         Work the point back in. Answer with ONLY a JSON array, one or two edits, never empty:\n\
+         [{{\"from\": \"<one whole sentence of REWRITE, copied exactly>\", \"to\": \"<that sentence written again with the point in it>\", \"why\": \"<few words>\"}}]\n\
+         - Pick the REWRITE sentence that should make the point. When none does, take the one it belongs next to and add one short sentence in \"to\".\n\
+         - \"to\" is whole, correct sentences in the voice of REWRITE: everyday words, as short as it gets. Never paste the ORIGINAL sentence.\n\
+         - Keep the point exact: numbers, dates, names, a \"not\", a limit, a duty, a question, who does it, and how sure it is (\"may\", \"can\", \"planned\").\n\
+         - Leave every other sentence alone and add nothing new.\n\
+         Example. ORIGINAL sentence: \"I regret to say that I will not be able to attend the review on 6 June.\" REWRITE: \"The slides are in the folder. Ask Noor if you need more.\" Answer: [{{\"from\": \"The slides are in the folder.\", \"to\": \"I can't make the review on 6 June. The slides are in the folder.\", \"why\": \"absence was lost\"}}]\n\n\
+         ORIGINAL:\n<<<\n{original}\n>>>\nREWRITE:\n<<<\n{}\n>>>\n",
         quoted.join("\n"),
-        reasons.join("; ")
-    )
+        reasons.join("; "),
+        req.text
+    ))
 }
 
 /// Hints of the repair brief from the term check and the opening check.
@@ -439,6 +447,28 @@ impl Provider for CliLlm {
     }
 }
 
+/// Cut first: short beats complete-looking.
+const CUT: &str = "Cut hard: a reader should get it in half the words. Drop greetings, run-ups, closers, repeats, stock lines and anything the reader can already see or work out from the rest. Say each thing once, in the fewest words that still sound natural. The shorter the text, the shorter the result: a 2-line note stays 1 or 2 lines.";
+
+/// What a cut may never lose, for the hop back.
+const KEEP: &str = "keep every number, name, date, amount, deadline, condition, limit, caveat, negation, term and required action, and every claim or reason the reader could not work out from the rest";
+
+/// The same limits for the fix hop, so it does not undo the cut.
+const KEEP_FIX: &str = "every number, name, date, amount, deadline, condition, limit, required action, and every claim or reason the reader could not work out from the rest, must still be in the REWRITE; restore a dropped one in as few words as you can. The REWRITE was cut short on purpose: a missing repeat, run-up, closer or point that is plain from the rest is correct, so leave it out.";
+
+/// The plain-words brief, with English examples only for English.
+fn plain_words(target_lang: &str) -> String {
+    let target = crate::core::lang::name_of(target_lang).unwrap_or(target_lang);
+    let examples = if target_lang == "en" {
+        " ('get', 'find out', 'look at', 'a lot', 'set up')"
+    } else {
+        ""
+    };
+    format!(
+        "Say it in very plain, everyday {target}, with words and grammar a ten-year-old knows{examples}. Only terms the text needs stay as they are. Relaxed and natural, like talk; polish does not matter."
+    )
+}
+
 /// The hop back into the source language takes the voice brief in place of the shape rules.
 fn voice_back(req: &TranslateRequest) -> bool {
     req.metadata.contains_key(BACK_KEY)
@@ -473,6 +503,9 @@ pub fn build_prompt(req: &TranslateRequest) -> Result<String> {
     if style == "fix" {
         let original = original
             .ok_or_else(|| Error::InvalidInput(format!("{STYLE_KEY} fix needs {ORIGINAL_KEY}")))?;
+        if let Some(prompt) = drift_prompt(req, original) {
+            return Ok(prompt);
+        }
         let missing: Vec<&str> = req
             .metadata
             .get(MISSING_KEY)
@@ -487,7 +520,6 @@ pub fn build_prompt(req: &TranslateRequest) -> Result<String> {
                 missing.join(", ")
             )
         };
-        let drift = drift_clause(req);
         let register = if not_casual(req) {
             String::new()
         } else {
@@ -502,7 +534,7 @@ pub fn build_prompt(req: &TranslateRequest) -> Result<String> {
             // Plain fix brief for non-casual sources.
             return Ok(format!(
                 "Below are an ORIGINAL text and a REWRITE of it in {target}. The rewrite deliberately changed wording and structure and cut sentences that only express feelings, pledges or pleasantries; that is correct, do not undo it. \
-                 Find every place where the REWRITE's meaning differs from the ORIGINAL: a missing or altered name, place, product, number, date, amount, currency, ID, version, path or code span; a flipped negation; a lost or added qualifier or certainty; a changed actor, cause or order (who did what to whom, and why); a dropped or invented claim. Check the ORIGINAL paragraph by paragraph: every claim, reason, example, credit, duration and condition in it must still be in the REWRITE; a dropped one is the most common error, so restore it as a short clause in the REWRITE's style. \
+                 Find every place where the REWRITE's meaning differs from the ORIGINAL: a missing or altered name, place, product, number, date, amount, currency, ID, version, path or code span; a flipped negation; a lost or added qualifier or certainty; a changed actor, cause or order (who did what to whom, and why); a dropped or invented claim. Check the ORIGINAL paragraph by paragraph: {KEEP_FIX} \
                  List the smallest repairs that restore that meaning, as ONLY a JSON array with no prose and no code fence:\n\
                  [{{\"from\": \"<exact substring of REWRITE>\", \"to\": \"<replacement>\", \"why\": \"<few words>\"}}]\n\
                  Output [] when the meaning already matches.\n\
@@ -511,7 +543,7 @@ pub fn build_prompt(req: &TranslateRequest) -> Result<String> {
                  - Repair meaning, not style: never restore a cut feeling, pledge or pleasantry sentence, never move wording or structure back toward the original, and leave anything already correct in meaning untouched. Fewer edits are better.\n\
                  {CLAIM_RULE}- Names must match the original letter for letter.\n\
                  - When a fact is missing, set \"from\" to the word right before where it belongs and \"to\" to that word plus the fact, written in the REWRITE's style; a fact from a cut sentence goes into the nearest kept sentence.\n\
-                 {missing}{drift}{hints}{register}\
+                 {missing}{hints}{register}\
                  ORIGINAL ({orig_lang}):\n<<<\n{original}\n>>>\nREWRITE ({target}):\n<<<\n{}\n>>>\n",
                 req.text
             ));
@@ -528,7 +560,7 @@ pub fn build_prompt(req: &TranslateRequest) -> Result<String> {
              - Add \"kind\": \"term\" to an edit of at most 3 words that puts back a swapped term, a changed sentence form, condition, quantifier or modality, or deletes an invented word or clause; put the ORIGINAL's own words in \"to\".\n\
              {CLAIM_RULE}- Names must match the original letter for letter.\n\
              - When a fact is missing, set \"from\" to the word right before where it belongs and \"to\" to that word plus the fact, written in the REWRITE's style; a fact from a cut sentence goes into the nearest kept sentence.\n\
-             {missing}{drift}{hints}{register}\
+             {missing}{hints}{register}\
              ORIGINAL ({orig_lang}):\n<<<\n{original}\n>>>\nREWRITE ({target}):\n<<<\n{}\n>>>\n",
             req.text
         ));
@@ -566,8 +598,9 @@ First compare the text with the original. Wherever meaning was lost, changed or 
              as written. Output only the {target} translation, with no preamble or notes."
         ),
         "humanize" if voice_back(req) => format!(
-            "Translate the text below from {source} into {target} the way one particular person would write it up in their own words, for people they know. Avoid the most predictable word or phrase at each point: where an AI would write 'significant', 'crucial', 'ensure', 'foster', 'enhance', 'seamless', 'landscape', 'navigate' or 'robust', pick the plainer or more idiomatic thing a person actually says.{} Let the rhythm be uneven: a short sentence, then a long one that runs on a bit, a fragment now and then. Prefer concrete verbs and idioms over abstract nouns. Do not make every paragraph the same shape, and do not end paragraphs on a neat summarising line. Hard rules: keep every claim, caveat, condition, negation, fact, term, name, number and date (you may reorder sentences within a paragraph); keep who did what, also inside a thank-you; keep who a sentence is about, so a statement about the writer's side never becomes advice to the reader; keep an aim an aim ('we're committed to', 'we want to' is no promise and no 'we will'); offer no contact route, place to visit or option the text does not offer; copy names, IDs, paths, URLs, code spans, placeholders and markup exactly; add no new fact, example or opinion; keep the certainty. Output only the {target} text, with no preamble or notes.",
-            if register_of(req).0 == "formal" { "" } else { " Use contractions." }
+            "Translate the text below from {source} into {target} the way one particular person would write it up in their own words, for people they know. Avoid the most predictable word or phrase at each point: where an AI would write 'significant', 'crucial', 'ensure', 'foster', 'enhance', 'seamless', 'landscape', 'navigate' or 'robust', pick the plainer or more idiomatic thing a person actually says.{} Let the rhythm be uneven: a short sentence, then a long one that runs on a bit, a fragment now and then. Prefer concrete verbs and idioms over abstract nouns. Do not make every paragraph the same shape, and do not end paragraphs on a neat summarising line. {CUT} {} Hard rules: {KEEP} (you may reorder sentences within a paragraph); keep who did what, also inside a thank-you; keep who a sentence is about, so a statement about the writer's side never becomes advice to the reader; keep an aim an aim ('we're committed to', 'we want to' is no promise and no 'we will'); offer no contact route, place to visit or option the text does not offer; copy names, IDs, paths, URLs, code spans, placeholders and markup exactly; add no new fact, example or opinion; keep the certainty. Output only the {target} text, with no preamble or notes.",
+            if register_of(req).0 == "formal" { "" } else { " Use contractions." },
+            plain_words(&req.target_lang)
         ),
         "humanize" if not_casual(req) => format!(
             "Translate the text below from {source} into {target}, and while translating rewrite it the way a capable person writes to one reader, not the way an AI writes. Fix the shape, not just the words: state claims directly instead of 'not just X, it's Y' or 'X, not Y' foils nobody raised; drop filler openers ('In today's...', 'When it comes to', 'It's worth noting'), signpost closers and summary lines, run-ups ('Here's the thing'), deep-sounding sayings ('At its core'), inflated significance and promotional adjectives, and reflexive lists of three. Use plain words and varied sentence length. Delete sentences that only express feelings or pledges (thanks for patience or hard work, excitement, pride, 'we remain committed', 'we look forward') and closing pleasantries. Before deleting one, move any name, place, number, date or amount in it into a sentence you keep. A thank-you that says who did what is a fact: cut the thanks, keep the person and what they did ('Aroha Ngata's planning kept every stage on track'). A plan or aim stays a plan or aim, never a promise. Hard rules: keep every fact, name, number, date, currency, ID, path, URL and code span exactly as written (copy names letter for letter, do not translate or respell them); keep placeholders and markup untouched; add nothing that is not in the text; keep the meaning and certainty. Output only the rewritten {target} text, with no preamble or notes."
@@ -948,6 +981,31 @@ Aroha owes NZD 18,900.
     }
 
     #[test]
+    fn the_hop_back_cuts_and_uses_plain_words() {
+        let mut r = req(Some("humanize"), None);
+        r.source_lang = "zh".into();
+        r.target_lang = "en".into();
+        assert!(!build_prompt(&r).unwrap().contains(CUT));
+        r.metadata.insert(BACK_KEY.into(), true.into());
+        let p = build_prompt(&r).unwrap();
+        assert!(p.contains(CUT) && p.contains(KEEP), "{p}");
+        assert!(p.contains("everyday English, with words"), "{p}");
+        assert!(p.contains("'find out'"), "{p}");
+        r.target_lang = "ja".into();
+        let p = build_prompt(&r).unwrap();
+        assert!(p.contains("everyday Japanese, with words"), "{p}");
+        assert!(!p.contains("'find out'"), "{p}");
+    }
+
+    #[test]
+    fn the_fix_hop_leaves_the_cut_alone() {
+        let r = with(req(Some("fix"), None), ORIGINAL_KEY, "Pay by May 3.");
+        let p = build_prompt(&r).unwrap();
+        assert!(p.contains(KEEP_FIX), "{p}");
+        assert!(p.contains("amount, deadline, condition"), "{p}");
+    }
+
+    #[test]
     fn humanize_carries_the_casual_register_directive_after_the_brief() {
         let r = with_register(
             req(Some("humanize"), None),
@@ -1007,7 +1065,9 @@ Aroha owes NZD 18,900.
         let base = with(req(Some("fix"), None), ORIGINAL_KEY, "Do not restart it.");
         for reg in ["casual", "formal"] {
             let mut r = with_register(base.clone(), reg, &[]);
-            assert!(!build_prompt(&r).unwrap().contains("A drift check"));
+            assert!(!build_prompt(&r)
+                .unwrap()
+                .contains("A check found that REWRITE lost"));
             r.metadata.insert(
                 DRIFT_KEY.into(),
                 serde_json::json!({"passages": ["Do not restart it."], "reasons": ["kept original paragraph (negation: 1 in the original, 0 in the rewrite)"]}),
@@ -1015,7 +1075,7 @@ Aroha owes NZD 18,900.
             let p = build_prompt(&r).unwrap();
             assert!(p.contains("<<<Do not restart it.>>>"), "{reg}: {p}");
             assert!(
-                p.contains("Reasons: kept original paragraph (negation"),
+                p.contains("What the check saw: kept original paragraph (negation"),
                 "{reg}"
             );
         }

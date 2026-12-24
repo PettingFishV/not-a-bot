@@ -13,6 +13,9 @@ use std::path::Path;
 use std::time::Instant;
 
 pub const MAX_BEST_OF: u8 = 10;
+/// Scores this close are the same within run-to-run noise: length decides.
+const SCORE_CLOSE: f64 = 0.05;
+
 /// Runs `strong` makes when the request sets no `bestOf`.
 pub const STRONG_BEST_OF: u8 = 5;
 
@@ -240,16 +243,26 @@ pub fn parse_score(stdout: &str) -> std::result::Result<f64, String> {
 }
 
 /// Index of the best candidate: fewest meaning errors (unchecked counts as
-/// none), then fewest missing facts, then the lowest score; ties keep the
+/// none), then fewest missing facts, then the shortest within
+/// [`SCORE_CLOSE`] of the lowest score; ties keep the lower score, then the
 /// earliest run.
 pub fn select(candidates: &[Candidate]) -> Option<usize> {
-    (0..candidates.len()).min_by(|&a, &b| {
+    let kept = |c: &Candidate| (errors(c), c.missing_facts);
+    let first = (0..candidates.len()).min_by(|&a, &b| {
         let (x, y) = (&candidates[a], &candidates[b]);
-        errors(x)
-            .cmp(&errors(y))
-            .then(x.missing_facts.cmp(&y.missing_facts))
-            .then(by_score(x.score, y.score))
-    })
+        kept(x).cmp(&kept(y)).then(by_score(x.score, y.score))
+    })?;
+    let best = &candidates[first];
+    let close = |c: &Candidate| match (c.score, best.score) {
+        (Some(s), Some(low)) => s - low <= SCORE_CLOSE,
+        (s, low) => s.is_none() && low.is_none(),
+    };
+    (0..candidates.len())
+        .filter(|&i| kept(&candidates[i]) == kept(best) && close(&candidates[i]))
+        .min_by(|&a, &b| {
+            let (x, y) = (&candidates[a], &candidates[b]);
+            x.chars.cmp(&y.chars).then(by_score(x.score, y.score))
+        })
 }
 
 fn errors(c: &Candidate) -> usize {
@@ -429,6 +442,7 @@ where
                 preset_or_chain: rung_label.clone(),
                 score: None,
                 missing_facts: out.response.missing_facts.len(),
+                chars: out.response.text.chars().count(),
                 rejected: None,
             });
         }
@@ -566,6 +580,7 @@ mod tests {
             preset_or_chain: "x".into(),
             score,
             missing_facts: missing,
+            chars: 100,
             rejected: None,
         }
     }
@@ -738,6 +753,22 @@ mod tests {
         // Ties keep the earliest run.
         assert_eq!(select(&[cand(0, None), cand(0, None)]), Some(0));
         assert_eq!(select(&[]), None);
+    }
+
+    #[test]
+    fn the_shorter_of_two_close_scores_wins() {
+        let sized = |score, chars| Candidate {
+            chars,
+            ..cand(0, Some(score))
+        };
+        assert_eq!(select(&[sized(0.50, 300), sized(0.54, 200)]), Some(1));
+        assert_eq!(select(&[sized(0.50, 300), sized(0.60, 200)]), Some(0));
+        // Shorter by losing a fact never wins.
+        let lossy = Candidate {
+            missing_facts: 1,
+            ..sized(0.50, 100)
+        };
+        assert_eq!(select(&[sized(0.50, 300), lossy]), Some(0));
     }
 
     #[tokio::test]

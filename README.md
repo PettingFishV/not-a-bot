@@ -161,6 +161,21 @@ The fact check compares names, numbers, versions, paths, IDs and code spans with
 
 Machine translation changes words but keeps sentence structure, so machine-only chains stay near the source score even with repairs; the score drop comes from the LLM rewrite hop. In this run no chain that cost more than the LLM-out, LLM-back, fix chain scored lower; the 0.4.0 presets below test that again. Method, the full table and failed experiments: [benches/prompt-lab](./benches/prompt-lab/README.md). A second bench on 8 texts is in [benches/rewrite-depth](./benches/rewrite-depth/README.md).
 
+### Short messages
+
+0.7.0 against 0.6.0: 26 short AI-written workplace messages, one `light` run each, the same model on both sides. Nothing was selected by score, so all four detectors are held out. Mean P(AI), lower is more human.
+
+| 26 texts, 465 characters on average | Characters | desklib | SuperAnnotate | fakespot | e5raid |
+| --- | --- | --- | --- | --- | --- |
+| Source texts | 465 | 0.969 | 0.723 | 0.922 | 0.898 |
+| 0.6.0, DeepSeek V4.1 Flash | 379 | 0.622 | 0.307 | 0.256 | 0.853 |
+| 0.7.0, DeepSeek V4.1 Flash | 321 | **0.359** | **0.170** | **0.081** | **0.796** |
+| 0.6.0, Gemini helium | 391 | 0.499 | 0.257 | 0.307 | 0.795 |
+| 0.7.0, Gemini helium | 237 | **0.201** | **0.016** | **0.032** | **0.686** |
+| Human texts cut to a similar length (12) | - | 0.365 | 0.017 | 0.066 | 0.814 |
+
+Most of the drop comes from cutting. 19 of the 26 Gemini outputs from 0.7.0 are under 50 words, and many public detectors refuse text that short; that is not a human verdict. Where both versions have 50 words or more the drop stays (DeepSeek, 20 texts: desklib 0.632 to 0.339). Single texts still go either way. `strong` with DeepSeek V4.1 Flash and Gemini helium, on only 3 of these texts, went from 0.657 to 0.111 on desklib. More models, every text and score: [benches/detector](./benches/detector/README.md#plain-short-english).
+
 ### `strong` with two models
 
 12 AI-written workplace texts (`src/*` in [benches/external-sites](./benches/external-sites/README.md)): 6 to tune on and 6 kept out of tuning. Mean P(AI), lower is more human, averaged over every set of 5 runs that can be drawn from the candidates. e5raid picks the run; the other three detectors are held out.

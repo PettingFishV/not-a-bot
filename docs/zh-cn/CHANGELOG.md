@@ -2,6 +2,26 @@
 
 文档修订历史。1.0 之前，应用变更也记录在此。
 
+## 0.7.0 — 2026-12-24
+
+### 新增
+
+- `not-a-bot plain`：固定的英文大白话规则，离线，不用 LLM。默认删套话、替换破折号、把日期写成 "January 1"、把数字写成 "3"，并把生硬的词换成简单词。`marks`、`repeats`、`count`、`commas`、`plus` 默认关闭。`rewrite` 的英文结果也会过同一套规则，用 `--plain` 或配置项 `rewrite_plain` 选择。
+- `benches/detector/short-texts.json`：26 篇短消息，附输出、长度和 4 个检测器的分数。
+
+### 变更
+
+- `rewrite` 写出的英文更短、更直白：用日常词和短句，去掉问候、铺垫、重复和读者自己能想到的内容。数字、人名、日期、条件和必须做的事都保留。在 26 篇短消息上，两边用同一个模型，`light` 与 0.6.0 相比，desklib 从 0.622 降到 0.359（DeepSeek V4.1 Flash）、从 0.499 降到 0.201（Gemini helium），文字分别短了 15% 和 39%。不对任何文本或检测器作保证（[详情](../../benches/detector/README.md#plain-short-english)）。
+- best-of 中分数相差 0.05 以内的运行算平手，取最短的。
+- agent skill 开头写明同样的核心风格，最后加一步原文与结果的并排核对。
+
+### 修复
+
+- 漂移检查认得更多意思相同的短说法（"must" 和 "got to"，"do not use" 和 "stop using"），所以塞回整句原文的情况更少；结果别处已经说过的句子也不再重复加回。句中的 "Co."、"a.m." 不再被当成句尾。
+- 真丢了的内容先修一次整句，修不好才放回原句。会弄坏句子、重复标点或硬加括号备注的修改会被拒绝；最后再检查一遍，去掉与改写句重复的塞回句。
+- "may"、"might"、"planned"、"tentative" 保持不确定的语气，"photo ID" 前的 "valid" 保留，"up to" 不会说两遍，"Oct" 算作 "October"，"8+" 算作 "at least 8"。
+- "by 7am on the first day" 保留是哪一天，"a deposit of 30%" 保留 deposit 这个词，"may be lost" 不会变成 "or lose"，单次的 "Tuesday morning" 不会变成每周二。凭空写出的 "for reasons they didn't say" 会删掉。
+
 ## 0.6.0 — 2026-12-24
 
 ### 新增

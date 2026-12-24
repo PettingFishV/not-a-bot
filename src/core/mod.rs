@@ -1,7 +1,9 @@
 pub mod chain;
+mod claims;
 pub mod config;
 pub mod creds;
 pub mod crypto;
+mod details;
 pub mod drift;
 pub mod engine;
 pub mod error;
@@ -12,6 +14,7 @@ pub mod keys;
 pub mod lang;
 pub mod lint;
 mod lint_data;
+pub mod plain;
 pub mod preserve;
 pub mod quotes;
 pub mod register;

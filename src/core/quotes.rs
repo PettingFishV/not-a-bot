@@ -29,7 +29,7 @@ static SPEECH: Lazy<Regex> = Lazy::new(|| {
 static CODE: Lazy<Regex> = Lazy::new(|| Regex::new(r"(?s)```.*?```|`[^`\n]+`").expect("code"));
 
 /// Byte ranges of the text between quotation marks, any length, in order.
-fn quoted(text: &str) -> Vec<Range<usize>> {
+pub(crate) fn quoted(text: &str) -> Vec<Range<usize>> {
     let code: Vec<Range<usize>> = CODE.find_iter(text).map(|m| m.range()).collect();
     let mut out = Vec::new();
     // Closing mark and content start of the open quotation.

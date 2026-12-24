@@ -7,6 +7,7 @@
 | The user wants | Run |
 | --- | --- |
 | A draft audited against its source, offline | `nab lint draft.txt --source source.txt --format text` |
+| Plain English by fixed rules, offline | `nab plain draft-text --format text`, or the draft on stdin |
 | Text in another language | `nab translate "<text>" -t <lang> --preserve @code --format json` |
 | The same language, rewritten by a round trip | `nab rewrite "<text>" --from <lang> --preset standard --preserve @code --format json` |
 | The same, lighter and cheaper | `nab rewrite "<text>" --from <lang> --preset light --format json` |
@@ -26,6 +27,10 @@ Translate into language L: `translate -t L`. Translate and humanise: `translate 
 - `weak: true` (text format: `(weak alone)`) marks a pattern people also write. One of them is no reason to edit.
 - Chinese text has its own rules, and each character counts as a word.
 - Hits are prompts to look, not errors. Spelling hits matter only when the register is `uk` or `nz` (US spellings) or `us`.
+
+## `nab plain`
+
+`nab plain [TEXT] [--rules LIST] [--preserve REGEX]` swaps long words for short ones, number words for digits and dates to month first, and cuts stock openers and em dashes. No network and no model. Quotes, code, URLs, names, headings and legal terms stay as written. `--rules` takes names, `default` or `all`; `rewrite` runs the defaults by itself (`--plain none` turns them off).
 
 ## `nab rewrite`
 

@@ -2,6 +2,26 @@
 
 Documentation history. Application changes are recorded here as well while the project is pre-1.0.
 
+## 0.7.0 — 2026-12-24
+
+### Added
+
+- `not-a-bot plain`: fixed plain-English rules, offline, no LLM. By default it cuts cliches, replaces em dashes, writes "January 1" and "3", and swaps stiff words for simple ones. `marks`, `repeats`, `count`, `commas` and `plus` are off by default. English `rewrite` results go through the same rules; `--plain` or config `rewrite_plain` picks them.
+- `benches/detector/short-texts.json`: 26 short messages with outputs, lengths and scores of four detectors.
+
+### Changed
+
+- `rewrite` writes shorter, plainer English: everyday words, short sentences, no greetings, run-ups, repeats or points the reader can work out. Numbers, names, dates, conditions and required actions stay. On 26 short messages with the same model on both sides, `light` cut desklib from 0.622 to 0.359 (DeepSeek V4.1 Flash) and from 0.499 to 0.201 (Gemini helium) against 0.6.0, and the text got 15% and 39% shorter. No guarantee for any text or detector ([details](../../benches/detector/README.md#plain-short-english)).
+- Best-of runs whose scores are within 0.05 of each other count as a tie, and the shortest wins.
+- The agent skill opens with the same core style and ends with a side-by-side check of source and result.
+
+### Fixed
+
+- The drift guard takes more short rewordings as the same claim ("must" and "got to", "do not use" and "stop using"), so it puts fewer whole source sentences back, and it no longer adds a sentence the result already says elsewhere. "Co." or "a.m." inside a sentence no longer splits it.
+- A lost point gets one repair of whole sentences before a source sentence goes back in. An edit that breaks its sentence, doubles punctuation or bolts on a note in brackets is refused, and a last pass drops a put-back that sits beside its own rewrite.
+- "May", "might", "planned" and "tentative" stay unsure, "valid" stays on "photo ID", "up to" is not said twice, "Oct" counts as "October", and "8+" as "at least 8".
+- "By 7am on the first day" keeps its day, "a deposit of 30%" keeps the word deposit, "may be lost" does not turn into "or lose", and one "Tuesday morning" does not become every Tuesday. A made-up "for reasons they didn't say" is cut.
+
 ## 0.6.0 — 2026-12-24
 
 ### Added

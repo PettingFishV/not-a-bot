@@ -139,6 +139,16 @@ rewrite_scorer = "benches/detector/scorer-e5raid.sh"  # required by strong
 
 Environment: `NOT_A_BOT_REWRITE_PRESET`, `NOT_A_BOT_REWRITE_LLM`.
 
+### Short and plain
+
+The last hop back into the source language is told to cut hard and use plain,
+everyday words: greetings, run-ups, closers, repeats and anything the reader can
+work out go; every number, name, date, amount, deadline, condition, limit,
+negation and required action stays. The repair hop knows the text was cut on
+purpose and restores only what the reader could not work out. Runs whose scores
+are within 0.05 of each other count as a tie, and the shorter one wins. English
+results then go through the [`plain` rules](../cli/01-commands.md#plain).
+
 ## LLM providers and quota
 
 Two providers run a local agent CLI. They need no API key and use the
