@@ -1085,6 +1085,13 @@ fn strip_filler(original: &str) -> String {
 /// is measured against the whole original: a rewrite may keep a courtesy
 /// sentence's facts without its cheer.
 fn guard_issues(original: &str, text: &str) -> Vec<String> {
+    // "Let us know by Friday" may become "tell us by Friday", not "Friday call".
+    static ANSWER: Lazy<Regex> = Lazy::new(|| {
+        Regex::new(r"(?i)\b(?:let (?:us|me) know|get back to (?:us|me)|please (?:confirm|reply|respond))\b[^.!?]*\b(?:by|before)\b").unwrap()
+    });
+    static ANSWER_KEPT: Lazy<Regex> = Lazy::new(|| {
+        Regex::new(r"(?i)\b(?:let (?:us|me|\w+) know|tell|say|get back|confirm|reply|respond|answer|ping|text|write|e?mail|message|shout|holler|sing out|decide|hear|drop (?:us|me)|hit (?:us|me)|(?:call|ring|phone) \w+)\b|\?").unwrap()
+    });
     let (n, m) = (word_count(original) as f64, word_count(text) as f64);
     let longer = m > n * MAX_GROWTH + 3.0;
     let mut out = Vec::new();
@@ -1134,6 +1141,10 @@ fn guard_issues(original: &str, text: &str) -> Vec<String> {
             out.push(format!(
                 "question marks: {x} in the original, {y} in the rewrite"
             ));
+        }
+        let whole = if said.is_empty() { text } else { &said };
+        if ANSWER.is_match(&oc) && !ANSWER_KEPT.is_match(whole) {
+            out.push("the request for an answer is gone".to_string());
         }
         // A courtesy sentence with a fact in it may shrink to the fact.
         let plain: String = sentences(&oc)
@@ -1644,6 +1655,21 @@ fn nearest(s: &str, ts: &[&str]) -> Option<usize> {
         .map(|(_, k)| k)
 }
 
+/// [`content_stems`] with number words as digits: "five working days", "5 workdays".
+fn topic(s: &str) -> std::collections::HashSet<String> {
+    const NUMBERS: [&str; 11] = [
+        "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
+    ];
+    let mut out = content_stems(s);
+    let lower = s.to_lowercase();
+    for (n, word) in NUMBERS.iter().enumerate() {
+        if has_phrase(&lower, word) {
+            out.insert((n + 2).to_string());
+        }
+    }
+    out
+}
+
 /// [`nearest`] for every sentence of `os`. One without a match takes the best
 /// sentence between its neighbours' matches that shares a content word none of
 /// the sentences matched to it explains; failing that, when it is the only one
@@ -1655,14 +1681,18 @@ fn homes(os: &[&str], ts: &[&str]) -> Vec<Option<usize>> {
             if sure[i].is_some() || is_filler(os[i]) {
                 return sure[i];
             }
-            let lo = sure[..i].iter().rev().flatten().next().copied()?;
-            let hi = sure[i + 1..].iter().flatten().next().copied()?;
-            let own = content_stems(os[i]);
+            let before = sure[..i].iter().rev().flatten().next().copied();
+            let after = sure[i + 1..].iter().flatten().next().copied();
+            if ts.is_empty() || (before.is_none() && after.is_none()) {
+                return None;
+            }
+            let (lo, hi) = (before.unwrap_or(0), after.unwrap_or(ts.len() - 1));
+            let own = topic(os[i]);
             (lo..=hi)
                 .map(|k| {
-                    let mut shared = &own & &content_stems(ts[k]);
+                    let mut shared = &own & &topic(ts[k]);
                     for (o, _) in os.iter().zip(&sure).filter(|(_, h)| **h == Some(k)) {
-                        shared = &shared - &content_stems(o);
+                        shared = &shared - &topic(o);
                     }
                     (shared.len(), k)
                 })
@@ -1670,6 +1700,7 @@ fn homes(os: &[&str], ts: &[&str]) -> Vec<Option<usize>> {
                 .max()
                 .map(|(_, k)| k)
                 .or_else(|| {
+                    before.and(after)?;
                     let from = sure[..i].iter().rposition(Option::is_some)? + 1;
                     let gap = os[from..].iter().zip(&sure[from..]);
                     let alone = gap
@@ -3426,6 +3457,24 @@ mod tests {
         let cords = text.matches("cords").count() + text.matches("leads").count();
         assert_eq!(cords, 1, "{text}");
         assert!(text.contains("555 0163"), "{text}");
+    }
+
+    #[test]
+    fn a_put_back_at_the_end_does_not_repeat_the_last_sentence() {
+        let original = "The total cost is estimated at $190, and a deposit of 20% is payable before we order the parts. Should you decide to cancel after the parts have been ordered, a cancellation fee of $35 will apply. The work is expected to take five working days, although delivery delays may occur. Please let us know by Friday whether you would like to proceed.";
+        let rewrite = "It's about $190, 20% down before we order parts. Cancel after that and it's $35. 5 workdays, maybe more if shipping crawls; tell us by Friday.";
+        let (text, warnings) = guard_and_settle(original, rewrite);
+        for (a, b) in [("five working", "5 workdays"), ("tell us", "let us know")] {
+            let n = text.matches(a).count() + text.matches(b).count();
+            assert_eq!(n, 1, "{a}: {text} {warnings:?}");
+        }
+        assert_eq!(text.matches("Friday").count(), 1, "{text}");
+        assert!(text.contains("$35"), "{text}");
+        // A deadline without its request is no answer to "let us know by".
+        let vague = rewrite.replace("tell us by Friday", "Friday call");
+        let (text, _) = guard_and_settle(original, &vague);
+        assert!(text.contains("Please let us know by Friday"), "{text}");
+        assert_eq!(text.matches("Friday").count(), 1, "{text}");
     }
 
     #[test]
