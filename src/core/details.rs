@@ -522,13 +522,128 @@ fn no_empty_reason(original: &str, text: &str) -> String {
     out
 }
 
+/// "Do not eat for 8 hours beforehand" must not come back as "don't eat for 8
+/// hours": a bare span that opens or closes on the event says which side.
+fn keep_side(original: &str, text: &str) -> String {
+    const N: &str = r"(\d+|two|three|four|five|six|seven|eight|nine|ten|twelve)[ -](minute|hour|day|week|month)s?";
+    static SIDED: Lazy<Regex> = Lazy::new(|| {
+        re(&format!(
+            r"(?i)\bfor (?:at least |up to |about )?{N} (before|prior|after)(?:hand|wards?)?\b"
+        ))
+    });
+    static SPAN: Lazy<Regex> = Lazy::new(|| {
+        re(&format!(
+            r"(?i)\bfor (?:at least |up to |about )?{N}(?P<end>[.,;!?)\n]|\s+(?:and|or|but)\b|$)"
+        ))
+    });
+    static SAID: Lazy<Regex> = Lazy::new(|| {
+        re(
+            r"(?i)\b(?:before|beforehand|prior|ahead|advance|earlier|after|afterwards?|later|then|leading up|run-up|from)\b",
+        )
+    });
+    let number = |w: &str| {
+        const WORDS: [&str; 12] = [
+            "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+            "eleven", "twelve",
+        ];
+        let w = w.to_lowercase();
+        WORDS
+            .iter()
+            .position(|x| *x == w)
+            .map_or(w, |i| (i + 1).to_string())
+    };
+    let same = |a: &Captures, b: &Captures| {
+        number(&a[1]) == number(&b[1]) && a[2].eq_ignore_ascii_case(&b[2])
+    };
+    let mut out = text.to_string();
+    for c in SIDED.captures_iter(original) {
+        // The same span without a side elsewhere: which one is meant is open.
+        if SPAN.captures_iter(original).any(|s| same(&c, &s)) {
+            continue;
+        }
+        let at = {
+            let mut spans = SPAN.captures_iter(&out).filter(|s| same(&c, s));
+            let (Some(s), None) = (spans.next(), spans.next()) else {
+                continue;
+            };
+            let m = s.get(0).expect("match");
+            let around = crate::core::drift::sentences(&out)
+                .into_iter()
+                .find(|t| t.contains(m.as_str().trim_end()))
+                .unwrap_or(&out);
+            if SAID.is_match(around) {
+                continue;
+            }
+            s.name("end").expect("end").start()
+        };
+        let side = if c[3].eq_ignore_ascii_case("after") {
+            " after"
+        } else {
+            " before"
+        };
+        out.insert_str(at, side);
+    }
+    out
+}
+
+/// Some services mask a phone number or an address in the answer
+/// (`[REDACTED_PHONE]`): puts back the one the original holds. With several to
+/// choose from the mask stays, and the fact check reports the loss.
+pub fn unmask(original: &str, text: &str) -> String {
+    static MASK: Lazy<Regex> =
+        Lazy::new(|| Regex::new(r"\[[A-Z0-9_ -]*(PHONE|E-?MAIL)[A-Z0-9_ -]*\]").unwrap());
+    static PHONE: Lazy<Regex> = Lazy::new(|| Regex::new(r"\+?\(?\b\d[\d ().-]{5,}\d\b").unwrap());
+    static MAIL: Lazy<Regex> = Lazy::new(|| Regex::new(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+").unwrap());
+    static DATE: Lazy<Regex> = Lazy::new(|| Regex::new(r"^\d{4}-\d\d-\d\d$").unwrap());
+    if MASK.is_match(original) {
+        return text.to_string();
+    }
+    let only = |kind: &Regex| {
+        let mut all: Vec<&str> = kind
+            .find_iter(original)
+            .map(|m| m.as_str())
+            .filter(|m| !DATE.is_match(m))
+            .collect();
+        all.sort_unstable();
+        all.dedup();
+        (all.len() == 1).then(|| all[0].to_string())
+    };
+    MASK.replace_all(text, |c: &regex::Captures| {
+        only(if &c[1] == "PHONE" { &PHONE } else { &MAIL }).unwrap_or_else(|| c[0].to_string())
+    })
+    .into_owned()
+}
+
+/// Drops a template blank the model signed off with: a line that is only
+/// "[Clinic Name]" and is not in the original.
+pub fn no_blanks(original: &str, text: &str) -> String {
+    static BLANK: Lazy<Regex> =
+        Lazy::new(|| Regex::new(r"(?m)^[ \t]*(\[[A-Z][A-Za-z' ]{2,40}\])[ \t]*\r?$").unwrap());
+    let mut hit = false;
+    let t = BLANK.replace_all(text, |c: &regex::Captures| {
+        if original.contains(&c[1]) {
+            return c[0].to_string();
+        }
+        hit = true;
+        String::new()
+    });
+    if !hit || t.trim().is_empty() {
+        return text.to_string();
+    }
+    static GAP: Lazy<Regex> = Lazy::new(|| Regex::new(r"\n(?:[ \t]*\r?\n){2,}").unwrap());
+    GAP.replace_all(t.trim(), "\n\n").into_owned()
+}
+
 /// Every repair that needs no model.
 pub fn keep_details(original: &str, text: &str) -> String {
     let t = keep_days(original, text);
     let t = keep_labels(original, &t);
     let t = keep_unsure_amounts(original, &t);
     let t = keep_one_off(original, &t);
-    no_empty_reason(original, &t)
+    let t = no_empty_reason(original, &t);
+    let t = keep_side(original, &t);
+    let t = crate::core::claims::keep_within(original, &t);
+    crate::core::risks::keep_risks(original, &t)
 }
 
 /// Details of `original` that `text` lost. `whole` is the full original, where
@@ -545,6 +660,7 @@ pub fn lost_details(original: &str, whole: &str, text: &str) -> Vec<String> {
         .filter(|l| unnamed(l, text).is_some())
         .map(|l| format!("amount: {} is no longer called a {}", l.amount, l.name));
     days.chain(sums)
+        .chain(crate::core::risks::lost_risks(original, text))
         .filter(|i| seen.insert(i.clone()))
         .collect()
 }
@@ -552,6 +668,76 @@ pub fn lost_details(original: &str, whole: &str, text: &str) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_template_blank_is_dropped() {
+        let o = "The shop moves on 3 May. Bring your key.";
+        assert_eq!(
+            no_blanks(
+                o,
+                "Shop moves May 3.\n\n[Shop Name]\n\nBring your key.\n\n[Your Name]"
+            ),
+            "Shop moves May 3.\n\nBring your key."
+        );
+        for t in [
+            "Shop moves May 3. See [Map].",
+            "[Your Name]",
+            "- [x] key\n- [ ] map",
+        ] {
+            assert_eq!(no_blanks(o, t), t);
+        }
+        let own = "Sign here:\n[Your Name]";
+        assert_eq!(no_blanks(own, own), own);
+    }
+
+    #[test]
+    fn a_masked_contact_is_filled_in() {
+        let o = "Moved from 2026-05-22 to 29 May. Call 020 7946 0018 or write to desk@example.com.";
+        assert_eq!(
+            unmask(o, "Now 29 May. Call [REDACTED_PHONE] or email [EMAIL_1]."),
+            "Now 29 May. Call 020 7946 0018 or email desk@example.com."
+        );
+        // Two numbers to choose from: no guess.
+        let two = "Call 020 7946 0018, or 020 7946 0019 after 6pm.";
+        let t = "Call [PHONE], or [PHONE] after 6pm.";
+        assert_eq!(unmask(two, t), t);
+        let own = "Write your number as [PHONE] on form 020 7946 0018.";
+        assert_eq!(unmask(own, own), own);
+    }
+
+    #[test]
+    fn a_span_keeps_its_side_of_the_event() {
+        let o = "Your scan is on 3 May. Please do not drink coffee for six hours beforehand.";
+        for (t, want) in [
+            (
+                "Scan's on May 3. No coffee for 6 hours.",
+                "Scan's on May 3. No coffee for 6 hours before.",
+            ),
+            (
+                "Scan's on May 3, bring your card, and skip coffee for 6 hours, okay?",
+                "Scan's on May 3, bring your card, and skip coffee for 6 hours before, okay?",
+            ),
+            (
+                "Before your May 3 scan, skip coffee for 6 hours.",
+                "Before your May 3 scan, skip coffee for 6 hours.",
+            ),
+            (
+                "Scan's on May 3. No coffee 6 hours before.",
+                "Scan's on May 3. No coffee 6 hours before.",
+            ),
+        ] {
+            assert_eq!(keep_side(o, t), want);
+        }
+        assert_eq!(
+            keep_side(
+                "Do not lift anything for 2 days afterwards.",
+                "Lift nothing for 2 days."
+            ),
+            "Lift nothing for 2 days after."
+        );
+        let plain = "The pool is shut for 2 days.";
+        assert_eq!(keep_side(plain, plain), plain);
+    }
 
     #[test]
     fn a_lost_day_goes_back_beside_its_time() {

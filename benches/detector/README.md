@@ -70,7 +70,51 @@ Limits: 6 texts per set, one language, one genre. Per text the unseen desklib me
 
 ### Plain, short English
 
-Measured 2026-12-24. Main measure: 26 short AI-written workplace messages (363-543 characters, `short-texts.json` has every source, output, length and score). One `light` run per text and model, 0.6.0 against this version, the same model on both sides. Nothing was selected by score, so all four detectors are held out here. Cells are e5raid / SuperAnnotate / fakespot / desklib means, lower is better.
+#### What 0.7.0 writes
+
+Measured 2026-12-24 on the final 0.7.0 outputs. 30 short AI-written workplace messages (`short-texts.json`), one `light` run per text and model, the same model on both sides, nothing selected by score. s26-s29 were written last, after the rules, so they are the fresh ones.
+
+| Texts | Version | Characters | Under 50 words | Scores |
+| --- | --- | --- | --- | --- |
+| All 30 | Source | 461 | 0 | .900 / .697 / .889 / .944 |
+| | DeepSeek V4.1 Flash, 0.6.0 | 377 | 1 | .855 / .276 / .229 / .578 |
+| | DeepSeek V4.1 Flash, 0.7.0 | 320 | 6 | .804 / .167 / .069 / .392 |
+| | Gemini helium, 0.6.0 | 386 | 1 | .796 / .225 / .274 / .465 |
+| | Gemini helium, 0.7.0 | 238 | 21 | .701 / .017 / .030 / .220 |
+| Fresh, s26-s29 | Source | 435 | 0 | .909 / .525 / .670 / .780 |
+| | DeepSeek V4.1 Flash, 0.6.0 | 363 | 0 | .865 / .079 / .051 / .290 |
+| | DeepSeek V4.1 Flash, 0.7.0 | 313 | 0 | .839 / .020 / .017 / .358 |
+| | Gemini helium, 0.6.0 | 354 | 0 | .804 / .018 / .058 / .245 |
+| | Gemini helium, 0.7.0 | 225 | 4 | .764 / .008 / .006 / .229 |
+| 50+ words in both | DeepSeek V4.1 Flash, 24 texts | 395 to 337 | 0 | .849 / .282 / .227 / .575 to .796 / .142 / .074 / .384 |
+| | Gemini helium, 9 texts | 417 to 278 | 0 | .751 / .220 / .171 / .547 to .654 / .019 / .011 / .171 |
+
+- 0.7.0 scores lower than 0.6.0 on 29 / 21 / 30 / 23 of the 30 texts with DeepSeek V4.1 Flash and on 25 / 28 / 28 / 22 with helium.
+- desklib is under .5 on 18 of 30 texts with DeepSeek V4.1 Flash and on 27 with helium. On the four fresh texts desklib rose with DeepSeek V4.1 Flash (.290 to .358). Four texts show a direction only.
+- 0.7.0 `strong` on s22-s25, picked by e5raid: 219 characters, .609 / .009 / .003 / .126. The sources score .910 / .711 / .893 / .921.
+
+#### `strong` on longer texts
+
+Measured 2026-12-24 on five AI-written drafts of 349-390 words, picked before any score was seen: an office move, an incident report, a tour change, a project update and a volunteer guide. Five `standard` runs per draft, DeepSeek V4.1 Flash and Gemini helium in turn, the lowest e5raid score wins, then the meaning check. e5raid is the selector, so only the other three are held out. 0.7.1 reused the 0.7.0 model answers where the prompts were the same.
+
+| Draft | Source | 0.6.0 | 0.7.0 | 0.7.1 |
+| --- | --- | --- | --- | --- |
+| Office move | 2256: .958 / .735 / 1.000 / 1.000 | 2033: .939 / .735 / 1.000 / 1.000 | 1195: .485 / .265 / .132 / .043 | 1043: .370 / .019 / .012 / .024 |
+| Incident report | 2565: .812 / .720 / .841 / .997 | 2237: .866 / .697 / .908 / .964 | 1593: .174 / .638 / .002 / .004 | 1593: .174 / .638 / .002 / .004 |
+| Tour change | 1975: .960 / .735 / 1.000 / 1.000 | 1421: .927 / .161 / .007 / .874 | 1189: .795 / .026 / .018 / .823 | 1046: .789 / .036 / .004 / .512 |
+| Project update | 2556: .674 / .647 / .999 / .907 | 2490: .177 / .604 / .771 / .044 | 2020: .391 / .032 / .006 / .008 | 1968: .236 / .043 / .132 / .004 |
+| Volunteer guide | 2177: .963 / .738 / 1.000 / 1.000 | 1952: .956 / .735 / .999 / 1.000 | 1324: .875 / .739 / 1.000 / 1.000 | 1232: .212 / .034 / .001 / .227 |
+| Mean | 2306: .873 / .715 / .968 / .981 | 2027: .773 / .586 / .737 / .776 | 1464: .544 / .340 / .231 / .375 | 1376: .356 / .154 / .030 / .154 |
+
+Cells are characters, then e5raid / SuperAnnotate / fakespot / desklib.
+
+- Source sentences put back by the drift guard explain most of the high scores. The guard put back 13 passages in the five 0.6.0 texts, 7 in the 0.7.0 texts and none in 0.7.1.
+- One reader compared all 15 outputs with their sources. 0.7.0 lost the way to ask about the refund in the tour change, a serious error. 0.7.1 has none. 0.6.0 has none, but repeats itself in two texts and keeps whole source paragraphs in three.
+- Five drafts, one run of `strong` each: enough for a direction, too few for a rate.
+
+#### How the prompt and the guard were chosen
+
+Measured 2026-12-24, on outputs made before the last guard fixes of 0.7.0. "New" below means those outputs. Main measure: 26 short AI-written workplace messages (363-543 characters, `short-texts.json` has every source, output, length and score). One `light` run per text and model, 0.6.0 against this version, the same model on both sides. Nothing was selected by score, so all four detectors are held out here. Cells are e5raid / SuperAnnotate / fakespot / desklib means, lower is better.
 
 Tuning texts s00-s06 chose the prompt. All the others were read while the drift guard was fixed, also s20-s25, which were written for this check, so no text is fully unseen. The fixes are general wording rules and their tests use other sentences.
 
@@ -127,9 +171,8 @@ The six texts written last (s20-s25), new version only unless noted:
 | New, s20-s22 | 3 | 245 | 2 | .417 / .015 / .010 / .111 |
 
 - This is a small sample. Three texts show a direction only. In 0.6.0, one of the five runs failed on s20 and two on s21, so it had fewer to pick from.
-- The `strong` outputs were made before the last guard fixes and were not repeated. Two faults in them led to a fix: "No Meals" with a capital in s23, and two source sentences pasted back in s24 because the guard did not take "8+" for "at least 8".
+- These `strong` outputs were made before the last guard fixes. The final 0.7.0 ones for s22-s25 are scored above. Two faults in them led to a fix: "No Meals" with a capital in s23, and two source sentences pasted back in s24 because the guard did not take "8+" for "at least 8".
 - Other slips in them: "Tuesday morning" became "Tuesday mornings" (s22), "should be processed within" became "usually within" (s23), and s25 says "so save and unsaved work may be lost". See the later runs below.
-- Not tested: `strong` on longer texts. A comparison of more free models was started and not finished, so it is not reported.
 
 Longer texts, listed apart: h00, h01, h03, h06, h08, h10 of `benches/external-sites/texts.json`, one `standard` run per text and model, measured before the last put-back fixes and not repeated.
 
@@ -143,10 +186,10 @@ Longer texts, listed apart: h00, h01, h03, h06, h08, h10 of `benches/external-si
 
 Meaning. One reader compared these outputs with their sources. No number or name was wrong, but the shortest writer drops the most. Gemini helium lost "the first day" (s19), the word "deposit" (s16) and a "may" (s25), and made up "for reasons they didn't say" (s10). 0.7.0 has fixed rules for all four, added after the scores above.
 
-- The outputs were not scored again after those rules. Replayed on the same model answers, they changed s10, s16 and s19 for helium and none of s00-s19 for DeepSeek V4.1 Flash. Texts s20-s25 were partly written again by the models.
-- Helium wrote s10, s16, s19 and s25 three more times each. All 12 kept the day, the deposit and its amount, and none made up a reason. One of the three s25 runs says "save your stuff" and leaves out that unsaved work may be lost.
+- The final outputs are scored in the first table of this section. Replayed on the same model answers, they changed s10, s16 and s19 for helium and none of s00-s19 for DeepSeek V4.1 Flash. Texts s20-s25 were partly written again by the models.
+- Helium wrote s10, s16, s19 and s25 three more times each. All 12 kept the day, the deposit and its amount, and none made up a reason. One of the three s25 runs says "save your stuff" and leaves out that unsaved work may be lost. 0.7.1 puts a lost risk back.
 - `strong` wrote s22 to s25 once more. The repeats, "No Meals" and "Tuesday mornings" are gone. The s24 text still ends on one formal source sentence, because the rewrite had lost that point.
-- Slips that remain in helium texts: "shut for work for maintenance" (s22) and "it'll likely take within 10 working days" (s23). Read its output against the source before sending it.
+- Slips in the 0.7.0 helium texts: "shut for work for maintenance" (s22) and "it'll likely take within 10 working days" (s23). In one repeat each with 0.7.1, helium wrote "shut for work" and "should take up to 10 working days". Read its output against the source before sending it.
 
 Which half does the work (tuning texts, Gemma, one run each):
 

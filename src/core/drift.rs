@@ -114,7 +114,11 @@ fn without_false_duties(lower: &str) -> String {
     });
     static MILD: Lazy<Regex> =
         Lazy::new(|| Regex::new(r"\bnot (particularly|especially)\b").unwrap());
+    // "Those in need" and a "best-before date" state no duty and no limit.
+    static NOUN: Lazy<Regex> =
+        Lazy::new(|| Regex::new(r"\b(?:(in|of) need|best[- ]before)\b").unwrap());
     let s = NO_NEED.replace_all(lower, "$1 call");
+    let s = NOUN.replace_all(&s, "$1 noun");
     let s = NONE_REQUIRED.replace_all(&s, "${1}asked");
     let s = TOOK.replace_all(&s, "took $1");
     let s = WANTED.replace_all(&s, |c: &regex::Captures| match c.get(2) {
@@ -122,6 +126,23 @@ fn without_false_duties(lower: &str) -> String {
         None => format!("{} want", &c[1]),
     });
     MILD.replace_all(&s, "hardly $1").into_owned()
+}
+
+/// "Past 8pm" as "after 8pm"; "half past 8" and "ten past 8" tell the time.
+fn past_a_time(words: &[String], k: usize) -> bool {
+    let clock = |w: &String| {
+        w.starts_with(|c: char| c.is_ascii_digit())
+            || matches!(
+                w.as_str(),
+                "the" | "half" | "quarter" | "five" | "ten" | "twenty" | "minutes"
+            )
+    };
+    words.get(k + 1).is_some_and(|w| {
+        w.starts_with(|c: char| c.is_ascii_digit()) || w == "noon" || w == "midnight"
+    }) && !k
+        .checked_sub(1)
+        .and_then(|p| words.get(p))
+        .is_some_and(clock)
 }
 
 /// Lowercase word tokens with contractions expanded (`don't` -> `do not`,
@@ -154,6 +175,8 @@ fn tokens(text: &str) -> Vec<String> {
     for (k, w) in words.iter().enumerate() {
         if w == "till" && k > 0 && !matches!(words[k - 1].as_str(), "the" | "a" | "our" | "each") {
             out.push("until".to_string());
+        } else if w == "past" && past_a_time(&words, k) {
+            out.push("after".to_string());
         } else if w == "gotta"
             || (w == "to" && k > 0 && matches!(words[k - 1].as_str(), "have" | "has" | "got"))
         {
@@ -187,9 +210,53 @@ fn tokens(text: &str) -> Vec<String> {
     out
 }
 
+/// "Within these boxes" names a place; "within the next 3 days" sets a limit.
+fn inside_a_thing(after: &[String]) -> bool {
+    const POINTERS: &[&str] = &[
+        "the", "this", "that", "these", "those", "our", "your", "their", "its", "my",
+    ];
+    const BOUNDS: &[&str] = &[
+        "day", "hour", "week", "month", "minute", "year", "budget", "limit", "range", "scope",
+        "deadline", "window", "time",
+    ];
+    after
+        .first()
+        .is_some_and(|w| POINTERS.contains(&w.as_str()))
+        && !after.iter().take(4).any(|w| {
+            w.starts_with(|c: char| c.is_ascii_digit())
+                || BOUNDS.contains(&w.strip_suffix('s').unwrap_or(w))
+        })
+}
+
+/// "Any repair work required" names the work; "a form is required" and
+/// "booking required" set a duty.
+fn describes_a_noun(before: &[String]) -> bool {
+    let near = &before[before.len().saturating_sub(4)..];
+    let Some(at) = near
+        .iter()
+        .rposition(|w| matches!(w.as_str(), "any" | "the" | "all" | "whatever"))
+    else {
+        return false;
+    };
+    let noun = &near[at + 1..];
+    !noun.is_empty()
+        && !noun.iter().any(|w| {
+            matches!(
+                w.as_str(),
+                "is" | "are" | "was" | "were" | "be" | "been" | "being" | "not" | "and" | "who"
+            )
+        })
+}
+
 fn group_counts(text: &str) -> BTreeMap<&'static str, usize> {
     let mut counts = BTreeMap::new();
-    for t in tokens(text) {
+    let all = tokens(text);
+    for (i, t) in all.iter().enumerate() {
+        if (t == "within" && inside_a_thing(&all[i + 1..]))
+            || (t == "required" && describes_a_noun(&all[..i]))
+        {
+            continue;
+        }
         for (name, words) in GROUPS {
             if words.contains(&t.as_str()) {
                 *counts.entry(*name).or_insert(0) += 1;
@@ -485,6 +552,12 @@ const FILLER_MARKERS: &[&str] = &[
     "completely understand",
     "understand how",
     "we understand",
+    "a meaningful difference",
+    "a real difference",
+    "smooth and productive",
+    "support is essential",
+    "together, we can",
+    "welcome aboard",
 ];
 
 /// Logic groups whose count change triggers a fallback. Quantifier and hedge
@@ -507,6 +580,11 @@ const GONE: &[&str] = &[
     "fell through",
 ];
 
+/// Orders to throw a thing away.
+const TOSS: &[&str] = &[
+    "discard", "dispose", "toss", "throw", "bin", "pitch", "chuck", "ditch", "dump",
+];
+
 /// "move" and "moved", "empty" and "emptied", "submit" and "submitted".
 fn same_verb(a: &str, b: &str) -> bool {
     let root = |w: &str| {
@@ -524,8 +602,9 @@ fn same_verb(a: &str, b: &str) -> bool {
 fn kept_tighter(original: &str, text: &str) -> [usize; 4] {
     static WITHIN: Lazy<Regex> =
         Lazy::new(|| Regex::new(r"(?i)\bwithin (?:the next )?([\d-]+)").unwrap());
-    static IN: Lazy<Regex> =
-        Lazy::new(|| Regex::new(r"(?i)\b(?:in|under|inside) (?:the next )?([\d-]+)").unwrap());
+    static IN: Lazy<Regex> = Lazy::new(|| {
+        Regex::new(r"(?i)\b(?:in|under|inside|up to) (?:the next )?([\d-]+)").unwrap()
+    });
     // "After a thorough investigation, I found" puts no limit on anything.
     static STUDY: Lazy<Regex> = Lazy::new(|| {
         Regex::new(r"(?i)(?:^|[.!?:]\s+)after (?:(?:a|an|some|much|further|careful) )?(?:[a-z]+ )?(?:investigation|investigating|analysis|consideration|review|reviewing|research|digging|discussion|(?:testing|trying|comparing) [^.!?,]+), (?:i|we)\b")
@@ -566,6 +645,13 @@ fn kept_tighter(original: &str, text: &str) -> [usize; 4] {
         )
         .unwrap()
     });
+    // "24 hours' notice" asks for at least that much.
+    static NOTICE: Lazy<Regex> = Lazy::new(|| {
+        Regex::new(r"(?i)\b(\d+) ?(?:hours?|hrs?|days?|weeks?|months?)['\u{2019}]?s? (?:notice|heads[- ]up|ahead|in advance|beforehand)\b")
+            .unwrap()
+    });
+    static MUST_BE: Lazy<Regex> =
+        Lazy::new(|| Regex::new(r"(?i)\bmust (?:all )?be ([a-z]{3,}ed)\b").unwrap());
     static UP_TO: Lazy<Regex> = Lazy::new(|| Regex::new(r"(?i)\bup to (\d+)").unwrap());
     static PAY: Lazy<Regex> = Lazy::new(|| {
         Regex::new(r"(?i)\b(?:must|required to|needs? to) pay\b[^.!?]*?([$€£]\d[\d,.]*\d|[$€£]\d)")
@@ -606,7 +692,9 @@ fn kept_tighter(original: &str, text: &str) -> [usize; 4] {
             .unwrap()
     });
     static OR_ELSE: Lazy<Regex> = Lazy::new(|| {
-        Regex::new(r"(?i)\bor (?:else|i|you|your|we|they|it|the|any)\b|\botherwise\b").unwrap()
+        // "Move it by 9; anything left there may be towed" names the outcome too.
+        Regex::new(r"(?i)\bor (?:else|i|you|your|we|they|it|the|any)\b|\botherwise\b|\b(?:anything|whatever|any [a-z]+|those) (?:that's |that is |you )?(?:still|left|leave)\b")
+            .unwrap()
     });
     static OFFLINE: Lazy<Regex> = Lazy::new(|| {
         Regex::new(r"(?i)\bwithout (?:an? |any )?(?:internet|network|web|wi-?fi)\b").unwrap()
@@ -711,6 +799,15 @@ fn kept_tighter(original: &str, text: &str) -> [usize; 4] {
             })
         })
         .count();
+    // "Old food must be discarded" as "Toss old food".
+    let tossed = if orders.iter().any(|o| TOSS.contains(o)) {
+        MUST_BE
+            .captures_iter(original)
+            .filter(|c| TOSS.iter().any(|t| same_verb(&c[1].to_lowercase(), t)))
+            .count()
+    } else {
+        0
+    };
     let gone = GONE.iter().any(|w| contains_word(&lower, w));
     let absent = if gone && !NO_LONGER.is_match(text) {
         NO_LONGER.find_iter(original).count()
@@ -743,6 +840,7 @@ fn kept_tighter(original: &str, text: &str) -> [usize; 4] {
     let floors: Vec<String> = OR_MORE
         .captures_iter(text)
         .filter_map(|c| c.get(1).or(c.get(2)))
+        .chain(NOTICE.captures_iter(text).filter_map(|c| c.get(1)))
         .map(|m| m.as_str().to_string())
         .collect();
     let floor = AT_LEAST
@@ -762,7 +860,7 @@ fn kept_tighter(original: &str, text: &str) -> [usize; 4] {
             + first
             + own_gear
             + no_action,
-        paid + enforced
+        paid + enforced.max(tossed)
             + DUTY.captures_iter(original).filter(|c| ordered(c)).count()
             + if ["fix", "make", "correct", "resolve"]
                 .iter()
@@ -826,12 +924,45 @@ fn is_filler(sentence: &str) -> bool {
         Regex::new(r"(?i)\b(?:i|we)(?: would|['\u{2019}]d)? (?:like|want|wanted) to (?:quickly |briefly )?(?:summari[sz]e|recap|outline|go over|set out) (?:the |our |some )?(?:key |main |most important )?(?:decisions|points|takeaways|outcomes|next steps|changes|updates|findings)[.:]?\s*$")
             .unwrap()
     });
+    // "This ensures a safe space for all": the point of a rule, not a rule.
+    static PURPOSE: Lazy<Regex> = Lazy::new(|| {
+        Regex::new(r"(?i)^\s*(?:this|that|it) (?:also )?(?:ensures|helps|allows us)\b").unwrap()
+    });
     let l = sentence.to_lowercase();
-    (FILLER_MARKERS.iter().any(|m| l.contains(m)) || RUN_UP.is_match(sentence))
-        && !sentence
-            .chars()
-            .any(|c| c.is_ascii_digit() || matches!(c, '`' | '@' | '/' | '#'))
+    let purpose = PURPOSE.is_match(sentence) && {
+        let c = group_counts(sentence);
+        GUARD_GROUPS
+            .iter()
+            .all(|g| c.get(g).copied().unwrap_or(0) == 0)
+    };
+    (purpose || FILLER_MARKERS.iter().any(|m| l.contains(m)) || RUN_UP.is_match(sentence))
+        && !sentence.chars().any(|c| matches!(c, '`' | '@' | '/' | '#'))
+        && (!sentence.contains(|c: char| c.is_ascii_digit())
+            || farewell_with_known_numbers(sentence))
         && !carries_content(sentence)
+}
+
+/// "Thank you, and see you at Gate 4" when another sentence of the document
+/// already gives Gate 4.
+fn farewell_with_known_numbers(sentence: &str) -> bool {
+    let l = sentence.trim_start().to_lowercase();
+    let numbers = |t: &str| -> std::collections::HashSet<String> {
+        t.split(|c: char| !c.is_alphanumeric())
+            .filter(|w| w.contains(|c: char| c.is_ascii_digit()))
+            .map(str::to_lowercase)
+            .collect()
+    };
+    ["thank you", "thanks", "we look forward", "looking forward"]
+        .iter()
+        .any(|m| l.starts_with(m))
+        && GUARD_DOC.with(|d| {
+            let doc = d.borrow();
+            let rest: String = sentences(&doc)
+                .into_iter()
+                .filter(|s| s.trim() != sentence.trim())
+                .collect();
+            numbers(sentence).is_subset(&numbers(&rest))
+        })
 }
 
 /// A courtesy-shaped sentence that routes the reader to a named contact
@@ -1483,6 +1614,18 @@ pub fn guard(original: &str, text: &str) -> (String, Vec<String>) {
         }
         out = text.to_string();
     }
+    // Nor may one overwrite the only way to answer.
+    static ROUTE: Lazy<Regex> =
+        Lazy::new(|| Regex::new(r"(?i)\b(?:repl(?:y|ies)|e?mail|call|contact|message)\b").unwrap());
+    if out.contains('?')
+        && ROUTE.find_iter(&out).count() < ROUTE.find_iter(text).count()
+        && ROUTE.find_iter(&out).count() < ROUTE.find_iter(original).count()
+    {
+        for w in &mut warnings {
+            *w = w.replacen("drift: kept original", "drift: check against original", 1);
+        }
+        out = text.to_string();
+    }
     let out = drop_echoed_put_backs(original, text, &out);
     GUARD_DOC.with(|d| d.borrow_mut().clear());
     GUARD_TEXT.with(|d| d.borrow_mut().clear());
@@ -1831,6 +1974,11 @@ const NO_TEXT: &[&str] = &[
     "there's no text",
     "there is no text",
     "no content to",
+    // The service refused, and its notice came back as the answer.
+    "request was blocked",
+    "prompt was blocked",
+    "rephrasing your prompt",
+    "rephrase your prompt",
 ];
 
 /// The phrase that marks `output` as a "nothing to translate" answer rather
@@ -2207,6 +2355,10 @@ mod tests {
         assert!(no_text_answer(said, said, out).is_none());
         assert!(no_text_answer(steps, steps, "Steps 5 and 6 run later.").is_none());
         assert!(no_text_answer("Hi all.", "大家好。", "Please paste the text here.").is_some());
+        let refused = "This request was blocked by the filters. Please try rephrasing your prompt.";
+        assert!(no_text_answer(steps, steps, refused).is_some());
+        let said = "The request was blocked by the proxy at 09:00.";
+        assert!(no_text_answer(said, "09:00 请求被代理拦截。", said).is_none());
     }
 
     #[test]
@@ -2357,6 +2509,14 @@ mod tests {
             (
                 "Please do not use the lamp, as the base is cracked.",
                 "Stop using the lamp, the base is cracked.",
+            ),
+            (
+                "If you cannot attend, tell the desk at least 48 hours in advance.",
+                "Can't come? Give the desk 48 hours' notice.",
+            ),
+            (
+                "Paint older than a year must be discarded, as it dries badly.",
+                "Toss paint older than a year, it dries badly.",
             ),
         ] {
             assert!(guard_issues(o, t).is_empty(), "{:?}", guard_issues(o, t));
@@ -2785,5 +2945,76 @@ mod tests {
         // A repeat the original also has stays.
         let original = "Check the log again now.\n\nCheck the log again now.";
         assert_eq!(drop_repeats(original, original), original);
+    }
+
+    #[test]
+    fn a_farewell_does_not_replace_the_way_to_answer() {
+        let o = "Meet the guide at Gate 4 at 9am.\n\nWe look forward to sharing a great day with you. If you have any questions about the gear or the refund, simply reply directly to this message and our team will assist you. Thank you for choosing us for your day out, and we wish you safe travels until we see you at Gate 4.";
+        let t = "Meet the guide at Gate 4 at 9am.\n\nQuestions about the gear or the refund? Reply straight to this email; the team will help.";
+        assert_eq!(guard(o, t).0, t);
+    }
+
+    #[test]
+    fn need_and_best_before_as_nouns_are_no_claims() {
+        for t in [
+            "We cook for people in need.",
+            "The best-before date is on the lid.",
+        ] {
+            let c = group_counts(t);
+            assert!(
+                !c.contains_key("obligation") && !c.contains_key("limit"),
+                "{t}"
+            );
+        }
+        assert!(is_filler("This ensures a tidy room for everyone."));
+        assert!(!is_filler("This ensures the tap is off before you go."));
+    }
+
+    #[test]
+    fn past_a_time_is_after_it() {
+        for (t, n) in [
+            ("Skip big prints past 6pm.", 1),
+            ("Nobody gets in past midnight.", 1),
+            ("The bus goes at half past 6.", 0),
+            ("The bus goes at 10 past 6.", 0),
+            ("We looked at past orders.", 0),
+            ("We ran it over the past 2 weeks.", 0),
+        ] {
+            assert_eq!(group_counts(t).get("limit").copied().unwrap_or(0), n, "{t}");
+        }
+    }
+
+    #[test]
+    fn an_order_with_its_outcome_is_as_firm_as_must() {
+        let o = "All bins must be moved by 8am on Monday, otherwise they may be taken away.";
+        let t = "Move your bins before 8am on Monday, anything left behind might get taken away.";
+        assert_eq!(guard(o, t).0, t);
+    }
+
+    #[test]
+    fn within_a_thing_is_no_limit() {
+        for (t, n) in [
+            ("Pack it within these provided boxes.", 0),
+            ("It stays within the team.", 0),
+            ("Reply within the next 3 days.", 1),
+            ("Keep it within the budget.", 1),
+            ("Reply within an hour.", 1),
+        ] {
+            assert_eq!(group_counts(t).get("limit").copied().unwrap_or(0), n, "{t}");
+        }
+    }
+
+    #[test]
+    fn required_beside_its_noun_is_no_duty() {
+        for (t, n) in [
+            ("The money covers any repair work required.", 0),
+            ("It leaves room for the short outage required to sync.", 0),
+            ("The form is required.", 1),
+            ("All guests are required to sign.", 1),
+            ("Booking required.", 1),
+        ] {
+            let got = group_counts(t).get("obligation").copied().unwrap_or(0);
+            assert_eq!(got, n, "{t}");
+        }
     }
 }
