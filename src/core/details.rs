@@ -614,6 +614,26 @@ pub fn unmask(original: &str, text: &str) -> String {
     .into_owned()
 }
 
+/// Drops a template blank the model signed off with: a line that is only
+/// "[Clinic Name]" and is not in the original.
+pub fn no_blanks(original: &str, text: &str) -> String {
+    static BLANK: Lazy<Regex> =
+        Lazy::new(|| Regex::new(r"(?m)^[ \t]*(\[[A-Z][A-Za-z' ]{2,40}\])[ \t]*\r?$").unwrap());
+    let mut hit = false;
+    let t = BLANK.replace_all(text, |c: &regex::Captures| {
+        if original.contains(&c[1]) {
+            return c[0].to_string();
+        }
+        hit = true;
+        String::new()
+    });
+    if !hit || t.trim().is_empty() {
+        return text.to_string();
+    }
+    static GAP: Lazy<Regex> = Lazy::new(|| Regex::new(r"\n(?:[ \t]*\r?\n){2,}").unwrap());
+    GAP.replace_all(t.trim(), "\n\n").into_owned()
+}
+
 /// Every repair that needs no model.
 pub fn keep_details(original: &str, text: &str) -> String {
     let t = keep_days(original, text);
@@ -648,6 +668,27 @@ pub fn lost_details(original: &str, whole: &str, text: &str) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_template_blank_is_dropped() {
+        let o = "The shop moves on 3 May. Bring your key.";
+        assert_eq!(
+            no_blanks(
+                o,
+                "Shop moves May 3.\n\n[Shop Name]\n\nBring your key.\n\n[Your Name]"
+            ),
+            "Shop moves May 3.\n\nBring your key."
+        );
+        for t in [
+            "Shop moves May 3. See [Map].",
+            "[Your Name]",
+            "- [x] key\n- [ ] map",
+        ] {
+            assert_eq!(no_blanks(o, t), t);
+        }
+        let own = "Sign here:\n[Your Name]";
+        assert_eq!(no_blanks(own, own), own);
+    }
 
     #[test]
     fn a_masked_contact_is_filled_in() {

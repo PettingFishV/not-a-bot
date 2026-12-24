@@ -607,6 +607,7 @@ impl Engine {
                 (out.response.text.clone(), None)
             };
             let hop_text = crate::core::details::unmask(&req.text, &hop_text);
+            let hop_text = crate::core::details::no_blanks(&req.text, &hop_text);
             // Back in the source language: undo a reworded quote before a later hop builds on it.
             let hop_text = if to == detected {
                 crate::core::quotes::restore(&req.text, &hop_text).0
