@@ -319,7 +319,7 @@ pub fn keep_qualifiers(original: &str, text: &str) -> String {
 }
 
 /// "It should arrive within 10 days" as "it should take up to 10 days", never
-/// "about 10 days".
+/// "about 10 days"; "paid in 10 days" is "paid within 10 days".
 pub fn keep_within(original: &str, text: &str) -> String {
     static WITHIN: Lazy<Regex> = Lazy::new(|| re(r"(?i)\bwithin (?:the next )?(\d+)\b"));
     static TAKE: Lazy<Regex> = Lazy::new(|| {
@@ -327,13 +327,28 @@ pub fn keep_within(original: &str, text: &str) -> String {
             r"(?i)\b(takes?|taking) (?:about |around |roughly )?(\d+)( (?:\w+ )?(?:minutes?|hours?|days?|workdays?|weeks?|months?)\b)",
         )
     });
-    let caps: Vec<&str> = WITHIN
+    static IN: Lazy<Regex> = Lazy::new(|| {
+        re(
+            r"(?i)\b(in) (?:about |around |roughly )?(\d+)( (?:\w+ )?(?:minutes?|hours?|days?|workdays?|weeks?|months?)\b)",
+        )
+    });
+    let mut caps: Vec<&str> = WITHIN
         .captures_iter(original)
         .map(|c| c.get(1).expect("group").as_str())
         .collect();
-    TAKE.replace_all(text, |c: &regex::Captures| {
+    let text = TAKE.replace_all(text, |c: &regex::Captures| {
         if caps.contains(&&c[2]) {
             format!("{} up to {}{}", &c[1], &c[2], &c[3])
+        } else {
+            c[0].to_string()
+        }
+    });
+    // A number the original also uses in "in N days" is no sign of a limit.
+    caps.retain(|n| !IN.captures_iter(original).any(|c| &c[2] == *n));
+    IN.replace_all(&text, |c: &regex::Captures| {
+        if caps.contains(&&c[2]) {
+            let word = if &c[1] == "In" { "Within" } else { "within" };
+            format!("{word} {}{}", &c[2], &c[3])
         } else {
             c[0].to_string()
         }
@@ -777,6 +792,15 @@ mod phrase_tests {
                 "It should take about 6 workdays. The call takes 20 minutes."
             ),
             "It should take up to 6 workdays. The call takes 20 minutes."
+        );
+        assert_eq!(
+            keep_within(o, "It should land in about 6 working days."),
+            "It should land within 6 working days."
+        );
+        let both = "Reply within 6 days. The hall opens in 6 days.";
+        assert_eq!(
+            keep_within(both, "Reply soon; doors open in 6 days."),
+            "Reply soon; doors open in 6 days."
         );
     }
 }

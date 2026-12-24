@@ -13,7 +13,7 @@ Documentation history. Application changes are recorded here as well while the p
 - Prompt markers that a model copies into its answer are removed.
 - A phone number or email address that the model's service masked (`[REDACTED_PHONE]`) is filled in from the original when there is only one it can be.
 - A refusal notice from the model's service is retried once and never returned as the rewrite.
-- "Take up to 10 days" keeps its cap when the original says "within 10 days"; "past 8pm", "24 hours' notice" and "toss" count as the limit or duty they state, and more closing pleasantries stay cut.
+- "Take up to 10 days" keeps its cap when the original says "within 10 days", and "in 10 days" becomes "within 10 days"; "past 8pm", "24 hours' notice" and "toss" count as the limit or duty they state, and more closing pleasantries stay cut.
 
 ## 0.7.0 — 2026-12-24
 

@@ -11,11 +11,12 @@ fn re(pattern: &str) -> Regex {
     Regex::new(pattern).expect("risks pattern")
 }
 
-/// Participles of one harm, and the words that say it in plainer English.
+/// Participles of one harm, and the words that say it in plainer English. "It
+/// may go" says "lost"; "if it goes south" does not.
 const HARMS: &[(&str, &str)] = &[
     (
         "lost",
-        r"los(?:e|es|t|ing|s)\b|gone\b|go(?:es)?\b|wip(?:e|ing)|vanish|disappear|delet|eras",
+        r"los(?:e|es|t|ing|s)\b|gone\b|go(?:es)?\s*(?:[.,;!?)]|$)|wip(?:e|ing)|vanish|disappear|delet|eras",
     ),
     (
         "deleted|erased|wiped|removed|discarded|cleared",
@@ -269,6 +270,17 @@ mod tests {
             assert_eq!(keep_risks(o, t), t);
             assert!(lost_risks(o, t).is_empty(), "{t}");
         }
+    }
+
+    #[test]
+    fn an_idiom_with_go_does_not_name_a_loss() {
+        let o = "The form closes at noon, and unsent answers may be lost. If it fails, call Omar.";
+        assert_eq!(
+            keep_risks(o, "Form closes at noon, so send your answers. If it goes south, call Omar."),
+            "Form closes at noon, so send your answers. Unsent answers may be lost. If it goes south, call Omar."
+        );
+        let t = "Form closes at noon and unsent answers may go. If it goes south, call Omar.";
+        assert_eq!(keep_risks(o, t), t);
     }
 
     #[test]
