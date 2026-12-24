@@ -2,6 +2,16 @@
 
 Documentation history. Application changes are recorded here as well while the project is pre-1.0.
 
+## 0.7.2 — 2026-12-25
+
+### Fixed
+
+- The drift guard puts back only the source sentences whose fact, negation, limit or duty the rewrite really lost. Each one takes the place of its reworded version, so no point is made twice; a whole paragraph returns only when that would cost another fact.
+- A model that answers about itself ("I'm just a text model") is refused at every round trip step and asked once more. After a second such answer `rewrite` goes on from the last good draft with a warning, or fails with `UPSTREAM_ERROR` when there is none.
+- The names in the greeting and under the sign-off are put back when the rewrite drops them.
+- "It has not committed to a release date" is no longer cut as a pledge.
+- "Let us know by Friday" no longer shrinks to a bare deadline such as "Friday call".
+
 ## 0.7.1 — 2026-12-24
 
 ### Fixed
