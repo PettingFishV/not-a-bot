@@ -423,6 +423,8 @@ impl Engine {
         let mut detected = source.clone();
         // Input and output of the previous hop when it was an LLM hop.
         let mut llm_history: Option<(String, String)> = None;
+        // The last text that came back in the source language.
+        let mut good_draft: Option<String> = None;
         let mut i = 0;
         while i < plan.hops.len() {
             let spec = plan.hops[i].clone();
@@ -544,6 +546,24 @@ impl Engine {
             let out = if let (true, Some(why)) = (llm_hop && !fix, unusable(&out.response.text)) {
                 let again = self.translate(&hop_req).await?;
                 if let Some(again_why) = unusable(&again.response.text) {
+                    // Drop the broken round trip and go on from the last finished one.
+                    if let Some(draft) = &good_draft {
+                        warnings.push(format!(
+                            "hop {}: {again_why}, twice; went back to the last good draft",
+                            i + 1
+                        ));
+                        while hops.last().is_some_and(|h| h.to != detected) {
+                            hops.pop();
+                            chain.pop();
+                        }
+                        text = draft.clone();
+                        from = detected.clone();
+                        llm_history = None;
+                        while plan.hops.get(i).is_some_and(|h| h.to != Target::Fix) {
+                            i += 1;
+                        }
+                        continue;
+                    }
                     let start: String = again.response.text.trim().chars().take(120).collect();
                     return Err(Error::UnusableAnswer {
                         provider: again.response.provider.clone(),
@@ -614,6 +634,9 @@ impl Engine {
             } else {
                 hop_text
             };
+            if to == detected && !fix {
+                good_draft = Some(hop_text.clone());
+            }
             llm_history = (llm_hop && !fix).then(|| (text.clone(), hop_text.clone()));
             chain.push(if fix { "fix".into() } else { to.clone() });
             hops.push(Hop {
@@ -716,7 +739,7 @@ impl Engine {
             let (settled, drift) =
                 crate::core::drift::settle(&req.text, &settled_on, &guarded, drift);
             warnings.extend(drift);
-            settled
+            crate::core::drift::keep_names(&req.text, &settled)
         } else if !casual {
             text.clone()
         } else {
@@ -2039,6 +2062,115 @@ mod tests {
                 assert_eq!(out.response.text, "hello again");
                 assert!(out.response.warnings.iter().any(|w| w.contains("retried")));
             }
+        }
+    }
+
+    /// LLM that rewrites the first round trip and talks about itself from the
+    /// `bad_from`-th translation on, `times` times.
+    struct TalksAboutItself {
+        calls: std::sync::Mutex<usize>,
+        bad_from: usize,
+        times: usize,
+    }
+
+    const RENEWAL: &str = "The renewal costs $4,600, while the other tool is $3,300. Each booking would be typed in again, about 70 hours of work.";
+    const RENEWAL_DRAFT: &str =
+        "Renewing is $4,600, the other tool $3,300. Bookings get typed in again, about 70 hours.";
+
+    #[async_trait]
+    impl Provider for TalksAboutItself {
+        fn info(&self) -> ProviderInfo {
+            ProviderInfo {
+                name: "llm-t".into(),
+                display_name: "llm-t".into(),
+                kind: ProviderKind::Llm,
+                priority: 1,
+                needs_key: false,
+                max_chars: 5000,
+                auto_detect: true,
+                languages: vec!["*".into()],
+                free_tier: None,
+                configured: true,
+            }
+        }
+        async fn translate_once(&self, req: &TR, _cred: &Credential) -> R<TranslateResponse> {
+            let fix = req
+                .metadata
+                .get("not-a-bot.style")
+                .is_some_and(|s| s == "fix");
+            let text = if fix {
+                "[]"
+            } else {
+                let mut n = self.calls.lock().unwrap();
+                *n += 1;
+                if *n >= self.bad_from && *n < self.bad_from + self.times {
+                    "I'm just a text model, so I don't have that info."
+                } else if req.target_lang == "en" {
+                    RENEWAL_DRAFT
+                } else {
+                    "续费 $4,600，另一个工具 $3,300，重新录入约 70 小时。"
+                }
+            };
+            Ok(TranslateResponse {
+                text: text.into(),
+                detected_source: req.source_lang.clone(),
+                target_lang: req.target_lang.clone(),
+                provider: "llm-t".into(),
+                engine: "llm-t".into(),
+                latency_ms: 0,
+                request_id: String::new(),
+                chars: None,
+                warnings: Vec::new(),
+            })
+        }
+    }
+
+    #[tokio::test]
+    async fn a_model_talking_about_itself_costs_a_round_trip_not_the_rewrite() {
+        // (first bad call, how many, languages visited; None = no draft to go back to)
+        let cases = [
+            (3, 1, Some("zh en zh en fix")),
+            (3, 2, Some("zh en fix")),
+            (4, 1, Some("zh en zh en fix")),
+            (4, 2, Some("zh en fix")),
+            (1, 2, None),
+            (2, 2, None),
+        ];
+        for (bad_from, times, want) in cases {
+            let home = dir();
+            let mut reg = Registry::new();
+            reg.register(Arc::new(TalksAboutItself {
+                calls: std::sync::Mutex::new(0),
+                bad_from,
+                times,
+            }));
+            let engine = Engine::new(
+                Arc::new(reg),
+                CredentialStore::default(),
+                Some(home.path().to_path_buf()),
+                test_settings(),
+            );
+            let mut req = rewrite_req("en", "auto");
+            req.text = RENEWAL.into();
+            req.chain = ["zh", "en", "zh", "en", "fix"]
+                .iter()
+                .map(|l| format!("llm-t:{l}"))
+                .collect();
+            let res = engine.rewrite(&req).await;
+            let Some(want) = want else {
+                assert_eq!(res.unwrap_err().code(), "UPSTREAM_ERROR");
+                continue;
+            };
+            let out = res.expect("falls back to a draft").response;
+            assert_eq!(out.text, RENEWAL_DRAFT, "{bad_from} {times}");
+            assert_eq!(out.chain.join(" "), want, "{bad_from} {times}");
+            assert_eq!(out.hops.len(), out.chain.len());
+            assert_eq!(
+                out.warnings.iter().any(|w| w.contains("last good draft")),
+                times == 2,
+                "{:?}",
+                out.warnings
+            );
         }
     }
 
