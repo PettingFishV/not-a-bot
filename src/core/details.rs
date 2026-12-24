@@ -594,6 +594,7 @@ pub fn keep_details(original: &str, text: &str) -> String {
     let t = keep_one_off(original, &t);
     let t = no_empty_reason(original, &t);
     let t = keep_side(original, &t);
+    let t = crate::core::claims::keep_within(original, &t);
     crate::core::risks::keep_risks(original, &t)
 }
 

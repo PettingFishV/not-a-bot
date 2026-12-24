@@ -318,6 +318,29 @@ pub fn keep_qualifiers(original: &str, text: &str) -> String {
     out
 }
 
+/// "It should arrive within 10 days" as "it should take up to 10 days", never
+/// "about 10 days".
+pub fn keep_within(original: &str, text: &str) -> String {
+    static WITHIN: Lazy<Regex> = Lazy::new(|| re(r"(?i)\bwithin (?:the next )?(\d+)\b"));
+    static TAKE: Lazy<Regex> = Lazy::new(|| {
+        re(
+            r"(?i)\b(takes?|taking) (?:about |around |roughly )?(\d+)( (?:\w+ )?(?:minutes?|hours?|days?|workdays?|weeks?|months?)\b)",
+        )
+    });
+    let caps: Vec<&str> = WITHIN
+        .captures_iter(original)
+        .map(|c| c.get(1).expect("group").as_str())
+        .collect();
+    TAKE.replace_all(text, |c: &regex::Captures| {
+        if caps.contains(&&c[2]) {
+            format!("{} up to {}{}", &c[1], &c[2], &c[3])
+        } else {
+            c[0].to_string()
+        }
+    })
+    .into_owned()
+}
+
 /// One limit where an edit left two: "don't start until no earlier than May 3"
 /// is "don't start before May 3", "by no later than" is "by".
 pub fn single_limits(text: &str) -> String {
@@ -743,5 +766,17 @@ mod phrase_tests {
         ] {
             assert_eq!(single_limits(t), want);
         }
+    }
+
+    #[test]
+    fn a_cap_on_time_stays_a_cap() {
+        let o = "The parcel should arrive within 6 working days. The call takes 20 minutes.";
+        assert_eq!(
+            keep_within(
+                o,
+                "It should take about 6 workdays. The call takes 20 minutes."
+            ),
+            "It should take up to 6 workdays. The call takes 20 minutes."
+        );
     }
 }
