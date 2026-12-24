@@ -112,6 +112,26 @@ Cells are characters, then e5raid / SuperAnnotate / fakespot / desklib.
 - One reader compared all 15 outputs with their sources. 0.7.0 lost the way to ask about the refund in the tour change, a serious error. 0.7.1 has none. 0.6.0 has none, but repeats itself in two texts and keeps whole source paragraphs in three.
 - Five drafts, one run of `strong` each: enough for a direction, too few for a rate.
 
+#### Free models, a first look
+
+Measured 2026-12-24 with `light`, one run per text, on s00, s05, s10 and s15 of `short-texts.json`. The screen is not finished: it was planned as six texts per model and all 30 for the best two or three, and the free services ran out of requests first. Four texts show a direction only.
+
+| Model | Texts | Characters | Seconds per text | e5raid / SuperAnnotate / fakespot / desklib | Serious errors |
+| --- | --- | --- | --- | --- | --- |
+| Source | 4 | 455 | | .911 / .726 / .977 / .999 | |
+| gpt-oss-120b | 4 | 274 | 7 | .797 / .014 / .002 / .110 | 0 |
+| Command A (03-2025) | 4 | 290 | 8 | .800 / .162 / .018 / .200 | 1 |
+| Kimi K2.5 | 4 | 245 | 12 | .761 / .019 / .041 / .205 | 1 |
+| DeepSeek V4.1 Flash | 4 | 338 | not measured | .778 / .240 / .239 / .480 | 0 |
+| Gemini helium | 4 | 235 | not measured | .714 / .010 / .008 / .247 | 0 |
+| Source | 2 (s00, s05) | 432 | | .924 / .729 / .988 / .998 | |
+| Gemini 3.1 Flash-Lite | 2 (s00, s05) | 222 | 8 | .862 / .020 / .005 / .112 | 0 |
+| Gemini 3.5 Flash-Lite | 2 (s00, s05) | 230 | 23 | .868 / .042 / .136 / .207 | 0 |
+
+- One reader compared every output with its source. Both serious errors are in s10: Command A signed off with "[Clinic Name]", and Kimi K2.5 came back with the phone number masked. Those two outputs were made just before 0.7.1. 0.7.1 has a rule for each, covered by unit tests; neither model has been run on s10 again. The other 14 free-model outputs in the table come out the same in 0.7.1.
+- Five more outputs were read and not scored: s15 from both Gemini Flash-Lite models, and s20 from gpt-oss-120b, Command A and Kimi K2.5. Kimi K2.5 turned "may be suspended" into "you're looking at 30 days without borrowing rights", which makes a possible penalty sound certain. The other four kept every fact.
+- Smaller faults: gpt-oss-120b wrote one clumsy sentence in s10 and repeated the deadline in s20, and Kimi K2.5 left out in s00 that the booking is for the team lunch.
+
 #### How the prompt and the guard were chosen
 
 Measured 2026-12-24, on outputs made before the last guard fixes of 0.7.0. "New" below means those outputs. Main measure: 26 short AI-written workplace messages (363-543 characters, `short-texts.json` has every source, output, length and score). One `light` run per text and model, 0.6.0 against this version, the same model on both sides. Nothing was selected by score, so all four detectors are held out here. Cells are e5raid / SuperAnnotate / fakespot / desklib means, lower is better.
