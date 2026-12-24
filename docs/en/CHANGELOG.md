@@ -2,7 +2,7 @@
 
 Documentation history. Application changes are recorded here as well while the project is pre-1.0.
 
-## Unreleased
+## 0.7.0 — 2026-12-24
 
 ### Added
 
@@ -20,6 +20,7 @@ Documentation history. Application changes are recorded here as well while the p
 - The drift guard takes more short rewordings as the same claim ("must" and "got to", "do not use" and "stop using"), so it puts fewer whole source sentences back, and it no longer adds a sentence the result already says elsewhere. "Co." or "a.m." inside a sentence no longer splits it.
 - A lost point gets one repair of whole sentences before a source sentence goes back in. An edit that breaks its sentence, doubles punctuation or bolts on a note in brackets is refused, and a last pass drops a put-back that sits beside its own rewrite.
 - "May", "might", "planned" and "tentative" stay unsure, "valid" stays on "photo ID", "up to" is not said twice, "Oct" counts as "October", and "8+" as "at least 8".
+- "By 7am on the first day" keeps its day, "a deposit of 30%" keeps the word deposit, "may be lost" does not turn into "or lose", and one "Tuesday morning" does not become every Tuesday. A made-up "for reasons they didn't say" is cut.
 
 ## 0.6.0 — 2026-12-24
 

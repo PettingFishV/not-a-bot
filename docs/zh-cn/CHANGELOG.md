@@ -2,7 +2,7 @@
 
 文档修订历史。1.0 之前，应用变更也记录在此。
 
-## 未发布
+## 0.7.0 — 2026-12-24
 
 ### 新增
 
@@ -20,6 +20,7 @@
 - 漂移检查认得更多意思相同的短说法（"must" 和 "got to"，"do not use" 和 "stop using"），所以塞回整句原文的情况更少；结果别处已经说过的句子也不再重复加回。句中的 "Co."、"a.m." 不再被当成句尾。
 - 真丢了的内容先修一次整句，修不好才放回原句。会弄坏句子、重复标点或硬加括号备注的修改会被拒绝；最后再检查一遍，去掉与改写句重复的塞回句。
 - "may"、"might"、"planned"、"tentative" 保持不确定的语气，"photo ID" 前的 "valid" 保留，"up to" 不会说两遍，"Oct" 算作 "October"，"8+" 算作 "at least 8"。
+- "by 7am on the first day" 保留是哪一天，"a deposit of 30%" 保留 deposit 这个词，"may be lost" 不会变成 "or lose"，单次的 "Tuesday morning" 不会变成每周二。凭空写出的 "for reasons they didn't say" 会删掉。
 
 ## 0.6.0 — 2026-12-24
 
