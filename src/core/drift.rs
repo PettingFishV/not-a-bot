@@ -205,11 +205,33 @@ fn inside_a_thing(after: &[String]) -> bool {
         })
 }
 
+/// "Any repair work required" names the work; "a form is required" and
+/// "booking required" set a duty.
+fn describes_a_noun(before: &[String]) -> bool {
+    let near = &before[before.len().saturating_sub(4)..];
+    let Some(at) = near
+        .iter()
+        .rposition(|w| matches!(w.as_str(), "any" | "the" | "all" | "whatever"))
+    else {
+        return false;
+    };
+    let noun = &near[at + 1..];
+    !noun.is_empty()
+        && !noun.iter().any(|w| {
+            matches!(
+                w.as_str(),
+                "is" | "are" | "was" | "were" | "be" | "been" | "being" | "not" | "and" | "who"
+            )
+        })
+}
+
 fn group_counts(text: &str) -> BTreeMap<&'static str, usize> {
     let mut counts = BTreeMap::new();
     let all = tokens(text);
     for (i, t) in all.iter().enumerate() {
-        if t == "within" && inside_a_thing(&all[i + 1..]) {
+        if (t == "within" && inside_a_thing(&all[i + 1..]))
+            || (t == "required" && describes_a_noun(&all[..i]))
+        {
             continue;
         }
         for (name, words) in GROUPS {
@@ -2861,6 +2883,20 @@ mod tests {
             ("Reply within an hour.", 1),
         ] {
             assert_eq!(group_counts(t).get("limit").copied().unwrap_or(0), n, "{t}");
+        }
+    }
+
+    #[test]
+    fn required_beside_its_noun_is_no_duty() {
+        for (t, n) in [
+            ("The money covers any repair work required.", 0),
+            ("It leaves room for the short outage required to sync.", 0),
+            ("The form is required.", 1),
+            ("All guests are required to sign.", 1),
+            ("Booking required.", 1),
+        ] {
+            let got = group_counts(t).get("obligation").copied().unwrap_or(0);
+            assert_eq!(got, n, "{t}");
         }
     }
 }

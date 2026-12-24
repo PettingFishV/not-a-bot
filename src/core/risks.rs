@@ -161,7 +161,7 @@ fn told(r: &Risk, text: &str) -> bool {
 /// "Save your stuff" does not say that unsaved work may be lost: a short risk
 /// the rewrite never names goes back as its own sentence.
 pub fn keep_risks(original: &str, text: &str) -> String {
-    let mut out = keep_unsure(original, text);
+    let mut out = right_place(original, &keep_unsure(original, text));
     for r in risks(original) {
         if !r.alone || told(&r, &out) {
             continue;
@@ -190,6 +190,47 @@ pub fn keep_risks(original: &str, text: &str) -> String {
     out
 }
 
+/// Whether `original` says that `place` is itself some way off ("the school,
+/// which is a five-minute walk away").
+fn is_away(original: &str, place: &str) -> bool {
+    static AWAY: Lazy<Regex> = Lazy::new(|| {
+        re(
+            r"(?i)\b(?:min(?:ute)?s?|hours?|miles?|km|kilomet(?:re|er)s?|met(?:re|er)s?|blocks?)[- ]?(?:walk|drive|ride|stroll|bus ride)? away(?: from)?",
+        )
+    });
+    let place = place.to_lowercase();
+    sentences(original).iter().any(|s| {
+        AWAY.find(s).is_some_and(|m| {
+            !m.as_str().to_lowercase().ends_with("from")
+                && s[..m.start()].to_lowercase().contains(&place)
+        })
+    })
+}
+
+/// "Work runs 3 to 5 June, a 5-minute walk from the school" as "Work runs 3 to
+/// 5 June. The school is a 5-minute walk away".
+fn right_place(original: &str, text: &str) -> String {
+    static TAIL: Lazy<Regex> = Lazy::new(|| {
+        re(
+            r"(?i),\s+((?:about |around |roughly )?an? [\w-]+(?: minute)?[- ](?:walk|drive|ride|stroll)) from (the|our|your) ([a-z]+)([^,.!?;\n]*)",
+        )
+    });
+    TAIL.replace_all(text, |c: &regex::Captures| {
+        if !is_away(original, &c[3]) {
+            return c[0].to_string();
+        }
+        let (head, rest) = c[2].split_at(1);
+        format!(
+            ". {}{rest} {}{} is {} away",
+            head.to_uppercase(),
+            &c[3],
+            c[4].trim_end(),
+            &c[1]
+        )
+    })
+    .into_owned()
+}
+
 /// Risks `text` never names, and a distance measured from another place.
 pub fn lost_risks(original: &str, text: &str) -> Vec<String> {
     let mut out: Vec<String> = risks(original)
@@ -202,20 +243,8 @@ pub fn lost_risks(original: &str, text: &str) -> Vec<String> {
             r"(?i)\b(?:min(?:ute)?s?|hours?|miles?|km|kilomet(?:re|er)s?|met(?:re|er)s?|blocks?)[- ]?(?:walk|drive|ride|stroll|bus ride|on foot)? (?:away )?from (?:the |our |your )?([a-z]+)",
         )
     });
-    static AWAY: Lazy<Regex> = Lazy::new(|| {
-        re(
-            r"(?i)\b(?:min(?:ute)?s?|hours?|miles?|km|kilomet(?:re|er)s?|met(?:re|er)s?|blocks?)[- ]?(?:walk|drive|ride|stroll|bus ride)? away(?: from)?",
-        )
-    });
     for c in FROM.captures_iter(text) {
-        let place = c[1].to_lowercase();
-        let turned = sentences(original).iter().any(|s| {
-            AWAY.find(s).is_some_and(|m| {
-                !m.as_str().to_lowercase().ends_with("from")
-                    && s[..m.start()].to_lowercase().contains(&place)
-            })
-        });
-        if turned {
+        if is_away(original, &c[1]) {
             out.push(format!("distance: {:?} is itself that far away", &c[1]));
         }
     }
@@ -277,11 +306,16 @@ mod tests {
         let o = "The clinic has moved for May. You can use the branch on Hill Street, which is about a ten-minute walk away.";
         let bad = "The clinic moved for May, a 10-minute walk from the branch on Hill Street.";
         assert_eq!(lost_risks(o, bad).len(), 1);
+        assert_eq!(
+            keep_risks(o, bad),
+            "The clinic moved for May. The branch on Hill Street is a 10-minute walk away."
+        );
         for t in [
             "Clinic's moved for May. Use the Hill Street branch, 10 minutes on foot.",
             "Clinic's moved for May. The Hill Street branch is a 10-minute walk from here.",
         ] {
             assert!(lost_risks(o, t).is_empty(), "{t}");
+            assert_eq!(keep_risks(o, t), t);
         }
     }
 }
