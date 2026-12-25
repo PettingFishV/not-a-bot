@@ -2,6 +2,23 @@
 
 文档修订历史。1.0 之前，应用变更也记录在此。
 
+## 0.7.6 — 2026-12-26
+
+### 新增
+
+- `[provider.opencode-cli]` 下的 `agent` 指定调用时使用的 OpenCode agent。用没有工具的 agent，每次调用小得多，也能用那些拒绝工具的模型（[多个模型](rewrite/02-chains-presets-and-llm.md#多个模型)）。
+
+### 变更
+
+- 所有预设里，某次调用失败时（例如被限速或额度用完）都会换 `models` 里的下一个模型。以前只有 best-of 的运行才有第二个模型。结果里会带一条警告，例如 `opencode-cli: <model> failed (RATE_LIMITED), served by <other>`。
+- 发布时两个 macOS 二进制都在 Intel runner 上构建，不再等待空闲的 arm64 runner。
+
+### 修复
+
+- "after 3 pm" 被缩成 "after 3" 时，会补回 "pm"。
+- 某个数字同时出现在更长的数字里时（"14 lanes" 旁边的 "from 9 to 4"），修复跳也能改它。以前会因为位置不唯一而跳过。
+- 修复跳会保留数字的单位和起算点（"8 hours from issue"），并去掉原文没有的评价（"it actually works"）。
+
 ## 0.7.5 — 2026-12-26
 
 ### 新增

@@ -270,7 +270,7 @@ rewrite_llm = "opencode-cli"    # 或 "claude-cli"
 # rewrite_scorer = "benches/detector/scorer-e5raid.sh"   # strong 预设必须配置
 
 # [provider.opencode-cli]
-# models = ["opencode-go/deepseek-v4.1-flash", "<provider/another-model>"]   # strong 的多次运行轮流使用
+# models = ["opencode-go/deepseek-v4.1-flash", "<provider/another-model>"]   # 最好的写在最前：调用失败时换下一个，strong 的多次运行轮流使用
 ```
 
 环境变量 `NOT_A_BOT_REWRITE_PRESET` 和 `NOT_A_BOT_REWRITE_LLM` 会覆盖前两项。更多见[配置文件](./docs/zh-cn/cli/02-config-files.md)和[环境变量](./docs/zh-cn/env/01-variables.md)。

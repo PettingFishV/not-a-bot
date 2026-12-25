@@ -110,18 +110,32 @@ bin = "opencode"
 
 ### 多个模型
 
-`models` 用一个列表代替 `model`。`--best-of` 和 `strong` 的多次运行轮流使用：第 1 次的所有跳都用第一个模型，第 2 次用第二个，依此类推。其他场合用第一个。
+`models` 用一个列表代替 `model`。`--best-of` 和 `strong` 的多次运行轮流使用：第 1 次的所有跳都用第一个模型，第 2 次用第二个，依此类推。其他场合用第一个。某次调用失败时（例如被限速或额度用完），换列表里的下一个模型，结果里会写明：`opencode-cli: <model> failed (RATE_LIMITED), served by <other>`。
 
 ```toml
 [provider.opencode-cli]
 models = ["opencode-go/deepseek-v4.1-flash", "<provider/another-model>"]
 ```
 
-选对模型比混用更重要。如果某个模型的得分明显更低，就把它放在第一个，或只用它；再列一个，是为了第一个被限速时 `strong` 能继续：失败的那次运行会换下一个模型再试一次。OpenCode 或 Claude Code 能调用的模型都可以，例如：
+选对模型比混用更重要。如果某个模型的得分明显更低，就把它放在第一个，再列一个备用，第一个被限速时改写仍能继续。OpenCode 或 Claude Code 能调用的模型都可以，例如：
 
 ```toml
 [provider.opencode-cli]
 models = ["<provider>/agnes-3.0-flash", "opencode-go/deepseek-v4.1-flash"]
+```
+
+`opencode run` 每次调用都会带上编程用的提示词和全部工具。改写文字用不到这些，有些免费模型还会拒绝带工具的请求。在 `opencode.json` 里加一个没有工具的 agent，再在 `[provider.opencode-cli]` 下写 `agent = "plain-text"`。在我们的环境里，一次调用的输入从约 22,000 token 降到 6,600。
+
+```json
+{
+  "agent": {
+    "plain-text": {
+      "mode": "primary",
+      "prompt": "You write and edit text. Output only the text asked for.",
+      "permission": { "*": "deny" }
+    }
+  }
+}
 ```
 
 本地实测的平均 P(AI)。`standard` 各行是五次运行的平均；5 选 1 各行由三个检测器挑选、第四个评分：

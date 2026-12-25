@@ -270,7 +270,7 @@ rewrite_llm = "opencode-cli"    # or "claude-cli"
 # rewrite_scorer = "benches/detector/scorer-mean.sh"   # picks the best run for strong
 
 # [provider.opencode-cli]
-# models = ["opencode-go/deepseek-v4.1-flash", "<provider/another-model>"]   # the runs of strong take turns
+# models = ["opencode-go/deepseek-v4.1-flash", "<provider/another-model>"]   # best first: a failed call goes to the next one, the runs of strong take turns
 ```
 
 Environment variables `NOT_A_BOT_REWRITE_PRESET` and `NOT_A_BOT_REWRITE_LLM` override the first two. More: [config files](./docs/en/cli/02-config-files.md), [environment variables](./docs/en/env/01-variables.md).

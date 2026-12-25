@@ -181,7 +181,9 @@ a preset or `--provider`.
 
 `models` replaces `model` with a list. The runs of `--best-of` and `strong` take
 turns: run 1 uses the first model for all its hops, run 2 the second, and so on.
-Everything else uses the first.
+Everything else uses the first. A call that fails, for example on a rate limit or an
+empty quota, goes to the next model of the list, and the result says so:
+`opencode-cli: <model> failed (RATE_LIMITED), served by <other>`.
 
 ```toml
 [provider.opencode-cli]
@@ -189,13 +191,31 @@ models = ["opencode-go/deepseek-v4.1-flash", "<provider/another-model>"]
 ```
 
 The model matters more than the mix. If one of your models scores clearly lower,
-put it first or use it alone; list a second one so `strong` can go on when the
-first is rate limited, because a failed run is tried once more on the next model.
+put it first and list a second one, so a rewrite can go on when the first is rate
+limited.
 Any model your OpenCode or Claude Code setup can reach works, for example:
 
 ```toml
 [provider.opencode-cli]
 models = ["<provider>/agnes-3.0-flash", "opencode-go/deepseek-v4.1-flash"]
+```
+
+`opencode run` sends its coding prompt and every tool with each call. A text edit needs
+neither, and some free models refuse a request that carries tools. Add an agent without
+tools to `opencode.json` and name it with `agent = "plain-text"` under
+`[provider.opencode-cli]`. In our setup the input of one call fell from about 22,000 to
+6,600 tokens.
+
+```json
+{
+  "agent": {
+    "plain-text": {
+      "mode": "primary",
+      "prompt": "You write and edit text. Output only the text asked for.",
+      "permission": { "*": "deny" }
+    }
+  }
+}
 ```
 
 Mean P(AI), measured locally. The `standard` rows average five runs. In the best

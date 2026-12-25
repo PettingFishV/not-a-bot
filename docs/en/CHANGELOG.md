@@ -2,6 +2,23 @@
 
 Documentation history. Application changes are recorded here as well while the project is pre-1.0.
 
+## 0.7.6 — 2026-12-26
+
+### Added
+
+- `agent` under `[provider.opencode-cli]` names the OpenCode agent the calls run as. An agent without tools makes a call much smaller and works with models that refuse tools ([several models](rewrite/02-chains-presets-and-llm.md#several-models)).
+
+### Changed
+
+- A call that fails, for example on a rate limit or an empty quota, goes to the next model in `models` in every preset. Before, only a run of a best-of got a second model. The result carries a warning such as `opencode-cli: <model> failed (RATE_LIMITED), served by <other>`.
+- The release builds both macOS binaries on an Intel runner, so it no longer waits for a free arm64 one.
+
+### Fixed
+
+- "after 3 pm" shortened to "after 3" gets its "pm" back.
+- The fix hop can repair a number that also sits inside a longer one ("from 9 to 4" beside "14 lanes"). Before, the repair was skipped as ambiguous.
+- The fix hop is told to keep a number's unit and starting point ("8 hours from issue") and to take out a judgement the original does not give ("it actually works").
+
 ## 0.7.5 — 2026-12-26
 
 ### Added
