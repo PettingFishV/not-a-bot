@@ -6,7 +6,7 @@ calls the command and reads JSON. The same setup works in 24 harnesses; only the
 place the document goes differs.
 
 ```bash
-npm install -g not-a-bot-cli     # or: cargo install --git https://github.com/w21180239/not-a-bot
+npm install -g not-a-bot-cli     # or: cargo install --git https://github.com/PettingFishV/not-a-bot
 not-a-bot --version
 ```
 
@@ -107,7 +107,7 @@ under `$HOME` where marked.
 | Harness | Channel | Where |
 | --- | --- | --- |
 | Claude Code | Skill | `.claude/skills/not-a-bot/SKILL.md`, or `~/.claude/skills/not-a-bot/SKILL.md` |
-| Claude Code | Plugin | `/plugin marketplace add w21180239/not-a-bot` then `/plugin install not-a-bot@not-a-bot` |
+| Claude Code | Plugin | `/plugin marketplace add PettingFishV/not-a-bot` then `/plugin install not-a-bot@not-a-bot` |
 | Codex CLI | Skill | `~/.agents/skills/not-a-bot/SKILL.md` |
 | Codex CLI | Instructions | `AGENTS.md`, or `~/.codex/AGENTS.md` |
 | Gemini CLI | Skill | `~/.agents/skills/not-a-bot/SKILL.md` |

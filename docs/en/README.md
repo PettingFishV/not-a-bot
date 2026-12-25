@@ -33,7 +33,7 @@
 ## Project information
 
 - **Version:** 0.1.0
-- **Repository:** [github.com/w21180239/not-a-bot](https://github.com/w21180239/not-a-bot)
+- **Repository:** [github.com/PettingFishV/not-a-bot](https://github.com/PettingFishV/not-a-bot)
 - **License:** MIT OR Apache-2.0
 - **Agent integration:** [AGENTS.md](../../AGENTS.md)
 - **Changelog:** [CHANGELOG.md](CHANGELOG.md)

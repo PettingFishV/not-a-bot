@@ -27,7 +27,7 @@ The plugin bundles the same skill so a team can install it in one command:
 
 ```bash
 # inside Claude Code
-/plugin marketplace add w21180239/not-a-bot
+/plugin marketplace add PettingFishV/not-a-bot
 /plugin install not-a-bot@not-a-bot
 ```
 

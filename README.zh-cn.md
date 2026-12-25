@@ -10,8 +10,8 @@
 
 [![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg?style=flat)](#许可)
 [![npm](https://img.shields.io/npm/v/not-a-bot-cli.svg?style=flat)](https://www.npmjs.com/package/not-a-bot-cli)
-[![CI](https://img.shields.io/github/actions/workflow/status/w21180239/not-a-bot/ci.yml?branch=main&style=flat&label=CI)](https://github.com/w21180239/not-a-bot/actions/workflows/ci.yml)
-[![Stars](https://img.shields.io/github/stars/w21180239/not-a-bot.svg?style=flat)](https://github.com/w21180239/not-a-bot/stargazers)
+[![CI](https://img.shields.io/github/actions/workflow/status/PettingFishV/not-a-bot/ci.yml?branch=main&style=flat&label=CI)](https://github.com/PettingFishV/not-a-bot/actions/workflows/ci.yml)
+[![Stars](https://img.shields.io/github/stars/PettingFishV/not-a-bot.svg?style=flat)](https://github.com/PettingFishV/not-a-bot/stargazers)
 
 </div>
 
@@ -58,19 +58,19 @@ nab rewrite --from en --format json --quiet --preserve @code < draft.txt
 npm install -g not-a-bot-cli
 ```
 
-装完 PATH 上有 `not-a-bot` 和 `nab`，两者是同一个二进制。不用 npm 的话：`cargo install --git https://github.com/w21180239/not-a-bot`（Rust 1.89 以上），或者到 [GitHub Releases](https://github.com/w21180239/not-a-bot/releases/latest) 下载预编译二进制。`nab rewrite` 默认调用 `opencode run`；设置 `NOT_A_BOT_REWRITE_LLM=claude-cli` 就改用 `claude -p`。两个 CLI 之一需要已安装并登录。
+装完 PATH 上有 `not-a-bot` 和 `nab`，两者是同一个二进制。不用 npm 的话：`cargo install --git https://github.com/PettingFishV/not-a-bot`（Rust 1.89 以上），或者到 [GitHub Releases](https://github.com/PettingFishV/not-a-bot/releases/latest) 下载预编译二进制。`nab rewrite` 默认调用 `opencode run`；设置 `NOT_A_BOT_REWRITE_LLM=claude-cli` 就改用 `claude -p`。两个 CLI 之一需要已安装并登录。
 
 agent skill 把写作方法教给你的编程 agent，让它起草的文字少改几轮：
 
 ```text
 # Claude Code（plugin marketplace）
-/plugin marketplace add w21180239/not-a-bot
+/plugin marketplace add PettingFishV/not-a-bot
 /plugin install not-a-bot@not-a-bot
 ```
 
 ```bash
 # Claude Code、Codex、Cursor、Gemini CLI、OpenCode 等能读 skill 的 agent
-npx skills add w21180239/not-a-bot
+npx skills add PettingFishV/not-a-bot
 
 # 或者自己复制目录
 mkdir -p ~/.claude/skills/not-a-bot && cp -r integrations/skill/not-a-bot/. ~/.claude/skills/not-a-bot/

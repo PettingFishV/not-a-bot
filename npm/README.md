@@ -18,9 +18,9 @@ not-a-bot translate "Hello world" -t zh
 ## Agent setup
 
 The integration is the CLI plus a skill. Give your agent the skill from
-[`integrations/skill/not-a-bot/SKILL.md`](https://github.com/w21180239/not-a-bot/blob/main/integrations/skill/not-a-bot/SKILL.md),
+[`integrations/skill/not-a-bot/SKILL.md`](https://github.com/PettingFishV/not-a-bot/blob/main/integrations/skill/not-a-bot/SKILL.md),
 or the short block in
-[`integrations/guidance/AGENTS.md`](https://github.com/w21180239/not-a-bot/blob/main/integrations/guidance/AGENTS.md)
+[`integrations/guidance/AGENTS.md`](https://github.com/PettingFishV/not-a-bot/blob/main/integrations/guidance/AGENTS.md)
 for harnesses that read a project instructions file.
 
 ```bash
@@ -28,7 +28,7 @@ not-a-bot translate "Hello world" -t zh --format json
 not-a-bot rewrite "In today's landscape, …" --from en --preset standard --preserve @code --format json
 ```
 
-Full harness matrix: https://github.com/w21180239/not-a-bot/tree/main/integrations
+Full harness matrix: https://github.com/PettingFishV/not-a-bot/tree/main/integrations
 
 ## Offline install
 
@@ -43,7 +43,7 @@ not-a-bot --version
 Or skip npm entirely:
 
 ```bash
-cargo install --git https://github.com/w21180239/not-a-bot --locked
+cargo install --git https://github.com/PettingFishV/not-a-bot --locked
 ```
 
-Full documentation: https://github.com/w21180239/not-a-bot
+Full documentation: https://github.com/PettingFishV/not-a-bot

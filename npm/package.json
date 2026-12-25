@@ -3,14 +3,14 @@
   "version": "0.1.0",
   "description": "Rewrite AI-assisted drafts into text that reads naturally, with the facts intact. Rewrites on your own Claude Code or OpenCode subscription, checks that names and numbers survived, and lints for AI tells offline. One binary, JSON output.",
   "license": "MIT OR Apache-2.0",
-  "author": "w21180239",
-  "homepage": "https://github.com/w21180239/not-a-bot",
+  "author": "PettingFishV",
+  "homepage": "https://github.com/PettingFishV/not-a-bot",
   "repository": {
     "type": "git",
-    "url": "https://github.com/w21180239/not-a-bot.git"
+    "url": "https://github.com/PettingFishV/not-a-bot.git"
   },
   "bugs": {
-    "url": "https://github.com/w21180239/not-a-bot/issues"
+    "url": "https://github.com/PettingFishV/not-a-bot/issues"
   },
   "keywords": [
     "humanizer",

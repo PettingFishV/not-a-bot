@@ -297,7 +297,7 @@ not-a-bot continues translatex 0.3.0 under a new name. Nothing else changed in b
 - The `translatex` integration skill is now `not-a-bot`.
 - Presets: `standard` (default) is an LLM hop out, an LLM hop back and a fact-only repair hop (`<llm>:fix`); `strong` is an LLM hop out and back with no repair (furthest rewrite, lowest detector score, may drop a fact, always listed in `missingFacts`); `light` is unchanged. `standard` and `strong` reject a non-LLM `rewrite_llm` with `INVALID_INPUT`. Humanize hops delete sentences that only express feelings, pledges or pleasantries.
 - The fix hop (`engine:fix`) restores hard facts only (names, places, products, numbers, dates, amounts, currencies, IDs, versions, paths, code spans, negations, qualifiers) against the original, is given the fact check's list of missing tokens, and never restores cut feeling or pledge sentences. Before, it repaired meaning.
-- Install from source with `cargo install --git https://github.com/w21180239/not-a-bot`; the crate is not published to crates.io.
+- Install from source with `cargo install --git https://github.com/PettingFishV/not-a-bot`; the crate is not published to crates.io.
 
 ### Added
 

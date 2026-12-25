@@ -73,7 +73,7 @@ come from a `not-a-bot` checkout.
 | --- | --- | --- | --- |
 | Claude Code | Skill | `.claude/skills/not-a-bot/SKILL.md` | `mkdir -p .claude/skills/not-a-bot && cp -r integrations/skill/not-a-bot/. .claude/skills/not-a-bot/` |
 | Claude Code | Skill (personal) | `~/.claude/skills/not-a-bot/SKILL.md` | same, under `$HOME` |
-| Claude Code | Plugin | installed by the CLI | `/plugin marketplace add w21180239/not-a-bot` then `/plugin install not-a-bot@not-a-bot` |
+| Claude Code | Plugin | installed by the CLI | `/plugin marketplace add PettingFishV/not-a-bot` then `/plugin install not-a-bot@not-a-bot` |
 | Codex CLI | Skill | `~/.agents/skills/not-a-bot/SKILL.md` | `mkdir -p ~/.agents/skills/not-a-bot && cp -r integrations/skill/not-a-bot/. ~/.agents/skills/not-a-bot/` |
 | Codex CLI | Instructions | `AGENTS.md`, `~/.codex/AGENTS.md` | `cat integrations/guidance/AGENTS.md >> AGENTS.md` |
 | Gemini CLI | Skill | `~/.agents/skills/not-a-bot/SKILL.md` | shared with Codex |

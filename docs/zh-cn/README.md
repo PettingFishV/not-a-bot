@@ -33,7 +33,7 @@
 ## 项目信息
 
 - **版本：** 0.1.0
-- **仓库：** [github.com/w21180239/not-a-bot](https://github.com/w21180239/not-a-bot)
+- **仓库：** [github.com/PettingFishV/not-a-bot](https://github.com/PettingFishV/not-a-bot)
 - **许可：** MIT OR Apache-2.0
 - **Agent 集成：** [AGENTS.md](../../AGENTS.md)
 - **变更记录：** [CHANGELOG.md](CHANGELOG.md)

@@ -1312,7 +1312,7 @@ pub fn manifest_document() -> Result<serde_json::Value> {
         "version": crate::core::types::VERSION,
         "description": "Translation with web-first provider fallback, key rotation and structured output.",
         "interface": "cli",
-        "skill": "https://github.com/w21180239/not-a-bot/blob/main/integrations/skill/not-a-bot/SKILL.md",
+        "skill": "https://github.com/PettingFishV/not-a-bot/blob/main/integrations/skill/not-a-bot/SKILL.md",
         "commands": [
             {
                 "name": "translate",
@@ -1353,9 +1353,9 @@ pub fn manifest_document() -> Result<serde_json::Value> {
             }
         ],
         "install": {
-            "cargo": "cargo install --git https://github.com/w21180239/not-a-bot",
+            "cargo": "cargo install --git https://github.com/PettingFishV/not-a-bot",
             "npm": "npm install -g not-a-bot-cli",
-            "binary": "https://github.com/w21180239/not-a-bot/releases/latest"
+            "binary": "https://github.com/PettingFishV/not-a-bot/releases/latest"
         }
     }))
 }
