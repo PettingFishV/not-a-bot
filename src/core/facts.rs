@@ -79,6 +79,39 @@ const STARTERS: &[&str] = &[
     "regrettably",
     "sadly",
     "luckily",
+    // Orders that open a sentence.
+    "contact",
+    "avoid",
+    "verify",
+    "confirm",
+    "attach",
+    "submit",
+    "press",
+    "hold",
+    "click",
+    "open",
+    "select",
+    "bring",
+    "return",
+    "call",
+    "email",
+    "reply",
+    "wait",
+    "check",
+    "remember",
+    "ensure",
+    "save",
+    "keep",
+    "turn",
+    "remove",
+    "add",
+    "use",
+    "enter",
+    "choose",
+    "send",
+    "leave",
+    "warning",
+    "worse",
 ];
 
 /// Lowercase English function words and common sentence starters. A
@@ -628,6 +661,12 @@ mod tests {
         assert!(missing_facts(
             src,
             "See how it works. It is easy to start. It helps. Lessons follow."
+        )
+        .is_empty());
+        let src = "Contact Maren with questions. Avoid the taps. Verify the lock.";
+        assert!(missing_facts(
+            src,
+            "Questions? Ask Maren. Don't touch the taps, check the lock."
         )
         .is_empty());
         // A capitalised name after the participle keeps it a name.

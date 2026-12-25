@@ -29,6 +29,8 @@ pub const ORIGINAL_LANG_KEY: &str = "not-a-bot.original_lang";
 pub const MISSING_KEY: &str = "not-a-bot.missing";
 /// JSON array of original words the text to repair no longer has (fix hops): swapped-term candidates.
 pub const TERMS_KEY: &str = "not-a-bot.terms";
+/// Metadata: original sentences that left little trace in the rewrite.
+pub const THIN_KEY: &str = "not-a-bot.thin";
 /// First word of the original when the text to repair no longer opens with it (fix hops).
 pub const OPENING_KEY: &str = "not-a-bot.opening";
 /// JSON object `{passages, reasons}` (fix hops): ORIGINAL passages the drift
@@ -133,6 +135,28 @@ fn drift_prompt(req: &TranslateRequest, original: &str) -> Option<String> {
         reasons.join("; "),
         req.text
     ))
+}
+
+/// Asks the repair hop about original sentences that left little trace ([`THIN_KEY`]).
+fn thin_hint(req: &TranslateRequest) -> String {
+    let thin: Vec<String> = req
+        .metadata
+        .get(THIN_KEY)
+        .and_then(|v| v.as_array())
+        .map(|a| {
+            a.iter()
+                .filter_map(|v| v.as_str())
+                .map(|s| format!("<<<{s}>>>"))
+                .collect()
+        })
+        .unwrap_or_default();
+    if thin.is_empty() {
+        return String::new();
+    }
+    format!(
+        "- A word check found little trace of these ORIGINAL sentences in the REWRITE: {}. For each, ask what was done, by whom and to what. When the REWRITE says it in any words, leave it; when an action, cause or result is gone, put it back in as few plain words as you can, never the ORIGINAL sentence.\n",
+        thin.join(" ")
+    )
 }
 
 /// Hints of the repair brief from the term check and the opening check.
@@ -450,6 +474,9 @@ impl Provider for CliLlm {
 /// Cut first: short beats complete-looking.
 const CUT: &str = "Cut hard: a reader should get it in half the words. Drop greetings, run-ups, closers, repeats, stock lines and anything the reader can already see or work out from the rest. Say each thing once, in the fewest words that still sound natural. The shorter the text, the shorter the result: a 2-line note stays 1 or 2 lines.";
 
+/// Fewer, fuller sentences, for the hop back.
+const JOIN: &str = "Aim for half as many sentences as the text has: put a point into another sentence as a few words, or leave it out when the rest makes it plain.";
+
 /// What a cut may never lose, for the hop back.
 const KEEP: &str = "keep every number, name, date, amount, deadline, condition, limit, caveat, negation, term and required action, and every claim or reason the reader could not work out from the rest";
 
@@ -526,7 +553,7 @@ pub fn build_prompt(req: &TranslateRequest) -> Result<String> {
             fix_register_clause(req)
         };
         let hints = if not_casual(req) {
-            String::new()
+            thin_hint(req)
         } else {
             fix_hints(req)
         };
@@ -598,7 +625,7 @@ First compare the text with the original. Wherever meaning was lost, changed or 
              as written. Output only the {target} translation, with no preamble or notes."
         ),
         "humanize" if voice_back(req) => format!(
-            "Translate the text below from {source} into {target} the way one particular person would write it up in their own words, for people they know. Avoid the most predictable word or phrase at each point: where an AI would write 'significant', 'crucial', 'ensure', 'foster', 'enhance', 'seamless', 'landscape', 'navigate' or 'robust', pick the plainer or more idiomatic thing a person actually says.{} Let the rhythm be uneven: a short sentence, then a long one that runs on a bit, a fragment now and then. Prefer concrete verbs and idioms over abstract nouns. Do not make every paragraph the same shape, and do not end paragraphs on a neat summarising line. {CUT} {} Hard rules: {KEEP} (you may reorder sentences within a paragraph); keep who did what, also inside a thank-you; keep who a sentence is about, so a statement about the writer's side never becomes advice to the reader; keep an aim an aim ('we're committed to', 'we want to' is no promise and no 'we will'); offer no contact route, place to visit or option the text does not offer; copy names, IDs, paths, URLs, code spans, placeholders and markup exactly; add no new fact, example or opinion; keep the certainty. Output only the {target} text, with no preamble or notes.",
+            "Translate the text below from {source} into {target} the way one particular person would write it up in their own words, for people they know. Avoid the most predictable word or phrase at each point: where an AI would write 'significant', 'crucial', 'ensure', 'foster', 'enhance', 'seamless', 'landscape', 'navigate' or 'robust', pick the plainer or more idiomatic thing a person actually says.{} Let the rhythm be uneven: a short sentence, then a long one that runs on a bit, a fragment now and then. Prefer concrete verbs and idioms over abstract nouns. Do not make every paragraph the same shape, and do not end paragraphs on a neat summarising line. {CUT} {JOIN} {} Hard rules: {KEEP} (you may reorder sentences within a paragraph); keep who did what, also inside a thank-you; keep who a sentence is about, so a statement about the writer's side never becomes advice to the reader; keep an aim an aim ('we're committed to', 'we want to' is no promise and no 'we will'); offer no contact route, place to visit or option the text does not offer; copy names, IDs, paths, URLs, code spans, placeholders and markup exactly; add no new fact, example or opinion; keep the certainty. Output only the {target} text, with no preamble or notes.",
             if register_of(req).0 == "formal" { "" } else { " Use contractions." },
             plain_words(&req.target_lang)
         ),
@@ -991,7 +1018,10 @@ Aroha owes NZD 18,900.
         assert!(!build_prompt(&r).unwrap().contains(CUT));
         r.metadata.insert(BACK_KEY.into(), true.into());
         let p = build_prompt(&r).unwrap();
-        assert!(p.contains(CUT) && p.contains(KEEP), "{p}");
+        assert!(
+            p.contains(CUT) && p.contains(JOIN) && p.contains(KEEP),
+            "{p}"
+        );
         assert!(p.contains("everyday English, with words"), "{p}");
         assert!(p.contains("'find out'"), "{p}");
         r.target_lang = "ja".into();

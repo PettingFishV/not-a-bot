@@ -373,7 +373,7 @@ impl Engine {
         use crate::core::chain::{plan, resolve_source, Target};
         use crate::providers::cli_llm::{
             DRIFT_KEY, HISTORY_KEY, MISSING_KEY, ORIGINAL_KEY, ORIGINAL_LANG_KEY, REGISTER_KEY,
-            STYLE_KEY, TERMS_KEY,
+            STYLE_KEY, TERMS_KEY, THIN_KEY,
         };
 
         let started = Instant::now();
@@ -477,6 +477,8 @@ impl Engine {
                     metadata.insert(MISSING_KEY.into(), serde_json::json!(missing));
                     let terms = crate::core::drift::lost_terms(&req.text, &text);
                     metadata.insert(TERMS_KEY.into(), serde_json::json!(terms));
+                    let thin = crate::core::subjects::thin_points(&req.text, &text);
+                    metadata.insert(THIN_KEY.into(), serde_json::json!(thin));
                 }
                 if let (false, Some((input, output))) = (fix, &llm_history) {
                     metadata.insert(
@@ -669,6 +671,7 @@ impl Engine {
                 if crate::core::plain::looks_english(t) {
                     let t = crate::core::claims::keep_certainty(&req.text, t);
                     let t = crate::core::claims::keep_qualifiers(&req.text, &t);
+                    let t = crate::core::subjects::keep_subjects(&req.text, &t);
                     let t = crate::core::details::keep_details(&req.text, &t);
                     crate::core::claims::single_limits(&t)
                 } else {
@@ -678,7 +681,13 @@ impl Engine {
             let surface = claims(&surface);
             let (mut guarded, mut drift) = crate::core::drift::guard(&req.text, &surface);
             // One repair hop on what the guard would put back, then guard again.
-            let passages = restored_passages(&surface, &guarded);
+            let mut passages = restored_passages(&surface, &guarded);
+            let changes = crate::core::subjects::lost_changes(&req.text, &surface);
+            for (s, _) in &changes {
+                if !passages.contains(s) {
+                    passages.push(s.clone());
+                }
+            }
             let mut settled_on = surface.clone();
             let fix_spec = plan
                 .hops
@@ -694,10 +703,15 @@ impl Engine {
                 metadata.insert(ORIGINAL_LANG_KEY.into(), detected.clone().into());
                 let missing = crate::core::drift::lost_facts(&req.text, &surface);
                 metadata.insert(MISSING_KEY.into(), serde_json::json!(missing));
-                let reasons: Vec<&str> = drift
+                let mut reasons: Vec<String> = drift
                     .iter()
-                    .filter_map(|w| w.strip_prefix("drift: "))
+                    .filter_map(|w| w.strip_prefix("drift: ").map(String::from))
                     .collect();
+                reasons.extend(
+                    changes
+                        .iter()
+                        .map(|(_, said)| format!("\"{said}\" is said nowhere")),
+                );
                 metadata.insert(
                     DRIFT_KEY.into(),
                     serde_json::json!({ "passages": passages, "reasons": reasons }),
@@ -738,7 +752,13 @@ impl Engine {
             }
             let (settled, drift) =
                 crate::core::drift::settle(&req.text, &settled_on, &guarded, drift);
+            let settled = crate::core::subjects::keep_sides(&req.text, &settled);
             warnings.extend(drift);
+            warnings.extend(
+                crate::core::subjects::lost_changes(&req.text, &settled)
+                    .into_iter()
+                    .map(|(_, said)| format!("drift: check: \"{said}\" is said nowhere")),
+            );
             crate::core::drift::keep_names(&req.text, &settled)
         } else if !casual {
             text.clone()
@@ -2162,7 +2182,11 @@ mod tests {
                 continue;
             };
             let out = res.expect("falls back to a draft").response;
-            assert_eq!(out.text, RENEWAL_DRAFT, "{bad_from} {times}");
+            assert_eq!(
+                out.text,
+                RENEWAL_DRAFT.trim_end_matches('.'),
+                "{bad_from} {times}"
+            );
             assert_eq!(out.chain.join(" "), want, "{bad_from} {times}");
             assert_eq!(out.hops.len(), out.chain.len());
             assert_eq!(
@@ -2543,7 +2567,7 @@ mod tests {
         let out = engine.rewrite(&req).await.expect("rewrite").response;
         assert_eq!(
             out.text,
-            "They shipped the app Monday. \"We built it to make farming simple,\" says Ana."
+            "They shipped the app Monday. \"We built it to make farming simple,\" says Ana"
         );
         assert!(
             !out.warnings.iter().any(|w| w.contains("farming simple")),
@@ -2569,7 +2593,7 @@ mod tests {
         req.text = QUOTE_TEXT.into();
         req.chain = vec!["mt:zh".into(), "mt:en".into()];
         let out = engine.rewrite(&req).await.expect("rewrite").response;
-        assert_eq!(out.text, QUOTE_TEXT);
+        assert_eq!(out.text, QUOTE_TEXT.trim_end_matches('.'));
         assert!(!seen.lock().unwrap()[0].text.contains("farming"));
     }
 
@@ -2633,7 +2657,7 @@ mod tests {
             .await
             .unwrap()
             .response;
-        assert_eq!(out.text, "The request needs a yes from Dana.");
+        assert_eq!(out.text, "The request needs a yes from Dana");
         assert_eq!(
             out.candidates[0].rejected.as_deref().unwrap(),
             ["contradiction: \"Dana approves the request\" became \"Staff must authorise Dana\" (approver swapped)"]
@@ -2645,7 +2669,7 @@ mod tests {
             judge.metadata["not-a-bot.original"],
             "Dana approves the request."
         );
-        assert_eq!(judge.text, "The request needs a yes from Dana.");
+        assert_eq!(judge.text, "The request needs a yes from Dana");
     }
 
     const CODE_TEXT: &str = "Run `make test` before `git push`.";

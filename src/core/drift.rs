@@ -709,7 +709,48 @@ fn kept_tighter(original: &str, text: &str) -> [usize; 4] {
         )
         .unwrap()
     });
+    const WHEN: &str = r"(\d{1,2}(?::\d\d)?(?: ?[ap]m)?\b|noon|midnight|(?:mon|tues|wednes|thurs|fri|satur|sun)day)";
+    static MUST_BY: Lazy<Regex> =
+        Lazy::new(|| Regex::new(&format!(r"(?i)\bmust\b[^.!?;]*?\b(?:by|before) {WHEN}")).unwrap());
+    static BY: Lazy<Regex> =
+        Lazy::new(|| Regex::new(&format!(r"(?i)\b(?:by|before) {WHEN}")).unwrap());
+    static CHOICE: Lazy<Regex> = Lazy::new(|| {
+        Regex::new(r"(?i)\b(?:may|might|can|could|should|optional|try|hope|ideally|not|if you)\b|n['\u{2019}]t\b")
+            .unwrap()
+    });
+    static NOT_BEFORE: Lazy<Regex> = Lazy::new(|| {
+        Regex::new(&format!(
+            r"(?i)(?:\b(?:not|cannot|never)\b|n['\u{{2019}}]t\b)[^.!?;]*?\b(?:before|until) {WHEN}"
+        ))
+        .unwrap()
+    });
+    static STAYS: Lazy<Regex> = Lazy::new(|| {
+        Regex::new(&format!(
+            r"(?i)\b(?:stays?|keep|leave|remains?|wait)\b[^.!?;]*?\b(?:till|until) {WHEN}"
+        ))
+        .unwrap()
+    });
     let lower = text.to_lowercase();
+    // "Stands must be set up by 9:30" as "stands up by 9:30": a flat deadline.
+    let flat: Vec<String> = sentences(&lower)
+        .iter()
+        .flat_map(|s| s.split(['\u{2014}', ';']))
+        .filter(|s| !CHOICE.is_match(s))
+        .flat_map(|s| BY.captures_iter(s).map(|c| c[1].to_string()))
+        .collect();
+    let deadlines = MUST_BY
+        .captures_iter(original)
+        .filter(|c| flat.contains(&c[1].to_lowercase()))
+        .count();
+    // "Not to be taken down before 16:00" as "stay up till 16:00".
+    let stays: Vec<String> = STAYS
+        .captures_iter(&lower)
+        .map(|c| c[1].to_string())
+        .collect();
+    let held = NOT_BEFORE
+        .captures_iter(original)
+        .filter(|c| stays.contains(&c[1].to_lowercase()))
+        .count();
     // "If it is not renewed, X" as "Renew it or X".
     let or_else = IF_NOT
         .find_iter(original)
@@ -818,8 +859,8 @@ fn kept_tighter(original: &str, text: &str) -> [usize; 4] {
     let told = sentences(&lower).iter().any(|s| {
         (contains_word(s, "let me know") || contains_word(s, "tell me")) && !s.contains("question")
     });
-    // "Towels are not provided" as "bring your own towel".
-    let own_gear = if lower.contains("bring your own") {
+    // "Towels are not provided" as "bring towels".
+    let own_gear = if extra("bring") > 0 {
         NOT_GIVEN.find_iter(original).count()
     } else {
         0
@@ -859,8 +900,9 @@ fn kept_tighter(original: &str, text: &str) -> [usize; 4] {
             + undecided
             + first
             + own_gear
+            + held
             + no_action,
-        paid + enforced.max(tossed)
+        paid + enforced.max(tossed).max(deadlines)
             + DUTY.captures_iter(original).filter(|c| ordered(c)).count()
             + if ["fix", "make", "correct", "resolve"]
                 .iter()
@@ -918,7 +960,7 @@ fn lost_count(issue: &str) -> usize {
     }
 }
 
-fn is_filler(sentence: &str) -> bool {
+pub(crate) fn is_filler(sentence: &str) -> bool {
     // "I would like to summarise the key decisions" before the decisions.
     static RUN_UP: Lazy<Regex> = Lazy::new(|| {
         Regex::new(r"(?i)\b(?:i|we)(?: would|['\u{2019}]d)? (?:like|want|wanted) to (?:quickly |briefly )?(?:summari[sz]e|recap|outline|go over|set out) (?:the |our |some )?(?:key |main |most important )?(?:decisions|points|takeaways|outcomes|next steps|changes|updates|findings)[.:]?\s*$")
@@ -1429,7 +1471,7 @@ fn without_echoes(original: &str, out: &str, back: &str) -> String {
 const ECHO: f64 = 0.35;
 
 /// Stems and numbers of the content words.
-fn content_stems(text: &str) -> std::collections::HashSet<String> {
+pub(crate) fn content_stems(text: &str) -> std::collections::HashSet<String> {
     text.split(|c: char| !c.is_alphanumeric())
         .filter(|w| w.len() > 2 || w.chars().any(|c| c.is_ascii_digit()))
         .map(str::to_lowercase)
@@ -1943,6 +1985,23 @@ pub fn guard(original: &str, text: &str) -> (String, Vec<String>) {
     let facts = content(original);
     let had = missing_facts(&facts, text);
     if missing_facts(&facts, &out).iter().any(|f| !had.contains(f)) {
+        for w in &mut warnings {
+            *w = w.replacen("drift: kept original", "drift: check against original", 1);
+        }
+        out = text.to_string();
+    }
+    // Most of the original coming back means the two could not be lined up, and
+    // the result would be the original again. A rewrite under a third of the
+    // length did drop things, so it gets them back.
+    let points = sentences(original);
+    let back = points
+        .iter()
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty() && out.contains(s) && !text.contains(s))
+        .count();
+    let words = |s: &str| s.split_whitespace().count();
+    let whole = words(text) * 3 >= words(original);
+    if points.len() >= 6 && back * 2 > points.len() && had.is_empty() && whole {
         for w in &mut warnings {
             *w = w.replacen("drift: kept original", "drift: check against original", 1);
         }
@@ -2902,6 +2961,20 @@ mod tests {
     }
 
     #[test]
+    fn a_deadline_or_a_closing_time_said_flat_is_kept() {
+        let original = "All tables must be laid out by 8:15 on the first day. Please note that tables may not be packed up before 17:00 on the last day. Chairs are included, but table cloths are not supplied.";
+        let rewrite = "Tables laid out by 8:15 the first day\u{2014}and tables stay out till 17:00 on the last day. Chairs are in, bring table cloths.";
+        assert_eq!(guard(original, rewrite).0, rewrite);
+        for bad in [
+            rewrite.replace("laid out by 8:15", "can be laid out by 8:15"),
+            rewrite.replace("till 17:00", "till late"),
+            rewrite.replace("bring table cloths", "table cloths too"),
+        ] {
+            assert_ne!(guard(original, &bad).0, bad);
+        }
+    }
+
+    #[test]
     fn guard_accepts_the_same_rule_in_other_words() {
         for (o, t) in [
             (
@@ -3414,6 +3487,30 @@ mod tests {
         );
     }
 
+    #[test]
+    fn guard_does_not_put_most_of_the_original_back_over_a_tight_rewrite() {
+        let original = "Reply A is the stronger of the two replies because it finds the real cause of the fault. It must be said that the pump does not stop because of a worn seal. Reply A does not change the other pumps. It should be noted that reply A also adds a check that fails before the fix. Reply B does not address the cause. Reply B must not be used as it stands. Reply A never mentions that the controller has to be restarted.";
+        let rewrite = "Go with A, it found the real fault. The seal's fine. It left other pumps alone and added a check that breaks first. B missed the cause, skip it. A forgot to say restart the controller.";
+        let (text, warnings) = guard(original, rewrite);
+        assert_eq!(text, rewrite);
+        assert!(
+            warnings.iter().any(|w| w.starts_with("drift: check")),
+            "{warnings:?}"
+        );
+        // A rewrite that really dropped most of it gets it back.
+        let original = "Do not use the goods lift. Never prop the fire door open. You must sign in at the desk. Do not feed the cats. You must lock the shed. Never leave the heater on. Thanks to everyone for helping.";
+        let (text, _) = guard(original, "Thanks to everyone for helping out.");
+        for point in [
+            "goods lift",
+            "fire door",
+            "sign in",
+            "cats",
+            "shed",
+            "heater",
+        ] {
+            assert!(text.contains(point), "{point}: {text}");
+        }
+    }
     #[test]
     fn guard_puts_back_only_the_sentence_that_was_lost() {
         let original = "The lift will be out of service on Monday 4 May while the motor is replaced. Contractors expect the work to take around six hours. Please do not use the goods lift for passengers. The stairs at both ends of the building will stay open all day.";
