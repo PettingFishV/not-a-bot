@@ -2,6 +2,24 @@
 
 Documentation history. Application changes are recorded here as well while the project is pre-1.0.
 
+## 0.7.5 — 2026-12-26
+
+### Added
+
+- The docs show how to put a better rewriting model first in `models` ([several models](rewrite/02-chains-presets-and-llm.md#several-models)). On 30 new unseen short texts Agnes 3.0 Flash scored below DeepSeek V4.1 Flash on all four detectors. Mean P(AI) of `standard` over five runs, for e5raid, SuperAnnotate, fakespot and desklib: 0.642, 0.127, 0.073, 0.324 with DeepSeek and 0.515, 0.050, 0.015, 0.196 with Agnes (source: 0.799, 0.499, 0.344, 0.718). Best of 5, picked by three detectors and judged by the fourth: 0.631, 0.111, 0.078, 0.278 and 0.492, 0.036, 0.013, 0.134. The default model has not changed.
+- Mixing the two models in one best-of landed between them (0.534, 0.095, 0.027, 0.182), and mixing them inside one chain did not beat the better model alone.
+
+### Changed
+
+- A best-of run that fails, for example on a rate limit, is tried once more on the next model in `models`. When every run fails, nothing is repeated.
+
+### Fixed
+
+- A hop that answers with the model's working notes ("The user wants me to translate ...") is refused and asked again.
+- The fix hop can always take out a number the original does not have. Before, its limit on copying the original back could refuse the repair.
+- More words lose a leftover sentence capital after a comma, a semicolon or "and" ("the valve, Place a bucket"), more sentences joined by a comma get a semicolon, and a space before a comma goes.
+- A lone "his" guessed from a name becomes "theirs", so "use his" no longer turns into "use their".
+
 ## 0.7.4 — 2026-12-25
 
 ### Added

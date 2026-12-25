@@ -65,7 +65,8 @@ pub fn parse_edits(raw: &str) -> Result<Vec<HopEdit>, String> {
 ///
 /// 1. Fact edits (applying one shrinks [`drift_count`] against `original`: lost
 ///    facts, flipped negations, changed hedges and the like)
-///    always apply and spend no budget.
+///    always apply and spend no budget. So does a short edit that takes out a
+///    number `original` does not have.
 /// 2. The rest share one budget: content-word overlap with `original` may
 ///    rise at most [`MAX_STYLE_OVERLAP_RISE`] above the text after pass 1, so
 ///    many small edits cannot together copy the original back.
@@ -120,10 +121,10 @@ pub fn apply_edits(text: &str, original: &str, edits: Vec<HopEdit>) -> (String, 
     {
         if let Ok(candidate) = replace(&current, edit) {
             let left = drift_count(original, &candidate);
-            if left < missing
-                && !adds_ai_wording(edit)
-                && added_words(edit).len() <= 2 + 2 * (missing - left)
-            {
+            let restores = left < missing && added_words(edit).len() <= 2 + 2 * (missing - left);
+            let corrects =
+                left <= missing && added_words(edit).len() <= 2 && drops_new_number(edit, original);
+            if (restores || corrects) && !adds_ai_wording(edit) {
                 missing = left;
                 current = candidate;
                 edit.kind = EditKind::Fact;
@@ -323,7 +324,6 @@ fn added_words(edit: &HopEdit) -> Vec<String> {
         .collect()
 }
 
-/// True when the edit brings in lint-list or filler vocabulary.
 /// The edit bolts on a wordy "(must move)" instead of rewording. A number in
 /// brackets, or brackets the original has, stay.
 fn adds_note(edit: &HopEdit, original: &str) -> bool {
@@ -335,6 +335,30 @@ fn adds_note(edit: &HopEdit, original: &str) -> bool {
     })
 }
 
+/// The edit takes out a number, in digits or words, that `original` lacks: a
+/// made-up "2-minute chat". Swapping it for another new number does not count.
+fn drops_new_number(edit: &HopEdit, original: &str) -> bool {
+    const WORDS: [&str; 11] = [
+        "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
+    ];
+    let numbers = |s: &str| -> Vec<String> {
+        s.split(|c: char| !c.is_alphanumeric())
+            .filter_map(|w| {
+                let w = w.to_lowercase();
+                if let Some(i) = WORDS.iter().position(|n| *n == w) {
+                    return Some((i + 2).to_string());
+                }
+                let digits: String = w.chars().take_while(char::is_ascii_digit).collect();
+                (!digits.is_empty()).then_some(digits)
+            })
+            .collect()
+    };
+    let known = numbers(original);
+    let new = |s: &str| numbers(s).iter().filter(|n| !known.contains(n)).count();
+    new(&edit.to) < new(&edit.from)
+}
+
+/// True when the edit brings in lint-list or filler vocabulary.
 fn adds_ai_wording(edit: &HopEdit) -> bool {
     added_words(edit).iter().any(|w| is_ai_word(w))
 }
@@ -656,6 +680,28 @@ mod tests {
         );
         assert!(text.ends_with("for Aroha."));
         assert!(missing_facts(WORDS, &text).is_empty());
+    }
+
+    #[test]
+    fn an_edit_that_drops_a_made_up_number_spends_no_budget() {
+        let original = format!("{WORDS} The spontaneous talks over 3 days were nice.");
+        let rewrite = format!("{COLOURS} The 2-minute talks over three days were nice.");
+        let (text, edits) = apply_edits(
+            &rewrite,
+            &original,
+            vec![
+                edit("red", "alpha"),
+                edit("orange", "bravo"),
+                edit("yellow", "charlie"),
+                edit("green", "delta"),
+                edit("2-minute", "spontaneous"),
+            ],
+        );
+        assert_eq!((edits[4].applied, edits[4].kind), (true, EditKind::Fact));
+        assert!(text.contains("The spontaneous talks over three days"));
+        let known = edit("three", "several");
+        assert!(!drops_new_number(&known, &original));
+        assert!(!drops_new_number(&edit("2-minute", "5-minute"), &original));
     }
 
     #[test]

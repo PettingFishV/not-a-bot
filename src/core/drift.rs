@@ -2427,6 +2427,34 @@ pub fn no_text_answer(original: &str, input: &str, output: &str) -> Option<&'sta
     (facts == 0 || kept * 2 < facts).then_some(*phrase)
 }
 
+/// Phrases of a model thinking aloud about the task.
+const NOTES: &[&str] = &[
+    "the user wants me to",
+    "the user is asking me to",
+    "the user asked me to",
+    "i need to translate",
+    "let me translate",
+    "let me rewrite",
+    "let me draft",
+    "facts to keep",
+    "facts i'm holding",
+    "rules to follow",
+    "first pass:",
+    "tightening for rhythm",
+];
+
+/// The phrase that marks `output` as the model's working notes, with the text
+/// somewhere inside, rather than the text alone. Such an answer carries every
+/// fact, so only the source having the phrase clears it.
+pub fn working_notes(original: &str, input: &str, output: &str) -> Option<&'static str> {
+    let flat = |t: &str| t.to_lowercase().replace('\u{2019}', "'");
+    let (r, i, o) = (flat(original), flat(input), flat(output));
+    NOTES
+        .iter()
+        .find(|p| has_phrase(&o, p) && !has_phrase(&i, p) && !has_phrase(&r, p))
+        .copied()
+}
+
 /// `phrase` in `text` as whole words: "paste the text" is not in "paste the texture".
 fn has_phrase(text: &str, phrase: &str) -> bool {
     text.match_indices(phrase).any(|(at, _)| {
@@ -2796,6 +2824,21 @@ mod tests {
         }
         let said = "The request was blocked by the proxy at 09:00.";
         assert!(no_text_answer(said, "09:00 请求被代理拦截。", said).is_none());
+    }
+
+    #[test]
+    fn working_notes_are_spotted_unless_the_source_says_the_same() {
+        let source = "Maya Patel leads Aurora from 18 March.";
+        for notes in [
+            "The user wants me to translate an announcement.\n\nFacts to keep:\n- Maya Patel",
+            "Facts I\u{2019}m holding: Maya Patel, Aurora, 18 March.",
+            "First pass: \"Maya Patel runs Aurora from 18 March.\"",
+        ] {
+            assert!(working_notes(source, source, notes).is_some(), "{notes}");
+        }
+        assert!(working_notes(source, source, "Maya Patel runs Aurora from 18 March").is_none());
+        let said = "The user wants me to call back by 18 March.";
+        assert!(working_notes(said, "", "The user wants me to call by 18 March").is_none());
     }
 
     #[test]

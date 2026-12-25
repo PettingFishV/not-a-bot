@@ -361,13 +361,13 @@ static COMMA: Lazy<Regex> = Lazy::new(|| re(r", "));
 /// A pronoun and its verb open a sentence of their own.
 static NEW_CLAUSE: Lazy<Regex> = Lazy::new(|| {
     re(
-        r"^(?:(?:I|you|we|they|it|he|she|that|there|this)(?:['\u{2019}](?:s|re|ll|ve|m|d)\b| (?:is|are|was|were|will|can|could|must|should|would|has|have|had|does|do|did|may|might|cannot|won't|can't|don't|doesn't|didn't|isn't|aren't|wasn't) )|(?:I|we|they|he|she) [a-z]+ |(?:call|email|contact|ask|message|check|please|pick|choose) |for (?:help|questions|changes),? )",
+        r"^(?:(?:I|you|we|they|it|he|she|that|there|this)(?:['\u{2019}](?:s|re|ll|ve|m|d)\b| (?:is|are|was|were|will|can|could|must|should|would|has|have|had|does|do|did|may|might|cannot|won't|can't|don't|doesn't|didn't|isn't|aren't|wasn't) )|(?:I|we|they|he|she) [a-z]+ |it [a-z]+s |(?:call|email|contact|ask|message|check|please|pick|choose) |for (?:help|questions|changes),? )",
     )
 });
 /// Something is said in the words before the comma.
 static FINITE: Lazy<Regex> = Lazy::new(|| {
     re(
-        r"(?i)\b(?:is|are|was|were|am|will|can|cannot|could|must|should|would|has|have|had|does|do|did|may|might|got|gets|get|went|goes|comes|came|starts|costs|runs|needs|takes|works|opens|closes|ends)\b|[a-z]n['\u{2019}]t\b|\b(?:I|you|we|they|it|he|she|that|there)['\u{2019}](?:s|re|ll|ve|m|d)\b",
+        r"(?i)\b(?:is|are|was|were|am|will|can|cannot|could|must|should|would|has|have|had|does|do|did|may|might|got|gets|get|went|goes|comes|came|starts|costs|runs|needs|takes|works|opens|closes|ends|beats|wins|stays|keeps|misses|makes|stopped)\b|[a-z]n['\u{2019}]t\b|\b(?:I|you|we|they|it|he|she|that|there)['\u{2019}](?:s|re|ll|ve|m|d)\b",
     )
 });
 static SUBORDINATE: Lazy<Regex> = Lazy::new(|| {
@@ -1298,6 +1298,14 @@ mod tests {
                 "27 rows got skipped for missing codes, I'll look at those today",
                 "27 rows got skipped for missing codes; I'll look at those today",
             ),
+            (
+                "Response B is the better letter, it sticks to the job",
+                "Response B is the better letter; it sticks to the job",
+            ),
+            (
+                "Response A clearly beats Response B, it traces the 4 errors",
+                "Response A clearly beats Response B; it traces the 4 errors",
+            ),
             ("Don't use the taps then, call Dana with questions", "Don't use the taps then; call Dana with questions"),
         ] {
             assert_eq!(apply(from, &[Rule::Splices], &[]).unwrap(), to);
@@ -1309,6 +1317,8 @@ mod tests {
             "When it's in, or it's late, call Dana",
             "Until then, call Dana",
             "It's late, I think",
+            "At 540 words, it runs a bit long",
+            "Most weeks in the spring, it opens early",
             "We need the tent, the pole and the pegs",
             "\"It is late, we should go,\" Dana said",
         ] {
