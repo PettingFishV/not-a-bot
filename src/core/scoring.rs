@@ -14,7 +14,7 @@ use std::time::Instant;
 
 pub const MAX_BEST_OF: u8 = 10;
 /// Scores this close are the same within run-to-run noise: length decides.
-const SCORE_CLOSE: f64 = 0.05;
+const SCORE_CLOSE: f64 = 0.01;
 
 /// Runs `strong` makes when the request sets no `bestOf`.
 pub const STRONG_BEST_OF: u8 = 5;
@@ -335,8 +335,17 @@ pub fn label(req: &RewriteRequest, settings: &Settings) -> String {
     settings.rewrite_preset()
 }
 
+/// The built-in ranking was fitted to English only.
+fn reads_english(req: &RewriteRequest) -> bool {
+    match req.source_lang.trim().to_lowercase().as_str() {
+        "" | "auto" | "detect" => crate::core::plain::looks_english(&req.text),
+        lang => lang == "english" || lang.split('-').next() == Some("en"),
+    }
+}
+
 /// Validate the scoring options, then run the request `bestOf` times per rung
-/// and return the selected run. Without a scorer this is a single `run`.
+/// and return the selected run. Without a scorer the built-in ranking chooses
+/// between the runs of an English text.
 /// With more than one run to choose from, `checker` vets the choice.
 ///
 /// The runs of a rung go `rewrite_parallel` at a time and are kept in start
@@ -368,23 +377,24 @@ where
             )));
         }
     }
-    let Some(scorer) = scorer else {
-        if strong {
-            return Err(Error::InvalidInput(
-                "preset strong keeps the lowest-scoring of several runs and needs a scorer; pass --scorer or set rewrite_scorer (e.g. benches/detector/scorer-e5raid.sh)".into(),
-            ));
-        }
-        if best_of > 1 {
-            return Err(Error::InvalidInput(
-                "bestOf above 1 needs a scorer to choose between runs; pass --scorer or set rewrite_scorer".into(),
-            ));
-        }
-        if req.target_score.is_some() {
+    let ranker;
+    let scorer = match scorer {
+        Some(scorer) => scorer,
+        None if req.target_score.is_some() => {
             return Err(Error::InvalidInput(
                 "targetScore needs a scorer; pass --scorer or set rewrite_scorer".into(),
-            ));
+            ))
         }
-        return run(req.clone()).await;
+        None if best_of == 1 => return run(req.clone()).await,
+        None if !reads_english(req) => {
+            return Err(Error::InvalidInput(
+                "several runs of a text that is not English need a scorer to choose between them; pass --scorer or set rewrite_scorer (e.g. benches/detector/scorer-mean.sh)".into(),
+            ))
+        }
+        None => {
+            ranker = crate::core::rank::BuiltIn::new(&req.text);
+            &ranker
+        }
     };
 
     let started = Instant::now();
@@ -761,7 +771,7 @@ mod tests {
             chars,
             ..cand(0, Some(score))
         };
-        assert_eq!(select(&[sized(0.50, 300), sized(0.54, 200)]), Some(1));
+        assert_eq!(select(&[sized(0.50, 300), sized(0.505, 200)]), Some(1));
         assert_eq!(select(&[sized(0.50, 300), sized(0.60, 200)]), Some(0));
         // Shorter by losing a fact never wins.
         let lossy = Candidate {
@@ -1063,30 +1073,23 @@ fi
     }
 
     #[tokio::test]
-    async fn strong_needs_a_scorer() {
+    async fn strong_without_a_scorer_ranks_english_runs_itself() {
         let calls = Calls::default();
-        let err = search(
-            &req("strong"),
-            &Settings::default(),
-            None,
-            &NoCheck,
-            runner(calls.clone(), &[]),
-        )
-        .await
-        .unwrap_err();
-        assert_eq!(err.code(), "INVALID_INPUT");
-        assert!(err.to_string().contains("needs a scorer"));
-        assert!(calls.lock().unwrap().is_empty());
-        // A configured default of strong is held to the same rule.
-        let s = Settings {
-            rewrite_preset: Some("strong".into()),
-            ..Default::default()
-        };
-        let r: RewriteRequest = serde_json::from_str(r#"{"text":"hi"}"#).unwrap();
-        let err = search(&r, &s, None, &NoCheck, runner(Calls::default(), &[]))
+        let run = runner(calls.clone(), &[]);
+        let mut r = req("strong");
+        let err = search(&r, &Settings::default(), None, &NoCheck, run)
             .await
             .unwrap_err();
-        assert_eq!(err.code(), "INVALID_INPUT");
+        assert_eq!(err.code(), "INVALID_INPUT", "\"hi\" is no clear English");
+        assert!(calls.lock().unwrap().is_empty());
+        r.source_lang = "en-NZ".into();
+        let run = runner(calls.clone(), &[]);
+        let out = search(&r, &Settings::default(), None, &NoCheck, run)
+            .await
+            .unwrap();
+        assert_eq!(calls.lock().unwrap().len(), 5);
+        assert_eq!(out.response.scorer.as_deref(), Some("built-in"));
+        assert_eq!(out.response.candidates.len(), 5);
     }
 
     #[tokio::test]

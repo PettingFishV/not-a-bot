@@ -17,11 +17,13 @@ mod lint_data;
 pub mod plain;
 pub mod preserve;
 pub mod quotes;
+mod rank;
 pub mod register;
 pub mod repair;
 mod risks;
 pub mod scoring;
 mod subjects;
+mod tidy;
 pub mod types;
 
 pub use config::{

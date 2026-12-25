@@ -6,6 +6,7 @@ result only counts if a detector that took no part in it agrees.
 
 Usage: .venv/bin/python holdout.py --batch rows.jsonl --out scored.jsonl [--model fakespot]
        echo text | .venv/bin/python holdout.py --stdin [--model hc3]   # last stdout line = p_ai
+Several names joined by commas ("e5raid,fakespot") give the mean of their scores, one model in memory at a time.
 TROPA_MODEL=<dir> loads tropa from a local copy instead of the Hugging Face id.
 Rows need a "text" field; every other field is copied through, plus "p_ai" and "detector".
 """
@@ -125,33 +126,59 @@ def scorer(name):
     return score
 
 
+def mean_scores(names, texts):
+    """Mean P(AI) of each text over the named detectors, loaded one after the other."""
+    import gc
+    rows = []
+    for name in names:
+        if name == "desklib":
+            import detect
+            rows.append(detect.score([t.strip() for t in texts]))
+            detect._cache.clear()
+        else:
+            score = scorer(name)
+            rows.append([score(t) for t in texts])
+            del score
+        gc.collect()
+    return [round(sum(ps) / len(ps), 4) for ps in zip(*rows)]
+
+
+def model_names(value):
+    names = [n.strip() for n in value.split(",") if n.strip()]
+    known = sorted([*MODELS, "desklib"])
+    bad = [n for n in names if n not in known]
+    if bad or not names:
+        raise argparse.ArgumentTypeError(f"unknown model {', '.join(bad) or value!r}; use {', '.join(known)}")
+    return names
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--model", choices=sorted(MODELS), default="fakespot")
+    ap.add_argument("--model", type=model_names, default="fakespot", metavar="NAME[,NAME...]")
     g = ap.add_mutually_exclusive_group(required=True)
     g.add_argument("--batch")
     g.add_argument("--stdin", action="store_true")
     ap.add_argument("--out")
     a = ap.parse_args()
-    score = scorer(a.model)
     if a.stdin:
         # nab names a file with every candidate; answer them all from this one model load.
         batch = os.environ.get("NOT_A_BOT_SCORER_BATCH")
         if batch:
             with open(batch, encoding="utf-8") as f:
-                ps = [score(json.loads(l)["text"]) for l in f if l.strip()]
+                ps = mean_scores(a.model, [json.loads(l)["text"] for l in f if l.strip()])
             print(f"not-a-bot-batch {len(ps)}")
             print(*ps, sep="\n")
             return
-        print(score(sys.stdin.read()))
+        print(mean_scores(a.model, [sys.stdin.buffer.read().decode("utf-8-sig")])[0])
         return
     if not a.out:
         sys.exit("--batch needs --out")
     rows = [json.loads(l) for l in open(a.batch, encoding="utf-8") if l.strip()]
+    label = ",".join(MODELS[n][0] if n in MODELS else n for n in a.model)
     with open(a.out, "w", encoding="utf-8") as f:
-        for r in rows:
-            f.write(json.dumps({**r, "p_ai": score(r["text"]), "detector": MODELS[a.model][0]}, ensure_ascii=False) + "\n")
-    print(f"scored {len(rows)} rows with {MODELS[a.model][0]}", file=sys.stderr)
+        for r, p in zip(rows, mean_scores(a.model, [r["text"] for r in rows])):
+            f.write(json.dumps({**r, "p_ai": p, "detector": label}, ensure_ascii=False) + "\n")
+    print(f"scored {len(rows)} rows with {label}", file=sys.stderr)
 
 
 if __name__ == "__main__":

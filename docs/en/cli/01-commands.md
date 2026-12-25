@@ -46,9 +46,9 @@ not-a-bot rewrite "…" --from en --chain "opencode-cli:zh,edge:en,opencode-cli:
 | `-s, --from` | `auto` | Source language |
 | `--pivot` | `auto` | Bridge language |
 | `--chain` | — | Hops `[engine:]lang`, comma-separated; a final hop back to the source is appended when missing; `<llm>:fix` repairs meaning against the original with small span edits |
-| `--preset` | config `rewrite_preset` (`standard`) | `light` (LLM out, free LLM back, fix; 3 LLM calls), `standard` (two such round trips, then fix; 5 calls), `strong` (the `standard` chain best-of-5 by a scorer with a meaning check, about 27 calls; needs `--scorer` or `rewrite_scorer`, else `INVALID_INPUT`); every preset ends with a fix hop and needs an LLM `rewrite_llm`, else `INVALID_INPUT` |
-| `--scorer` | config `rewrite_scorer` | Detector command: text on stdin, score 0-1 (higher = more AI-like) on the last stdout line. Required by `strong`; the repo ships `benches/detector/scorer-e5raid.sh` (`.cmd` on Windows) |
-| `--best-of` | 1 (5 for `strong`) | Run the chain N times (1-10) and keep the lowest-scoring run that passes the meaning check and keeps the facts; above 1 needs a scorer |
+| `--preset` | config `rewrite_preset` (`standard`) | `light` (LLM out, free LLM back, fix; 3 LLM calls), `standard` (two such round trips, then fix; 5 calls), `strong` (the `standard` chain best-of-5 by a scorer with a meaning check, about 27 calls; without a scorer a built-in ranking picks, English only); every preset ends with a fix hop and needs an LLM `rewrite_llm`, else `INVALID_INPUT` |
+| `--scorer` | config `rewrite_scorer` | Detector command: text on stdin, score 0-1 (higher = more AI-like) on the last stdout line. The repo ships `benches/detector/scorer-mean.sh` (four detectors) and `scorer-e5raid.sh` (`.cmd` on Windows) |
+| `--best-of` | 1 (5 for `strong`) | Run the chain N times (1-10) and keep the lowest-scoring run that passes the meaning check and keeps the facts; without a scorer a built-in ranking picks, English only |
 | `--plain` | config `rewrite_plain` (`default`) | [Plain-English rules](#plain) for an English result: names, `default`, `all` or `none` |
 | `--depth` | — | 1-3 machine-translation hops through zh, ja, fi (Chinese sources: en, ja, fi) |
 | `-p, --provider` | `auto` | Pin one provider for both hops |
@@ -87,7 +87,8 @@ Fixed plain-English replacements: no network, no model. The same rules run on ev
 | `dashes` | on | Em dash to comma or colon |
 | `dates` | on | "1 January" to "January 1" |
 | `numbers` | on | "three" to "3" |
-| `contractions` | on | "$90's a lot" to "$90 is a lot", "3.2'll" to "3.2 will" |
+| `contractions` | on | "$90's a lot" to "$90 is a lot", "3.2'll" to "3.2 will", "the fridge's unplugged" to "the fridge is unplugged" |
+| `splices` | on | Two sentences glued by a comma get a semicolon: "it opens at 9, call Dana" to "it opens at 9; call Dana" |
 | `words` | on | "obtain assistance" to "get help" |
 | `stops` | on | Texts of up to 150 words: no full stop at the end of a paragraph or list item |
 | `marks` | off | Curly quotes to straight ones; bold marks and separator lines out |

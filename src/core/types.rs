@@ -55,7 +55,7 @@ pub struct RewriteRequest {
     /// Machine-translation hops before returning: 1-3 (zh, ja, fi; en, ja, fi for Chinese).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub depth: Option<u8>,
-    /// Built-in chain: `light`, `standard`, `strong` (`strong` needs a scorer).
+    /// Built-in chain: `light`, `standard`, `strong` (best of 5).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub preset: Option<String>,
     /// Provider for hops without an engine.
@@ -77,7 +77,8 @@ pub struct RewriteRequest {
     /// args without a shell. Overrides the configured `rewrite_scorer`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub scorer: Option<String>,
-    /// Independent runs of the planned chain (1-10); above 1 needs a scorer.
+    /// Independent runs of the planned chain (1-10); without a
+    /// scorer a built-in ranking chooses between runs of an English text.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub best_of: Option<u8>,
     /// Climb the preset ladder until the selected score is at or below this

@@ -45,13 +45,13 @@ not-a-bot rewrite "<text>" --from en --chain "opencode-cli:zh,google:ja,edge:en"
 
 中文原文的出去语言是 en。`light` 是成本最低的预设，`standard` 是默认预设。
 
-`strong` 必须配打分器（`--scorer` 或配置项 `rewrite_scorer`）。没有打分器时，不论是请求里指定还是 `rewrite_preset` 设成了 `strong`，都会在运行任何一跳之前返回 `INVALID_INPUT`。请求没有设置 `bestOf` 时 `strong` 用 5；显式的 `--best-of` 会覆盖它。挑选规则同[多次取优](#检测器打分多次取优与目标分)：先看没有严重语义错误的，再看没丢事实的，最后看分数最低的。仓库附带了配套打分器：
+`strong` 最好配打分器（`--scorer` 或配置项 `rewrite_scorer`）。没有打分器时，英文文本由内置排序挑选，其他语言会在运行任何一跳之前返回 `INVALID_INPUT`。请求没有设置 `bestOf` 时 `strong` 用 5；显式的 `--best-of` 会覆盖它。挑选规则同[多次取优](#检测器打分多次取优与目标分)：先看没有严重语义错误的，再看没丢事实的，最后看分数最低的。仓库附带了配套打分器：
 
 ```bash
 not-a-bot rewrite --from en --preset strong --scorer benches/detector/scorer-e5raid.sh < draft.md
 ```
 
-`benches/detector/scorer-e5raid.sh` 和 `scorer-e5raid.cmd` 从 stdin 读文本，通过 `benches/detector/holdout.py --model e5raid --stdin`，用 e5-small RAID 检测器 `MayZhou/e5-small-lora-ai-generated-detector` 打分，与 desklib 的 `scorer.sh` 共用同一个 venv。想要分数最低，给它[两个模型](#多个模型)。
+`benches/detector/scorer-e5raid.sh` 和 `scorer-e5raid.cmd` 从 stdin 读文本，通过 `benches/detector/holdout.py --model e5raid --stdin`，用 e5-small RAID 检测器 `MayZhou/e5-small-lora-ai-generated-detector` 打分，与 desklib 的 `scorer.sh` 共用同一个 venv。`scorer-mean.sh` 和 `scorer-mean.cmd` 取几个检测器的平均分，默认是 e5raid、SuperAnnotate、fakespot 和 desklib，用 `NAB_DETECTORS="e5raid,fakespot"` 可以换。只用一个检测器挑出的结果，在它自己那里分数最好看，换别的检测器未必，所以内存够就用平均分。想要分数最低，给它[两个模型](#多个模型)。
 
 每个预设都以一跳 LLM 最小语义修复（`<llm>:fix`）收尾。它能看到原文，只返回小的 JSON 片段编辑，恢复前面各跳丢失或改变的含义：缺失或被改动的名字、数字、日期、金额、ID 和代码片段；被翻转的否定；被改动的限定词或确定程度；被改动的行为主体、原因或顺序；被丢掉或凭空添加的论断。它会对照原文逐段检查有没有丢掉的论断。它还会收到事实检查列出的缺失 token。事实类编辑一律应用，其他编辑共用一份回填额度。它不会恢复被有意删掉的感受、承诺或客套句，也不会把措辞或结构往原文方向改回去。跳与跳之间也可以插入修复，例如 `--chain "google:zh,opencode-cli:fix,opencode-cli:en,opencode-cli:fix"`。
 
@@ -78,14 +78,14 @@ not-a-bot rewrite --from en --preset strong --scorer benches/detector/scorer-e5r
 ```toml
 rewrite_preset = "standard"  # light, standard, strong；默认：standard
 rewrite_llm = "claude-cli"   # 默认：opencode-cli
-rewrite_scorer = "benches/detector/scorer-e5raid.sh"  # strong 必须配置
+rewrite_scorer = "benches/detector/scorer-mean.sh"  # 给 strong 挑选最好的一次
 ```
 
 环境变量：`NOT_A_BOT_REWRITE_PRESET`、`NOT_A_BOT_REWRITE_LLM`。
 
 ### 短而直白
 
-译回原语言的跳要求大幅压短、用日常大白话：问候、铺垫、收尾、重复和读者推得出的内容都删；数字、人名、日期、金额、截止时间、条件、限制、否定和必做动作都留。修复跳知道文本是有意压短的，只补回读者推不出的内容。多次取优时，得分相差 0.05 以内算打平，取更短的。英文结果最后再过一遍 [`plain` 规则](../cli/01-commands.md#plain)。
+译回原语言的跳要求大幅压短、用日常大白话：问候、铺垫、收尾、重复和读者推得出的内容都删；数字、人名、日期、金额、截止时间、条件、限制、否定和必做动作都留。修复跳知道文本是有意压短的，只补回读者推不出的内容。多次取优时，得分相差 0.01 以内算打平，取更短的。英文结果最后再过一遍 [`plain` 规则](../cli/01-commands.md#plain)。
 
 ## LLM Provider 与额度
 
@@ -202,7 +202,8 @@ not-a-bot rewrite "<text>" --from en --target-score 0.4 --scorer "python score.p
 - 多次运行时，命令还会收到环境变量 `NOT_A_BOT_SCORER_BATCH`：一个 JSON Lines 文件的路径（每行 `{"text": ...}`），用完即删。读它的打分器先输出 `not-a-bot-batch <数量>`，再每行一个分数，全程只加载一次模型；仓库自带的打分器都支持。不认识它的打分器照旧给 stdin 里的第一篇打分，其余各篇再逐次调用。
 - `--best-of` 的多次运行同时跑 `rewrite_parallel` 个（配置项，默认 5，每个占一个 CLI 进程）。挑选按运行编号，与谁先跑完无关。
 - 打分器失败、超时，或输出的不是 [0, 1] 内的数字时，加一条 `scorer: run <n> (<preset>) unscored: <reason>` 警告，这次运行记为未打分。所有运行都没有分数时，结果与不配打分器相同。
-- `--best-of N`（1-10，默认 1；`strong` 预设默认 5）把规划好的链独立跑 N 次。挑选顺序：先看通过[语义检查](#语义检查)的，再看没有丢事实的（都丢了就看丢得最少的），最后看分数最低的，未打分的排在已打分的后面。N 大于 1 时必须配打分器，否则返回 `INVALID_INPUT`；`strong` 始终需要打分器。
+- `--best-of N`（1-10，默认 1；`strong` 预设默认 5）把规划好的链独立跑 N 次。挑选顺序：先看通过[语义检查](#语义检查)的，再看没有丢事实的（都丢了就看丢得最少的），最后看分数最低的，未打分的排在已打分的后面。多次运行轮流用[多个模型](#多个模型)，可挑的余地更大。
+- 没有打分器时，英文文本由内置排序在多次运行之间挑选，`scorer` 为 `"built-in"`。它数的是照抄原文的词句、句号、括号和几类常用词。这个数字只能给同一篇文本的几次运行排名，不是概率。其他语言跑多次必须配打分器，否则返回 `INVALID_INPUT`。
 - `--target-score X`（0-1，需要打分器）：先跑请求的链（带上 `--best-of`），再依次跑 `rewrite_ladder`（默认 `["light", "standard"]`）里还没试过的预设。只要目前最好的运行分数不高于 X 就停下；全部试完仍未达到，就返回总体最好的运行，并加一条 `target score not met` 警告。
 
 响应新增 `score`（选中运行的分数，没有可用打分器时为 `null`）、`scorer`（程序名，不含参数），运行多于一次时还有 `candidates`：每次运行一条 `{presetOrChain, score, missingFacts, rejected}`，其中 `missingFacts` 是个数，`rejected` 见下文。只返回选中运行的文本和各跳。

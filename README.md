@@ -87,8 +87,8 @@ nab rewrite --from en --preserve @code < draft.md
 # Cheapest rewrite: one round trip (3 LLM calls)
 nab rewrite --from en --preset light < draft.md
 
-# Lowest detector score: best of 5 standard runs, picked by a scorer (needs one)
-nab rewrite --from en --preset strong --scorer benches/detector/scorer-e5raid.sh < draft.md
+# Lowest detector score: best of 5 runs, picked by a detector, or by a built-in ranking when you pass none
+nab rewrite --from en --preset strong --scorer benches/detector/scorer-mean.sh < draft.md
 
 # Check a rewrite against its source; exit 1 on a tell, a lost fact or an altered quote
 nab lint rewrite.md --source draft.md --strict
@@ -267,7 +267,7 @@ For agents, every command takes `--format json`, and every failure carries `code
 ```toml
 rewrite_preset = "standard"     # light, standard, strong
 rewrite_llm = "opencode-cli"    # or "claude-cli"
-# rewrite_scorer = "benches/detector/scorer-e5raid.sh"   # required by the strong preset
+# rewrite_scorer = "benches/detector/scorer-mean.sh"   # picks the best run for strong
 
 # [provider.opencode-cli]
 # models = ["opencode-go/deepseek-v4.1-flash", "<provider/another-model>"]   # the runs of strong take turns

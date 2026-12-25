@@ -40,7 +40,7 @@ nab rewrite "<text>" --from en --preset standard --scorer benches/detector/score
 
 `detect.py --batch in.jsonl [--out out.jsonl]` scores many rows (a `text` field; adds `p_ai`) in one model load.
 
-`scorer-e5raid.sh` and `scorer-e5raid.cmd` do the same with `holdout.py --model e5raid`, the e5-small RAID detector (`MayZhou/e5-small-lora-ai-generated-detector`, MIT, about 130 MB, same venv). It is the selector `--preset strong` was tuned with, which leaves desklib as a held-out check on the result. `holdout.py --batch` scores rows with one of its other detectors (`fakespot`, `superannotate`, `radar`, `hc3`) for the same purpose. `superannotate` is `SuperAnnotate/ai-detector` (about 1.4 GB; its SAIPL licence limits use, read it on the model page first).
+`scorer-e5raid.sh` and `scorer-e5raid.cmd` do the same with `holdout.py --model e5raid`, the e5-small RAID detector (`MayZhou/e5-small-lora-ai-generated-detector`, MIT, about 130 MB, same venv). `scorer-mean.sh` and `scorer-mean.cmd` average several detectors in one go (`holdout.py --model e5raid,superannotate,fakespot,desklib`, or your own list in `NAB_DETECTORS`); models load one after another. Use it for `--preset strong` when you can: a run picked by one detector flatters that detector. `holdout.py --batch` scores rows with one of its other detectors (`fakespot`, `superannotate`, `radar`, `hc3`) for the same purpose. `superannotate` is `SuperAnnotate/ai-detector` (about 1.4 GB; its SAIPL licence limits use, read it on the model page first).
 
 ```sh
 nab rewrite --from en --preset strong --scorer benches/detector/scorer-e5raid.sh < draft.md

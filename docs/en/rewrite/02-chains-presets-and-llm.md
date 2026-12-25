@@ -53,9 +53,9 @@ machine translation.
 For a Chinese source the outward language is en. `light` is the cheapest
 preset. `standard` is the default.
 
-`strong` requires a scorer (`--scorer` or config `rewrite_scorer`). Without one
-it fails with `INVALID_INPUT` before running anything, whether it is named on
-the request or set as `rewrite_preset`. When the request sets no `bestOf`, `strong`
+`strong` works best with a scorer (`--scorer` or config `rewrite_scorer`).
+Without one a built-in ranking picks for English text, and any other language
+fails with `INVALID_INPUT` before running anything. When the request sets no `bestOf`, `strong`
 uses 5; an explicit `--best-of` overrides it. Selection works as in
 [best of N](#detector-score-best-of-n-and-target-score): no serious meaning error
 first, then no missing facts, then the lowest score. The repo ships a scorer for it:
@@ -68,7 +68,11 @@ not-a-bot rewrite --from en --preset strong --scorer benches/detector/scorer-e5r
 stdin and score it with the e5-small RAID detector
 `MayZhou/e5-small-lora-ai-generated-detector`, through
 `benches/detector/holdout.py --model e5raid --stdin`, in the same venv as the
-desklib `scorer.sh`. For the lowest scores give it [two models](#several-models).
+desklib `scorer.sh`. `scorer-mean.sh` and `scorer-mean.cmd` average several
+detectors, by default e5raid, SuperAnnotate, fakespot and desklib;
+`NAB_DETECTORS="e5raid,fakespot"` picks others. A run picked by one detector
+looks best to that detector and not always to the rest, so the average is the
+better choice when you have the memory for it. For the lowest scores give it [two models](#several-models).
 
 Every preset ends with an LLM minimal meaning-repair hop (`<llm>:fix`). It sees
 the original and returns small JSON span edits that restore meaning lost or
@@ -134,7 +138,7 @@ Set the default in `config.toml`:
 ```toml
 rewrite_preset = "standard"  # light, standard, strong; default: standard
 rewrite_llm = "claude-cli"   # default: opencode-cli
-rewrite_scorer = "benches/detector/scorer-e5raid.sh"  # required by strong
+rewrite_scorer = "benches/detector/scorer-mean.sh"  # picks the best run for strong
 ```
 
 Environment: `NOT_A_BOT_REWRITE_PRESET`, `NOT_A_BOT_REWRITE_LLM`.
@@ -146,7 +150,7 @@ everyday words: greetings, run-ups, closers, repeats and anything the reader can
 work out go; every number, name, date, amount, deadline, condition, limit,
 negation and required action stays. The repair hop knows the text was cut on
 purpose and restores only what the reader could not work out. Runs whose scores
-are within 0.05 of each other count as a tie, and the shorter one wins. English
+are within 0.01 of each other count as a tie, and the shorter one wins. English
 results then go through the [`plain` rules](../cli/01-commands.md#plain).
 
 ## LLM providers and quota
@@ -303,7 +307,8 @@ not-a-bot rewrite "<text>" --from en --target-score 0.4 --scorer "python score.p
 - For several runs the command also gets `NOT_A_BOT_SCORER_BATCH`, the path of a JSON Lines file (`{"text": ...}` per line) that is deleted afterwards. A scorer that reads it prints `not-a-bot-batch <count>` and one score per line, all from one model load; the bundled scorers do. A scorer that ignores it scores the first text from stdin and is called again for each of the others.
 - The runs of `--best-of` go `rewrite_parallel` at a time (config, default 5; each holds one CLI process). Selection is by run number, so finishing order does not matter.
 - A scorer that fails, times out or prints something other than a number in [0, 1] adds a `scorer: run <n> (<preset>) unscored: <reason>` warning, and that run is unscored. When no run gets a score, the result is the same as without a scorer.
-- `--best-of N` (1-10, default 1; default 5 for the `strong` preset) runs the planned chain N times. Selection: runs that pass the [meaning check](#meaning-check) first, then no missing facts (else the fewest), then the lowest score, with unscored runs after scored ones. Above 1 it needs a scorer and fails with `INVALID_INPUT` otherwise; `strong` always needs one.
+- `--best-of N` (1-10, default 1; default 5 for the `strong` preset) runs the planned chain N times. Selection: runs that pass the [meaning check](#meaning-check) first, then no missing facts (else the fewest), then the lowest score, with unscored runs after scored ones. The runs take the [models](#several-models) in turn, so there is more to choose from.
+- Without a scorer a built-in ranking picks between the runs of an English text, and `scorer` is `"built-in"`. It counts wording copied from the source, full stops, brackets and a few word groups. Its number only ranks runs of the same text; it is no probability. For other languages several runs need a scorer, else `INVALID_INPUT`.
 - `--target-score X` (0-1, needs a scorer) tries the requested chain first, with `--best-of`, then each preset of `rewrite_ladder` (default `["light", "standard"]`) not yet tried. It stops at the first rung where the best run so far scores at or below X; otherwise it returns the best run overall with a `target score not met` warning.
 
 The response adds `score` (the selected run's score, `null` without a usable

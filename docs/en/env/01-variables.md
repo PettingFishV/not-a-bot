@@ -22,7 +22,7 @@ Cache and cooldown files live under `<home>/cache/`. Setting `NOT_A_BOT_HOME` is
 | `NOT_A_BOT_CHAIN` | Replaces the built-in chain. Providers not listed are appended afterwards by priority. | `edge,google,deepl` |
 | `NOT_A_BOT_TIMEOUT_MS` | Default per-attempt budget. `timeoutMs` in a request overrides it. | `8000` |
 | `NOT_A_BOT_REWRITE_PIVOT` | Default `rewrite` pivot when the request says `auto`. `--pivot` wins. | `ja` |
-| `NOT_A_BOT_REWRITE_PRESET` | Default `rewrite` preset (`light`, `standard` or `strong`; `strong` also needs a scorer) when the request names no chain, preset, depth or pivot. | `standard` |
+| `NOT_A_BOT_REWRITE_PRESET` | Default `rewrite` preset (`light`, `standard` or `strong`) when the request names no chain, preset, depth or pivot. | `standard` |
 | `NOT_A_BOT_REWRITE_LLM` | Engine behind the LLM hops of the `light`, `standard` and `strong` presets. | `claude-cli` |
 | `NOT_A_BOT_LOG` | stderr log level | `debug` |
 
