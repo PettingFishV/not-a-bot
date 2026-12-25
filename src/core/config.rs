@@ -72,14 +72,16 @@ pub struct Settings {
 pub struct ProviderSettings {
     pub base_url: Option<String>,
     pub model: Option<String>,
-    /// CLI-backed providers: models that best-of runs take in turn; everything
-    /// else uses the first. Overrides `model`.
+    /// CLI-backed providers, best first: a call that fails goes to the next one,
+    /// and best-of runs take them in turn. Overrides `model`.
     pub models: Vec<String>,
     pub region: Option<String>,
     pub instance: Option<String>,
     pub tier: Option<String>,
     /// Executable path for CLI-backed providers (`claude-cli`, `opencode-cli`).
     pub bin: Option<String>,
+    /// `opencode-cli`: OpenCode agent to run as (`opencode run --agent`).
+    pub agent: Option<String>,
 }
 
 impl Settings {
@@ -257,7 +259,8 @@ pub const CONFIG_TEMPLATE: &str = r#"# not-a-bot config
 
 # [provider.opencode-cli]
 # model = "opencode-go/deepseek-v4.1-flash"
-# models = ["opencode-go/deepseek-v4.1-flash", "<provider/another-model>"]   # best-of runs take turns
+# models = ["opencode-go/deepseek-v4.1-flash", "<provider/another-model>"]   # best first: a failed call goes to the next one, best-of runs take turns
+# agent = "plain-text"   # an agent of your opencode.json; one without tools costs far fewer tokens
 
 # [provider.openai]   # or anthropic, deepseek
 # base_url = "https://api.openai.com/v1"
