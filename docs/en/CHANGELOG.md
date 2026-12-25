@@ -2,6 +2,21 @@
 
 Documentation history. Application changes are recorded here as well while the project is pre-1.0.
 
+## 0.7.3 — 2026-12-25
+
+### Changed
+
+- English results of up to 150 words lose the full stop at the end of a paragraph or list item, the way people type short messages. It is a `plain` rule, `stops`, on by default; pick the rules without it to keep the stops.
+- The LLM hop back to the source language aims for half as many sentences and puts more into each.
+
+### Fixed
+
+- In a text that compares labelled things ("Response A", "Option B"), a sentence that lost its subject gets it back, so a point about A no longer reads as one about B.
+- The `fix` hop is shown original sentences that left little trace in the rewrite. A change such as "raises the limit" that is said nowhere goes to one repair, and is reported as `drift: check: "raises the limit" is said nowhere` when it stays missing.
+- The drift guard no longer pastes most of the original over a tight rewrite. It takes "stands up by 9:30", "stay up till 16:00" and "bring cords" as the deadline, the closing time and the "not supplied" they state.
+- "Contact", "Avoid", "Verify" and other orders that open a sentence no longer count as missing names.
+- A repair edit that opens with a full stop or comma no longer leaves a space or a second comma in front of it.
+
 ## 0.7.2 — 2026-12-25
 
 ### Fixed

@@ -21,6 +21,7 @@ pub mod register;
 pub mod repair;
 mod risks;
 pub mod scoring;
+mod subjects;
 pub mod types;
 
 pub use config::{

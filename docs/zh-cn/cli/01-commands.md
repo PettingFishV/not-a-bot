@@ -80,6 +80,7 @@ nab plain --rules default,plus < draft.md
 | `numbers` | 开 | "three" 换成 "3" |
 | `contractions` | 开 | "$90's a lot" 换成 "$90 is a lot"，"3.2'll" 换成 "3.2 will" |
 | `words` | 开 | "obtain assistance" 换成 "get help" |
+| `stops` | 开 | 150 词以内的文本：段落和列表项末尾不加句号 |
 | `marks` | 关 | 弯引号换成直引号，去掉加粗标记和分隔线 |
 | `repeats` | 关 | 删掉与前文逐字相同的行 |
 | `count` | 关 | "Run 1, Run 2 and Run 3" 换成 "3 Run" |

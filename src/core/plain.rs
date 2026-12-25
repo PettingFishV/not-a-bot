@@ -34,6 +34,8 @@ pub enum Rule {
     Words,
     /// "and" to "+".
     Plus,
+    /// No full stop at the end of a paragraph or list item in a short text.
+    Stops,
 }
 
 /// Every rule, in the order they run.
@@ -49,6 +51,7 @@ pub const ALL: &[Rule] = &[
     Rule::Contractions,
     Rule::Words,
     Rule::Plus,
+    Rule::Stops,
 ];
 
 /// Rules used when nothing is configured.
@@ -59,6 +62,7 @@ pub const DEFAULT: &[Rule] = &[
     Rule::Numbers,
     Rule::Contractions,
     Rule::Words,
+    Rule::Stops,
 ];
 
 impl Rule {
@@ -75,6 +79,7 @@ impl Rule {
             Rule::Contractions => "contractions",
             Rule::Words => "words",
             Rule::Plus => "plus",
+            Rule::Stops => "stops",
         }
     }
 }
@@ -125,6 +130,7 @@ pub fn apply(text: &str, rules: &[Rule], preserve: &[String]) -> Result<String> 
             Rule::Contractions => contractions(&out, &fixed),
             Rule::Words => words(&out, &fixed),
             Rule::Plus => plus(&out, &fixed),
+            Rule::Stops => stops(&out, &fixed),
         };
     }
     Ok(out)
@@ -1108,6 +1114,44 @@ fn count(text: &str, fixed: &[Range<usize>]) -> String {
     })
 }
 
+// ---- full stops
+
+/// Longest text, in words, that loses its closing stops; longer ones read as prose.
+const CHAT_WORDS: usize = 150;
+
+static ITEM_LINE: Lazy<Regex> = Lazy::new(|| re(r"^\s*(?:[-*+]|\d+[.)])\s"));
+/// "5 p.m.", "e.g.", "...": the stop belongs to the word.
+static DOTTED: Lazy<Regex> = Lazy::new(|| re(r"(?:\b[A-Za-z]\.[A-Za-z]|\.)\.$"));
+
+fn stops(text: &str, fixed: &[Range<usize>]) -> String {
+    if text.split_whitespace().count() > CHAT_WORDS {
+        return text.to_string();
+    }
+    let free = |at: usize| !fixed.iter().any(|r| r.start <= at && at < r.end);
+    let lines: Vec<&str> = text.split_inclusive('\n').collect();
+    let mut out = String::with_capacity(text.len());
+    let mut at = 0;
+    for (k, line) in lines.iter().enumerate() {
+        let start = at;
+        at += line.len();
+        let body = line.trim_end();
+        let next = lines.get(k + 1).map_or("", |n| n.trim());
+        let ends = next.is_empty() || ITEM_LINE.is_match(line);
+        // A line that starts fixed is code, a heading or a quote throughout.
+        if ends
+            && body.ends_with('.')
+            && !DOTTED.is_match(body)
+            && free(start)
+            && free(start + body.len() - 1)
+        {
+            out.push_str(&body[..body.len() - 1]);
+            out.push_str(&line[body.len()..]);
+        } else {
+            out.push_str(line);
+        }
+    }
+    out
+}
 /// Share of English function words, for text whose language was not named.
 pub fn looks_english(text: &str) -> bool {
     let words: Vec<String> = text.split_whitespace().map(bare).collect();
@@ -1365,6 +1409,40 @@ mod tests {
         );
     }
 
+    #[test]
+    fn the_stop_that_ends_a_paragraph_or_an_item_goes() {
+        turns(
+            Rule::Stops,
+            &[
+                (
+                    "Gate 7.4 is shut. Call Dr. Reid first.\n\nThanks for waiting.\n",
+                    "Gate 7.4 is shut. Call Dr. Reid first\n\nThanks for waiting\n",
+                ),
+                (
+                    "Steps:\n- Stop it. Then wait.\n- Start it.",
+                    "Steps:\n- Stop it. Then wait\n- Start it",
+                ),
+                (
+                    "The gate is shut.\nUse the west door.",
+                    "The gate is shut.\nUse the west door",
+                ),
+            ],
+        );
+        same(
+            Rule::Stops,
+            &[
+                "Back at 5 p.m.",
+                "Well...",
+                "Can you come?",
+                "She said \"It is shut. Go home.\"",
+                "> Quoted. Line.",
+                "| a. | b. |",
+                "```\nOne. Two.\n```",
+            ],
+        );
+        let long = "The gate is shut today. ".repeat(31);
+        assert_eq!(run(Rule::Stops, long.trim()), long.trim());
+    }
     #[test]
     fn and_becomes_plus_between_ordinary_words() {
         turns(

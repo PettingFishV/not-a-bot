@@ -242,7 +242,16 @@ fn replace_once(current: &str, edit: &HopEdit, sources: &[&str]) -> String {
         Some(c) if doubled(c) && !edit.to.ends_with("..") => &edit.to[..edit.to.len() - 1],
         _ => edit.to.as_str(),
     };
+    // "and check" to ". Verify" takes the space and comma in front with it.
+    let gap = match current.find(edit.from.as_str()) {
+        Some(at) if to.starts_with([',', ';', ':', '.', '!', '?']) => {
+            let before = &current[..at];
+            &before[before.trim_end_matches([' ', ',']).len()..]
+        }
+        _ => "",
+    };
     let edit = &HopEdit {
+        from: format!("{gap}{}", edit.from),
         to: to.to_string(),
         ..edit.clone()
     };
@@ -423,6 +432,18 @@ mod tests {
         assert!(edits.iter().all(|e| e.applied && e.reason.is_none()));
     }
 
+    #[test]
+    fn an_edit_that_opens_with_a_mark_leaves_no_space_before_it() {
+        let edit = edit("and check", ". Verify");
+        assert_eq!(
+            replace_once("Log in and check the settings.", &edit, &[]),
+            "Log in. Verify the settings."
+        );
+        assert_eq!(
+            replace_once("Log in, and check the settings.", &edit, &[]),
+            "Log in. Verify the settings."
+        );
+    }
     #[test]
     fn duplicate_or_missing_matches_are_skipped() {
         let (text, edits) = apply_edits(

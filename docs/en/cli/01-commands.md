@@ -89,6 +89,7 @@ Fixed plain-English replacements: no network, no model. The same rules run on ev
 | `numbers` | on | "three" to "3" |
 | `contractions` | on | "$90's a lot" to "$90 is a lot", "3.2'll" to "3.2 will" |
 | `words` | on | "obtain assistance" to "get help" |
+| `stops` | on | Texts of up to 150 words: no full stop at the end of a paragraph or list item |
 | `marks` | off | Curly quotes to straight ones; bold marks and separator lines out |
 | `repeats` | off | Drops a line that repeats an earlier one word for word |
 | `count` | off | "Run 1, Run 2 and Run 3" to "3 Run" |

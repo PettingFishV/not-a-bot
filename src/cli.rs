@@ -183,7 +183,7 @@ pub enum Command {
 
         /// Plain-English rules for an English result: marks, repeats, cliches,
         /// dashes, dates, count, numbers, commas,
-        /// contractions, words, plus; or all, default, none.
+        /// contractions, words, stops, plus; or all, default, none.
         #[arg(long, value_delimiter = ',')]
         plain: Option<Vec<String>>,
 
@@ -277,7 +277,7 @@ pub enum Command {
         text: Option<String>,
 
         /// marks, repeats, cliches, dashes, dates, count, numbers, commas,
-        /// contractions, words, plus; or all, default.
+        /// contractions, words, stops, plus; or all, default.
         #[arg(long, value_delimiter = ',', default_value = "default")]
         rules: Vec<String>,
 
