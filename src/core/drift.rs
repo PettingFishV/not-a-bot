@@ -1458,6 +1458,7 @@ fn after_abbreviation(before: &str, rest: &str) -> bool {
     let next = next.chars().next();
     match word {
         "Mr" | "Mrs" | "Ms" | "Dr" | "Prof" => next.is_some(),
+        "ext" | "Ext" => next.is_some_and(|c| c.is_ascii_digit()),
         "Co" | "Inc" | "Ltd" | "Corp" | "vs" | "approx" | "a.m" | "p.m" | "e.g" | "i.e" | "etc" => {
             next.is_some_and(char::is_lowercase)
         }
@@ -3218,6 +3219,12 @@ mod tests {
             lost_facts(o, "Kids under 9 ride free. Someone checks tickets."),
             ["Ingrid"]
         );
+    }
+
+    #[test]
+    fn an_extension_number_stays_in_its_sentence() {
+        let text = "Past that, ask the front desk or ext. 4417. It opens at 8.";
+        assert_eq!(sentences(text).len(), 2);
     }
 
     #[test]

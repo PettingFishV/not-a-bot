@@ -18,6 +18,8 @@ Documentation history. Application changes are recorded here as well while the p
 - "after 3 pm" shortened to "after 3" gets its "pm" back.
 - The fix hop can repair a number that also sits inside a longer one ("from 9 to 4" beside "14 lanes"). Before, the repair was skipped as ambiguous.
 - The fix hop can swap a phrase with a made-up number ("a two-minute chat") for up to six words of the original. Before, more than two words could be refused as copying the original back.
+- One malformed edit in the fix hop's answer no longer throws away the others.
+- "ext. 4417" is no longer read as two sentences, which could leave a stray number behind.
 - The drift guard no longer repeats two kinds of duty the rewrite already has: "but bring your own shoes" for "you will need to bring", and "paddle with an adult" for "must share a kayak with an adult". It also leaves out a lead-in such as "Please keep in mind a few policy details".
 - The fix hop is told to keep a number's unit and starting point ("8 hours from issue") and to take out a judgement the original does not give ("it actually works").
 

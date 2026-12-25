@@ -32,17 +32,39 @@ struct RawEdit {
     kind: String,
 }
 
-/// Edits from model output: tolerates a code fence or prose around the
-/// outermost `[...]`. `Err` carries the reason the output is unusable.
-pub fn parse_edits(raw: &str) -> Result<Vec<HopEdit>, String> {
-    let (Some(start), Some(end)) = (raw.find('['), raw.rfind(']')) else {
-        return Err("no JSON array in output".into());
-    };
-    if end < start {
-        return Err("no JSON array in output".into());
+/// The edit objects in `raw` that parse on their own, the first one per `from`.
+fn readable_edits(raw: &str) -> Vec<RawEdit> {
+    let mut found: Vec<RawEdit> = Vec::new();
+    let mut next = 0;
+    for (at, _) in raw.match_indices('{') {
+        if at < next {
+            continue;
+        }
+        let mut stream = serde_json::Deserializer::from_str(&raw[at..]).into_iter::<RawEdit>();
+        if let Some(Ok(edit)) = stream.next() {
+            next = at + stream.byte_offset();
+            if found.iter().all(|f| f.from != edit.from) {
+                found.push(edit);
+            }
+        }
     }
-    let edits: Vec<RawEdit> =
-        serde_json::from_str(&raw[start..=end]).map_err(|e| format!("bad edit JSON: {e}"))?;
+    found
+}
+
+/// Edits from model output: tolerates a code fence or prose around the
+/// outermost `[...]`, and takes the edits that parse when the array as a whole
+/// does not. `Err` carries the reason the output is unusable.
+pub fn parse_edits(raw: &str) -> Result<Vec<HopEdit>, String> {
+    let whole: Result<Vec<RawEdit>, String> = match (raw.find('['), raw.rfind(']')) {
+        (Some(start), Some(end)) if start < end => {
+            serde_json::from_str(&raw[start..=end]).map_err(|e| format!("bad edit JSON: {e}"))
+        }
+        _ => Err("no JSON array in output".into()),
+    };
+    let edits = whole.or_else(|e| match readable_edits(raw) {
+        found if found.is_empty() => Err(e),
+        found => Ok(found),
+    })?;
     Ok(edits
         .into_iter()
         .map(|e| HopEdit {
@@ -952,6 +974,21 @@ mod tests {
         assert!(edits[0].applied, "{:?}", edits[0].reason);
         assert_eq!(edits[0].kind, EditKind::Fact);
         assert!(text.starts_with("Do not push the change before the window"));
+    }
+
+    #[test]
+    fn one_broken_edit_does_not_cost_the_others() {
+        let from = |raw: &str| -> Vec<String> {
+            parse_edits(raw)
+                .unwrap()
+                .into_iter()
+                .map(|e| e.from)
+                .collect()
+        };
+        let broken = r#"[{"from": "9 to 4", "to": "9 to 4 minutes"}, {"from": "a", "to" "b"}, {"from": "c", "to": "d"}]"#;
+        assert_eq!(from(broken), ["9 to 4", "c"]);
+        let twice = "[{\"from\": \"a\", \"to\": \"b\"}]\n[{\"from\": \"a\", \"to\": \"b\"}, {\"from\": \"c\", \"to\": \"d\"}]";
+        assert_eq!(from(twice), ["a", "c"]);
     }
 
     #[test]
