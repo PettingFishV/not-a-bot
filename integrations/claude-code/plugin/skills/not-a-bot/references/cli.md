@@ -1,6 +1,6 @@
 # CLI reference for the not-a-bot skill
 
-`nab` is the short name of `not-a-bot`; both behave the same. Every answer is JSON with a `text` field and a typed error unless `--format text` is given. Confirm the binary once with `nab --version` (missing: `npm install -g not-a-bot-cli`, or `cargo install --git https://github.com/w21180239/not-a-bot`).
+`nab` is the short name of `not-a-bot`; both behave the same. Every answer is JSON with a `text` field and a typed error unless `--format text` is given. Confirm the binary once with `nab --version` (missing: `npm install -g not-a-bot-cli`, or `cargo install --git https://github.com/PettingFishV/not-a-bot`).
 
 ## Operations
 
@@ -109,7 +109,7 @@ Every failure carries `code`, `retryable`, `retryAfterSecs`, `suggestedAction`. 
 | "The text now passes AI detectors" | A score is one detector's measurement of one text. Report it per detector, say the text reads more like a person wrote it, and stop there. Rewrites of AI drafts scored 100% AI on GPTZero. |
 | "Lint is clean, so the facts are fine" | Lint sees tokens, not meaning. Audit each fact by hand first. |
 
-Full CLI, provider and error documentation: https://github.com/w21180239/not-a-bot
+Full CLI, provider and error documentation: https://github.com/PettingFishV/not-a-bot
 
 ## Readability (Hemingway Editor)
 

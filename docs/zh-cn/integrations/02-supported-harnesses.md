@@ -66,7 +66,7 @@ harness 指承载 Agent 的宿主：终端里的编码 Agent、编辑器助手�
 | --- | --- | --- | --- |
 | Claude Code | Skill | `.claude/skills/not-a-bot/SKILL.md` | `mkdir -p .claude/skills/not-a-bot && cp -r integrations/skill/not-a-bot/. .claude/skills/not-a-bot/` |
 | Claude Code | Skill（个人级） | `~/.claude/skills/not-a-bot/SKILL.md` | 同上，放到 `$HOME` 下 |
-| Claude Code | 插件 | 由 CLI 安装 | `/plugin marketplace add w21180239/not-a-bot`，再 `/plugin install not-a-bot@not-a-bot` |
+| Claude Code | 插件 | 由 CLI 安装 | `/plugin marketplace add PettingFishV/not-a-bot`，再 `/plugin install not-a-bot@not-a-bot` |
 | Codex CLI | Skill | `~/.agents/skills/not-a-bot/SKILL.md` | `mkdir -p ~/.agents/skills/not-a-bot && cp -r integrations/skill/not-a-bot/. ~/.agents/skills/not-a-bot/` |
 | Codex CLI | 指令 | `AGENTS.md`、`~/.codex/AGENTS.md` | `cat integrations/guidance/AGENTS.md >> AGENTS.md` |
 | Gemini CLI | Skill | `~/.agents/skills/not-a-bot/SKILL.md` | 与 Codex 共用 |

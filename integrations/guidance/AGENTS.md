@@ -20,4 +20,4 @@ not-a-bot providers --format json
 - Read `missingFacts` and `warnings` after a round trip and report them. Never
   round-trip legal text or numbers the user will check.
 - Retry only when the error says `retryable: true`. Full skill:
-  https://github.com/w21180239/not-a-bot/blob/main/integrations/skill/not-a-bot/SKILL.md
+  https://github.com/PettingFishV/not-a-bot/blob/main/integrations/skill/not-a-bot/SKILL.md

@@ -190,8 +190,8 @@ more than one run happened, `candidates` (`presetOrChain`, `score`,
 
 ```bash
 npm install -g not-a-bot-cli
-cargo install --git https://github.com/w21180239/not-a-bot
-# or: https://github.com/w21180239/not-a-bot/releases/latest
+cargo install --git https://github.com/PettingFishV/not-a-bot
+# or: https://github.com/PettingFishV/not-a-bot/releases/latest
 ```
 
 Single binary, no runtime dependencies. Per-harness CLI and skill setup:

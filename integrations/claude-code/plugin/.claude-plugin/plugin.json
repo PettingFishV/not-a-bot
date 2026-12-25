@@ -3,10 +3,10 @@
   "description": "Rewrite AI-assisted drafts into text that reads naturally, with the facts intact. Rewrites on your own Claude Code or OpenCode subscription, checks that names and numbers survived, and lints for AI tells offline.",
   "version": "0.1.0",
   "author": {
-    "name": "w21180239"
+    "name": "PettingFishV"
   },
-  "homepage": "https://github.com/w21180239/not-a-bot",
-  "repository": "https://github.com/w21180239/not-a-bot",
+  "homepage": "https://github.com/PettingFishV/not-a-bot",
+  "repository": "https://github.com/PettingFishV/not-a-bot",
   "license": "MIT OR Apache-2.0",
   "keywords": ["humanizer", "ai-humanizer", "humanize-ai-text", "ai-writing", "ai-slop", "ai-detector", "writing-tools", "claude-code", "agent-skills", "cli", "rust", "llm"]
 }
