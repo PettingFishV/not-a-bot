@@ -13,7 +13,8 @@ fn re(pattern: &str) -> Regex {
 
 /// Every fix, on English `text` rewritten from `original`.
 pub fn tidy(original: &str, text: &str) -> String {
-    ungender(original, &lower_joined(original, &close_commas(original, text)))
+    let text = close_commas(original, text);
+    ungender(original, &lower_joined(original, &text))
 }
 
 /// "June 15 , 2,000 titles" to "June 15, 2,000 titles", unless the source
