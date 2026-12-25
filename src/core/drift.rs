@@ -620,12 +620,17 @@ fn kept_tighter(original: &str, text: &str) -> [usize; 4] {
     });
     static ORDER: Lazy<Regex> = Lazy::new(|| {
         Regex::new(
-            r"(?:^|[.!?:;,(\n\u{2013}\u{2014}]\s*|\b(?:and|so|then) )(?:please |just )?([a-z]{3,})",
+            r"(?:^|[.!?:;,(\n\u{2013}\u{2014}]\s*|\b(?:and|but|so|then) )(?:please |just )?([a-z]{3,})",
         )
         .unwrap()
     });
     static MUST: Lazy<Regex> =
         Lazy::new(|| Regex::new(r"(?i)\bmust (?:all )?(?:be )?([a-z]{3,})").unwrap());
+    static MUST_WITH: Lazy<Regex> = Lazy::new(|| {
+        Regex::new(r"(?i)\bmust\b[^.!?;]*?\b(?:with|by) an? (adult|parent|guardian)\b").unwrap()
+    });
+    static WITH: Lazy<Regex> =
+        Lazy::new(|| Regex::new(r"(?i)\b(?:with|by) an? (adult|parent|guardian)\b").unwrap());
     static DEADLINE: Lazy<Regex> = Lazy::new(|| Regex::new(r"(?i)\b(?:by|before|until) ").unwrap());
     static REPAIR: Lazy<Regex> = Lazy::new(|| {
         Regex::new(r"(?i)\bneeds? to be (?:reconciled|fixed|corrected|resolved)\b").unwrap()
@@ -741,6 +746,17 @@ fn kept_tighter(original: &str, text: &str) -> [usize; 4] {
     let deadlines = MUST_BY
         .captures_iter(original)
         .filter(|c| flat.contains(&c[1].to_lowercase()))
+        .count();
+    // "Children must share a kayak with an adult" as "kids paddle with an adult".
+    let company: Vec<String> = sentences(&lower)
+        .iter()
+        .flat_map(|s| s.split(['\u{2014}', ';', ',']))
+        .filter(|s| !CHOICE.is_match(s) && !s.contains("must"))
+        .flat_map(|s| WITH.captures_iter(s).map(|c| c[1].to_string()))
+        .collect();
+    let escorted = MUST_WITH
+        .captures_iter(original)
+        .filter(|c| company.contains(&c[1].to_lowercase()))
         .count();
     // "Not to be taken down before 16:00" as "stay up till 16:00".
     let stays: Vec<String> = STAYS
@@ -902,7 +918,7 @@ fn kept_tighter(original: &str, text: &str) -> [usize; 4] {
             + own_gear
             + held
             + no_action,
-        paid + enforced.max(tossed).max(deadlines)
+        paid + enforced.max(tossed).max(deadlines).max(escorted)
             + DUTY.captures_iter(original).filter(|c| ordered(c)).count()
             + if ["fix", "make", "correct", "resolve"]
                 .iter()
@@ -974,6 +990,11 @@ pub(crate) fn is_filler(sentence: &str) -> bool {
     static NOT_COMMITTED: Lazy<Regex> = Lazy::new(|| {
         Regex::new(r"(?i)(?:\b(?:not|never|nobody|no one|without)|n['\u{2019}]t)(?: yet)? (?:been )?committed\b").unwrap()
     });
+    // "Please keep in mind a few policy details" before the details.
+    static LEAD_IN: Lazy<Regex> = Lazy::new(|| {
+        Regex::new(r"(?i)^\s*(?:please )?(?:also )?(?:keep in mind|bear in mind|note) (?:a few|some) (?:[a-z]+ ){0,2}(?:details|points|things|reminders|guidelines|rules)\b[^.!?]*[.:]?\s*$")
+            .unwrap()
+    });
     let l = NOT_COMMITTED.replace_all(sentence, "").to_lowercase();
     let purpose = PURPOSE.is_match(sentence) && {
         let c = group_counts(sentence);
@@ -981,7 +1002,10 @@ pub(crate) fn is_filler(sentence: &str) -> bool {
             .iter()
             .all(|g| c.get(g).copied().unwrap_or(0) == 0)
     };
-    (purpose || FILLER_MARKERS.iter().any(|m| l.contains(m)) || RUN_UP.is_match(sentence))
+    (purpose
+        || FILLER_MARKERS.iter().any(|m| l.contains(m))
+        || RUN_UP.is_match(sentence)
+        || LEAD_IN.is_match(sentence))
         && !sentence.chars().any(|c| matches!(c, '`' | '@' | '/' | '#'))
         && (!sentence.contains(|c: char| c.is_ascii_digit())
             || farewell_with_known_numbers(sentence))
@@ -3194,6 +3218,16 @@ mod tests {
             lost_facts(o, "Kids under 9 ride free. Someone checks tickets."),
             ["Ingrid"]
         );
+    }
+
+    #[test]
+    fn a_duty_said_in_plain_words_does_not_come_back() {
+        let original = "Your paddle tour now starts at 8:30am on 9 June. Wetsuits will be provided for everyone, but you will need to bring your own water shoes. Please also keep in mind a few important policy details for the new date. Children under 14 must share a double kayak with an adult.";
+        let text = "Your paddle tour now starts at 8:30am on 9 June. Wetsuits are provided for everyone but bring your own water shoes. Children under 14 paddle a double kayak with an adult.";
+        let (out, w) = guard(original, text);
+        assert_eq!(out, text, "{w:?}");
+        let loose = text.replace("paddle a double kayak with", "can share a double kayak with");
+        assert_ne!(guard(original, &loose).0, loose);
     }
 
     #[test]
