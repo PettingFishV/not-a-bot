@@ -188,6 +188,13 @@ fn ungender(original: &str, text: &str) -> String {
             let next = c.get(2).map_or("", |m| m.as_str());
             let form = match c[1].to_lowercase().as_str() {
                 "him" => "them",
+                // "Use his." stands alone; "his Q3 report" does not.
+                "his"
+                    if next.is_empty()
+                        && !out[c.get(0).expect("match").end()..].starts_with(' ') =>
+                {
+                    "theirs"
+                }
                 "his" => "their",
                 "hers" => "theirs",
                 // "ask her before noon" and "ask her." are objects.
@@ -301,6 +308,10 @@ mod tests {
             (
                 "Maya starts Monday; she takes her questions then",
                 "Maya starts Monday; they take their questions then",
+            ),
+            (
+                "Use his, and send his Q3 report",
+                "Use theirs, and send their Q3 report",
             ),
             (
                 "He also replies fast, so email him",

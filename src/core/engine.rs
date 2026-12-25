@@ -541,6 +541,7 @@ impl Engine {
                     Some(format!("output is not in {to}"))
                 } else {
                     crate::core::drift::no_text_answer(&req.text, &text, t)
+                        .or_else(|| crate::core::drift::working_notes(&req.text, &text, t))
                         .map(|p| format!("output is not the text (\"{p}\")"))
                 };
                 why
