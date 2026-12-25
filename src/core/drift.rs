@@ -3226,7 +3226,10 @@ mod tests {
         let text = "Your paddle tour now starts at 8:30am on 9 June. Wetsuits are provided for everyone but bring your own water shoes. Children under 14 paddle a double kayak with an adult.";
         let (out, w) = guard(original, text);
         assert_eq!(out, text, "{w:?}");
-        let loose = text.replace("paddle a double kayak with", "can share a double kayak with");
+        let loose = text.replace(
+            "paddle a double kayak with",
+            "can share a double kayak with",
+        );
         assert_ne!(guard(original, &loose).0, loose);
     }
 
