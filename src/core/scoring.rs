@@ -423,27 +423,43 @@ where
     let mut best = None;
     let mut first_err = None;
     for (rung_label, rung) in rungs {
-        let pending: Vec<Fut> = (0..best_of)
-            .map(|i| {
-                let mut one = rung.clone();
-                one.metadata
-                    .insert(crate::providers::cli_llm::RUN_KEY.into(), i.into());
-                run(one)
-            })
-            .collect();
-        let results: Vec<Result<RewriteOutcome>> = futures::stream::iter(pending)
-            .buffered(settings.rewrite_parallel())
-            .collect()
-            .await;
         let mut done = Vec::new();
-        for result in results {
-            match result {
-                Ok(out) => done.push(out),
-                Err(err) => {
-                    notes.push(format!("{rung_label}: run failed ({})", err.code()));
-                    first_err.get_or_insert(err);
+        let mut slots: Vec<usize> = (0..usize::from(best_of)).collect();
+        // A failed run gets one more try on the next of the `models`, unless
+        // nothing works at all.
+        for retry in [false, true] {
+            let pending: Vec<Fut> = slots
+                .iter()
+                .map(|i| {
+                    let mut one = rung.clone();
+                    one.metadata
+                        .insert(crate::providers::cli_llm::RUN_KEY.into(), (*i).into());
+                    run(one)
+                })
+                .collect();
+            let results: Vec<Result<RewriteOutcome>> = futures::stream::iter(pending)
+                .buffered(settings.rewrite_parallel())
+                .collect()
+                .await;
+            let mut again = Vec::new();
+            for (slot, result) in slots.iter().zip(results) {
+                match result {
+                    Ok(out) => done.push(out),
+                    Err(err) => {
+                        if retry {
+                            notes.push(format!("{rung_label}: run failed twice ({})", err.code()));
+                        } else {
+                            notes.push(format!("{rung_label}: run failed ({})", err.code()));
+                            again.push(slot + 1);
+                        }
+                        first_err.get_or_insert(err);
+                    }
                 }
             }
+            if done.is_empty() || again.is_empty() {
+                break;
+            }
+            slots = again;
         }
         let texts: Vec<&str> = done.iter().map(|o| o.response.text.as_str()).collect();
         let first = candidates.len();
@@ -712,6 +728,47 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(*seen.lock().unwrap(), [Some(0), Some(1), Some(2)]);
+    }
+
+    #[tokio::test]
+    async fn a_failed_run_is_tried_on_the_next_model() {
+        let mut r = req("light");
+        r.best_of = Some(3);
+        let seen = Mutex::new(Vec::new());
+        // Two models in turn, the first one rate limited.
+        let run = |r: RewriteRequest| {
+            let n = r.metadata[crate::providers::cli_llm::RUN_KEY]
+                .as_u64()
+                .unwrap();
+            seen.lock().unwrap().push(n);
+            futures::future::ready(if n % 2 == 0 {
+                Err(Error::InvalidInput("limited".into()))
+            } else {
+                Ok(outcome("x", 0))
+            })
+        };
+        let s = scorer(&[("x", 0.5)]);
+        let out = search(&r, &Settings::default(), Some(&s), &NoCheck, run)
+            .await
+            .unwrap();
+        assert_eq!(*seen.lock().unwrap(), [0, 1, 2, 1, 3]);
+        assert_eq!(out.response.candidates.len(), 3);
+    }
+
+    #[tokio::test]
+    async fn runs_that_all_fail_are_not_repeated() {
+        let mut r = req("light");
+        r.best_of = Some(3);
+        let calls = Mutex::new(0);
+        let run = |_: RewriteRequest| {
+            *calls.lock().unwrap() += 1;
+            futures::future::ready(Err::<RewriteOutcome, _>(Error::InvalidInput("down".into())))
+        };
+        let s = scorer(&[]);
+        assert!(search(&r, &Settings::default(), Some(&s), &NoCheck, run)
+            .await
+            .is_err());
+        assert_eq!(*calls.lock().unwrap(), 3);
     }
 
     #[tokio::test]

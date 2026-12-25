@@ -38,19 +38,76 @@ const CALENDAR: &[&str] = &[
     "December",
 ];
 
+/// Everyday words that open a sentence or list item and are never a name.
+const EVERYDAY: &[&str] = &[
+    "all",
+    "any",
+    "bags",
+    "bikes",
+    "books",
+    "both",
+    "boxes",
+    "brief",
+    "buses",
+    "cars",
+    "classes",
+    "coaches",
+    "constant",
+    "doors",
+    "drivers",
+    "early",
+    "every",
+    "extra",
+    "fees",
+    "files",
+    "follow",
+    "free",
+    "guests",
+    "items",
+    "keys",
+    "late",
+    "lost",
+    "members",
+    "message",
+    "most",
+    "new",
+    "orders",
+    "other",
+    "overdue",
+    "parents",
+    "parts",
+    "refunds",
+    "repairs",
+    "returns",
+    "rooms",
+    "short",
+    "some",
+    "staff",
+    "students",
+    "tickets",
+    "tools",
+    "unused",
+    "vehicles",
+    "visitors",
+    "volunteers",
+];
+
 /// "waitlist; Cancellations go" to "waitlist; cancellations go". A word the
 /// source writes with a capital mid-sentence stays.
 fn lower_joined(original: &str, text: &str) -> String {
-    static JOINED: Lazy<Regex> = Lazy::new(|| re(r"([;,] )([A-Z])([a-z]+)\b"));
+    static JOINED: Lazy<Regex> = Lazy::new(|| re(r"([;,] (?:(?:and|or|but|so) )?|[a-z] (?:and|or|but|so) )([A-Z])([a-z]+)\b"));
     let fixed = quoted(text);
     JOINED
         .replace_all(text, |c: &Captures| {
             let at = c.get(2).expect("capital").start();
             let word = format!("{}{}", &c[2], &c[3]);
             let lower = word.to_lowercase();
+            // "Slack and Teams": with no mark before it, a new word may be a name.
+            let marked = c[1].starts_with([';', ',']);
             let common = FUNCTION_WORDS.contains(&lower.as_str())
+                || EVERYDAY.contains(&lower.as_str())
                 || has_word(original, &lower)
-                || !has_word(original, &word)
+                || marked && !has_word(original, &word)
                 || ["tions", "ments", "ings"]
                     .iter()
                     .any(|s| lower.ends_with(s));
@@ -199,6 +256,22 @@ mod tests {
             tidy(src, "Rosa, You update the list"),
             "Rosa, you update the list"
         );
+        let src = "Borrow for 7 days. Overdue items cost $1. Brief pauses help. Teams meet in Slack.";
+        for (from, to) in [
+            (
+                "Borrow for 7 days, and Overdue items cost $1",
+                "Borrow for 7 days, and overdue items cost $1",
+            ),
+            (
+                "Borrow for 7 days and Overdue items cost $1",
+                "Borrow for 7 days and overdue items cost $1",
+            ),
+            ("Take a walk; Brief pauses help", "Take a walk; brief pauses help"),
+        ] {
+            assert_eq!(tidy(src, from), to);
+        }
+        assert_eq!(tidy(src, "Use Slack and Teams"), "Use Slack and Teams");
+        let src = "Classes fill fast. Cancellations close at noon. Ask Priya Rao. Update the list with Rosa.";
         for same in [
             "Classes fill; Priya can help",
             "Ask Rao, Rosa and Priya",
