@@ -17,6 +17,9 @@ pub const MAX_STYLE_OVERLAP_RISE: f64 = 0.10;
 /// the rewrite's word count.
 pub const MAX_PINPOINT_SHARE: f64 = 0.30;
 
+/// Words an edit may bring in while it takes out a made-up number.
+const MAX_CORRECTION_WORDS: usize = 6;
+
 #[derive(Debug, Deserialize)]
 struct RawEdit {
     from: String,
@@ -123,8 +126,9 @@ pub fn apply_edits(text: &str, original: &str, edits: Vec<HopEdit>) -> (String, 
         if let Ok(candidate) = replace(&current, edit) {
             let left = drift_count(original, &candidate);
             let restores = left < missing && added_words(edit).len() <= 2 + 2 * (missing - left);
-            let corrects =
-                left <= missing && added_words(edit).len() <= 2 && drops_new_number(edit, original);
+            let corrects = left <= missing
+                && added_words(edit).len() <= MAX_CORRECTION_WORDS
+                && drops_new_number(edit, original);
             if (restores || corrects) && !adds_ai_wording(edit) {
                 missing = left;
                 current = candidate;
@@ -753,6 +757,13 @@ mod tests {
         );
         assert_eq!((edits[4].applied, edits[4].kind), (true, EditKind::Fact));
         assert!(text.contains("The spontaneous talks over three days"));
+        let phrase = edit("A two-minute chat", "The occasional spontaneous exchange");
+        let (text, _) = apply_edits(
+            "A two-minute chat was nice.",
+            "The occasional spontaneous exchange was a nice perk.",
+            vec![phrase],
+        );
+        assert_eq!(text, "The occasional spontaneous exchange was nice.");
         let known = edit("three", "several");
         assert!(!drops_new_number(&known, &original));
         assert!(!drops_new_number(&edit("2-minute", "5-minute"), &original));
