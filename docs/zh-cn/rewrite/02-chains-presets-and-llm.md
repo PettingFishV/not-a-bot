@@ -117,7 +117,27 @@ bin = "opencode"
 models = ["opencode-go/deepseek-v4.1-flash", "<provider/another-model>"]
 ```
 
-请选不同家族的模型：它们的草稿之间，比同一个模型反复写出的草稿差别更大，打分器可挑的余地也更大。下表是 3 次 DeepSeek V4 Flash 加 2 次 gpt-oss-120b 与 5 次 DeepSeek 的对比，由 e5raid 挑选，6 篇文本的平均 P(AI)：
+选对模型比混用更重要。如果某个模型的得分明显更低，就把它放在第一个，或只用它；再列一个，是为了第一个被限速时 `strong` 能继续：失败的那次运行会换下一个模型再试一次。OpenCode 或 Claude Code 能调用的模型都可以，例如：
+
+```toml
+[provider.opencode-cli]
+models = ["<provider>/agnes-3.0-flash", "opencode-go/deepseek-v4.1-flash"]
+```
+
+本地实测的平均 P(AI)。`standard` 各行是五次运行的平均；5 选 1 各行由三个检测器挑选、第四个评分：
+
+| 30 篇未参与调参的短文 | e5raid | SuperAnnotate | fakespot | desklib |
+| --- | --- | --- | --- | --- |
+| 原文 | 0.799 | 0.499 | 0.344 | 0.718 |
+| `standard`，DeepSeek V4.1 Flash | 0.642 | 0.127 | 0.073 | 0.324 |
+| `standard`，Agnes 3.0 Flash | **0.515** | **0.050** | **0.015** | **0.196** |
+| 5 选 1，DeepSeek | 0.631 | 0.111 | 0.078 | 0.278 |
+| 5 选 1，3 次 DeepSeek 加 2 次 Agnes | 0.534 | 0.095 | 0.027 | 0.182 |
+| 5 选 1，Agnes | **0.492** | **0.036** | **0.013** | **0.134** |
+
+好模型要靠实测找出来：另外九个模型各在最多 12 篇文本上试过，小模型和老模型的得分比 DeepSeek 还高。Agnes 能保住事实，语气很随意，偶尔会自己添一个小细节，所以要对照原文读一遍结果。
+
+更早的一次测试只有 6 篇文本，用的是不同家族、水平相近的模型，混用有收益。下表是 3 次 DeepSeek V4 Flash 加 2 次 gpt-oss-120b 与 5 次 DeepSeek 的对比，由 e5raid 挑选，6 篇文本的平均 P(AI)：
 
 | 检测器 | 未参与调参，一个模型 | 两个模型 | 调参文本，一个模型 | 两个模型 |
 | --- | --- | --- | --- | --- |

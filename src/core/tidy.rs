@@ -13,7 +13,17 @@ fn re(pattern: &str) -> Regex {
 
 /// Every fix, on English `text` rewritten from `original`.
 pub fn tidy(original: &str, text: &str) -> String {
-    ungender(original, &lower_joined(original, text))
+    ungender(original, &lower_joined(original, &close_commas(original, text)))
+}
+
+/// "June 15 , 2,000 titles" to "June 15, 2,000 titles", unless the source
+/// itself writes a space before a comma.
+fn close_commas(original: &str, text: &str) -> String {
+    if original.contains(" ,") {
+        return text.to_string();
+    }
+    static SPACED: Lazy<Regex> = Lazy::new(|| re(r"(\S) +, "));
+    SPACED.replace_all(text, "$1, ").into_owned()
 }
 
 const CALENDAR: &[&str] = &[
@@ -263,6 +273,13 @@ fn plural(verb: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_space_before_a_comma_goes() {
+        let spaced = "Starts June 15, 2027 , 2,000 titles";
+        assert_eq!(tidy("It starts June 15, 2027.", spaced), "Starts June 15, 2027, 2,000 titles");
+        assert_eq!(tidy("Type a , b here.", "Type a , b"), "Type a , b");
+    }
 
     #[test]
     fn a_joined_word_loses_its_capital() {

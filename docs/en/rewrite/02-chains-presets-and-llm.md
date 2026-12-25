@@ -188,8 +188,35 @@ Everything else uses the first.
 models = ["opencode-go/deepseek-v4.1-flash", "<provider/another-model>"]
 ```
 
-Choose models from different families: their drafts differ more than repeated
-drafts of one model, so the scorer has more to choose from. Measured with 3 runs
+The model matters more than the mix. If one of your models scores clearly lower,
+put it first or use it alone; list a second one so `strong` can go on when the
+first is rate limited, because a failed run is tried once more on the next model.
+Any model your OpenCode or Claude Code setup can reach works, for example:
+
+```toml
+[provider.opencode-cli]
+models = ["<provider>/agnes-3.0-flash", "opencode-go/deepseek-v4.1-flash"]
+```
+
+Mean P(AI), measured locally. The `standard` rows average five runs. In the best
+of 5 rows three detectors pick the run and the fourth scores it:
+
+| 30 unseen short texts | e5raid | SuperAnnotate | fakespot | desklib |
+| --- | --- | --- | --- | --- |
+| Source | 0.799 | 0.499 | 0.344 | 0.718 |
+| `standard`, DeepSeek V4.1 Flash | 0.642 | 0.127 | 0.073 | 0.324 |
+| `standard`, Agnes 3.0 Flash | **0.515** | **0.050** | **0.015** | **0.196** |
+| Best of 5, DeepSeek | 0.631 | 0.111 | 0.078 | 0.278 |
+| Best of 5, 3 DeepSeek and 2 Agnes | 0.534 | 0.095 | 0.027 | 0.182 |
+| Best of 5, Agnes | **0.492** | **0.036** | **0.013** | **0.134** |
+
+A better model has to be found by testing: of nine others tried on up to 12 texts
+each, the small and older ones scored worse than DeepSeek. Agnes keeps the facts and
+writes very casually; now and then it adds a small detail of its own, so read the
+result against the source.
+
+An older test on 6 texts, with models of similar strength from different families,
+did gain from the mix. It compared 3 runs
 of DeepSeek V4 Flash and 2 of gpt-oss-120b against 5 of DeepSeek, e5raid
 selecting, mean P(AI) of 6 texts:
 
