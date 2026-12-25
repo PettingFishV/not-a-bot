@@ -12,6 +12,7 @@ Documentation history. Application changes are recorded here as well while the p
 ### Fixed
 
 - In a text that compares labelled things ("Response A", "Option B"), a sentence that lost its subject gets it back, so a point about A no longer reads as one about B.
+- An original sentence the guard puts back in such a comparison lands beside the sentences about the same side.
 - The `fix` hop is shown original sentences that left little trace in the rewrite. A change such as "raises the limit" that is said nowhere goes to one repair, and is reported as `drift: check: "raises the limit" is said nowhere` when it stays missing.
 - The drift guard no longer pastes most of the original over a tight rewrite. It takes "stands up by 9:30", "stay up till 16:00" and "bring cords" as the deadline, the closing time and the "not supplied" they state.
 - "Contact", "Avoid", "Verify" and other orders that open a sentence no longer count as missing names.

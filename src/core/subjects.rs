@@ -149,6 +149,25 @@ impl Labels {
         })
     }
 
+    /// Each sentence of `original` with whom it is about, and whom the text was
+    /// about by then; "it" carries the last one on.
+    fn source<'a>(&self, original: &'a str) -> Vec<(Option<char>, Option<char>, &'a str)> {
+        let mut about = None;
+        sentences(original)
+            .into_iter()
+            .map(|s| {
+                let own = self.leading(s, usize::MAX);
+                let carried = open_subject(s.trim_start_matches("However, "))
+                    .is_some()
+                    .then_some(about)
+                    .flatten();
+                let who = own.filter(|_| carried.is_none()).or(carried);
+                about = who.or(about);
+                (who, about, s)
+            })
+            .collect()
+    }
+
     fn name(&self, id: char, text: &str) -> String {
         if text.contains(&format!("{} ", self.head)) {
             format!("{} {id}", self.head)
@@ -188,22 +207,7 @@ pub fn keep_subjects(original: &str, text: &str) -> String {
     let Some(labels) = labels(original) else {
         return text.to_string();
     };
-    // Whom each original sentence is about; "it" carries the last one on.
-    let mut about = None;
-    let source: Vec<(Option<char>, &str)> = sentences(original)
-        .into_iter()
-        .map(|s| {
-            let all = s.split_whitespace().count();
-            let own = labels.leading(s, all);
-            let carried = open_subject(s.trim_start_matches("However, "))
-                .is_some()
-                .then_some(about)
-                .flatten();
-            let who = own.filter(|_| carried.is_none()).or(carried);
-            about = who.or(about);
-            (who, s)
-        })
-        .collect();
+    let source = labels.source(original);
     let mut out = String::new();
     let mut topic = None;
     for s in sentences(text) {
@@ -219,7 +223,7 @@ pub fn keep_subjects(original: &str, text: &str) -> String {
         let own = content_stems(s);
         let home = source
             .iter()
-            .map(|(who, o)| (own.intersection(&content_stems(o)).count(), *who))
+            .map(|(who, _, o)| (own.intersection(&content_stems(o)).count(), *who))
             .filter(|(n, _)| *n >= 2)
             .max_by_key(|(n, _)| *n)
             .and_then(|(_, who)| who);
@@ -242,6 +246,69 @@ pub fn keep_subjects(original: &str, text: &str) -> String {
         }
     }
     out
+}
+
+/// An original sentence the drift guard put back may say "this suggestion" and
+/// land among the points about the other side. It moves behind a sentence about
+/// its own side.
+pub fn keep_sides(original: &str, text: &str) -> String {
+    let Some(labels) = labels(original) else {
+        return text.to_string();
+    };
+    let source = labels.source(original);
+    let from = |s: &str| source.iter().position(|(_, _, o)| o.trim() == s.trim());
+    let mut parts: Vec<String> = sentences(text).into_iter().map(String::from).collect();
+    // Whom each sentence of the result reads as being about.
+    let read = |parts: &[String]| -> Vec<Option<char>> {
+        let mut topic = None;
+        parts
+            .iter()
+            .map(|s| {
+                topic = labels.leading(s, 4).or(topic);
+                topic
+            })
+            .collect()
+    };
+    for (at, (_, side, s)) in source.iter().enumerate() {
+        let Some(side) = side.filter(|_| labels.leading(s, usize::MAX).is_none()) else {
+            continue;
+        };
+        let Some(k) = parts.iter().position(|p| from(p) == Some(at)) else {
+            continue;
+        };
+        let topics = read(&parts);
+        if topics[k] == Some(side) {
+            continue;
+        }
+        // Behind the sentence closest to what stood before it.
+        let before = content_stems(at.checked_sub(1).map_or("", |i| source[i].2));
+        let mut home = None;
+        for (j, p) in parts.iter().enumerate() {
+            if j != k && topics[j] == Some(side) {
+                let n = before.intersection(&content_stems(p)).count();
+                if home.is_none_or(|(best, _)| n > best) {
+                    home = Some((n, j));
+                }
+            }
+        }
+        let Some((_, mut j)) = home else { continue };
+        let moved = parts.remove(k);
+        let body = moved.trim_end().to_string();
+        let gap = &moved[body.len()..];
+        // The break it leaves goes to the sentence in front of it.
+        if k > 0 && (gap.contains('\n') || gap.is_empty()) {
+            let end = parts[k - 1].trim_end().len();
+            parts[k - 1].replace_range(end.., gap);
+        }
+        if j > k {
+            j -= 1;
+        }
+        let end = parts[j].trim_end().len();
+        let gap = parts[j].split_off(end);
+        parts[j].push(' ');
+        parts.insert(j + 1, body + &gap);
+    }
+    parts.concat()
 }
 
 /// Most sentences named to the repair hop.
@@ -337,6 +404,31 @@ mod tests {
             keep_subjects(one, "Didn't mention the old cache."),
             "Didn't mention the old cache."
         );
+    }
+
+    #[test]
+    fn a_put_back_lands_on_its_own_side() {
+        let original = "Response A finds the cause: the page cache is never cleared. It adds a rule that clears it.\n\nResponse B blames the network and asks for a faster line. While this idea is well explained, it does not touch the cause.\n\nOverall, Response A is better.";
+        let stray = "While this idea is well explained, it does not touch the cause.";
+        let bad = format!("Response A finds the cause, the page cache. {stray}\n\nResponse B blames the network, wants a faster line.\n\nPick Response A.");
+        let good = format!("Response A finds the cause, the page cache.\n\nResponse B blames the network, wants a faster line. {stray}\n\nPick Response A.");
+        assert_eq!(keep_sides(original, &bad), good);
+        assert_eq!(keep_sides(original, &good), good);
+        assert_eq!(keep_sides(original, original), original);
+        // At the very end, and before any side is named.
+        let last = format!("Response B blames the network. Response A finds the cause. {stray}");
+        assert_eq!(
+            keep_sides(original, &last),
+            format!("Response B blames the network. {stray} Response A finds the cause.")
+        );
+        let first = format!("{stray} Response B blames the network.");
+        assert_eq!(
+            keep_sides(original, &first),
+            format!("Response B blames the network. {stray}")
+        );
+        // Nobody to stand behind: it stays.
+        let alone = format!("Response A finds the cause. {stray}");
+        assert_eq!(keep_sides(original, &alone), alone);
     }
 
     #[test]

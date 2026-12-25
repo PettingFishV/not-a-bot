@@ -752,6 +752,7 @@ impl Engine {
             }
             let (settled, drift) =
                 crate::core::drift::settle(&req.text, &settled_on, &guarded, drift);
+            let settled = crate::core::subjects::keep_sides(&req.text, &settled);
             warnings.extend(drift);
             warnings.extend(
                 crate::core::subjects::lost_changes(&req.text, &settled)

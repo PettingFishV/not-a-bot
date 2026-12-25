@@ -12,6 +12,7 @@
 ### 修复
 
 - 对比带标签的几项内容（"Response A"、"Option B"）时，丢了主语的句子会补回主语，说 A 的话不再读成说 B。
+- 在这类对比里，漂移检查放回的原文句子会落在讲同一方的句子旁边。
 - `fix` 步骤会看到在改写里几乎没留下痕迹的原文句子。"raises the limit" 这类变化如果哪里都没提到，会修一次；仍然缺失就报告 `drift: check: "raises the limit" is said nowhere`。
 - 漂移检查不再把大半原文盖回紧凑的改写。"stands up by 9:30"、"stay up till 16:00"、"bring cords" 按它们说的期限、收摊时间和"不提供"计算。
 - 句首的 "Contact"、"Avoid"、"Verify" 等祈使动词不再算作丢失的人名或专名。
