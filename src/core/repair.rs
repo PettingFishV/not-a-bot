@@ -527,11 +527,8 @@ mod tests {
 
     #[test]
     fn duplicate_or_missing_matches_are_skipped() {
-        let (text, edits) = apply_edits(
-            REWRITE,
-            ORIGINAL,
-            vec![edit("s", "z"), edit("Bob", "Tom")],
-        );
+        let (text, edits) =
+            apply_edits(REWRITE, ORIGINAL, vec![edit("s", "z"), edit("Bob", "Tom")]);
         assert_eq!(text, REWRITE);
         assert_eq!(edits[0].reason.as_deref(), Some("from not unique"));
         assert_eq!(edits[1].reason.as_deref(), Some("from not found"));

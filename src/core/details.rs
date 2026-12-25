@@ -641,7 +641,9 @@ fn keep_half_day(original: &str, text: &str) -> String {
         re(r"(?i)\b(?:after|before|by|at|until|till|from|around|past) (\d{1,2}(?:[:.]\d{2})?)")
     });
     static NEXT: Lazy<Regex> = Lazy::new(|| {
-        re(r"(?i)^(?:$|[;!?\n]|[.,](?:\s|$)| (?:or|and|on|today|tomorrow|tonight|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b)")
+        re(
+            r"(?i)^(?:$|[;!?\n]|[.,](?:\s|$)| (?:or|and|on|today|tomorrow|tonight|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b)",
+        )
     });
     let mut out = text.to_string();
     // Hour as written, its half of the day, and the minute it stands for.
@@ -727,7 +729,10 @@ mod tests {
         let both = "Open from 9 am, shut by 9 pm.";
         assert_eq!(keep_half_day(both, "Open from 9."), "Open from 9.");
         let half_past = "Call before 5.30 pm.";
-        assert_eq!(keep_half_day(half_past, "Call before 5:30."), "Call before 5:30 pm.");
+        assert_eq!(
+            keep_half_day(half_past, "Call before 5:30."),
+            "Call before 5:30 pm."
+        );
     }
 
     #[test]
