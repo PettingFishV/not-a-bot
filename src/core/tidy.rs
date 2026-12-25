@@ -48,11 +48,16 @@ const EVERYDAY: &[&str] = &[
     "both",
     "boxes",
     "brief",
+    "bring",
     "buses",
+    "call",
     "cars",
+    "check",
     "classes",
+    "close",
     "coaches",
     "constant",
+    "contact",
     "doors",
     "drivers",
     "early",
@@ -76,16 +81,21 @@ const EVERYDAY: &[&str] = &[
     "overdue",
     "parents",
     "parts",
+    "place",
+    "please",
     "refunds",
     "repairs",
+    "reply",
     "returns",
     "rooms",
+    "send",
     "short",
     "some",
     "staff",
     "students",
     "tickets",
     "tools",
+    "turn",
     "unused",
     "vehicles",
     "visitors",
@@ -284,6 +294,13 @@ mod tests {
             assert_eq!(tidy(src, from), to);
         }
         assert_eq!(tidy(src, "Use Slack and Teams"), "Use Slack and Teams");
+        assert_eq!(
+            tidy(
+                "Find the valve. Place a bucket under it.",
+                "Find the valve, Place a bucket"
+            ),
+            "Find the valve, place a bucket"
+        );
         let src = "Classes fill fast. Cancellations close at noon. Ask Priya Rao. Update the list with Rosa.";
         for same in [
             "Classes fill; Priya can help",
