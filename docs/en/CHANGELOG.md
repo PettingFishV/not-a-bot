@@ -8,6 +8,7 @@ Documentation history. Application changes are recorded here as well while the p
 
 - English results of up to 150 words lose the full stop at the end of a paragraph or list item, the way people type short messages. It is a `plain` rule, `stops`, on by default; pick the rules without it to keep the stops.
 - The LLM hop back to the source language aims for half as many sentences and puts more into each.
+- Measured locally on 30 unseen short texts, three `standard` runs each with one model (DeepSeek), mean P(AI) from 0.7.2 to 0.7.3: e5raid 0.755 to 0.651, SuperAnnotate 0.192 to 0.134, fakespot 0.042 to 0.038, desklib 0.318 to 0.281. Only the e5raid change is clearly larger than chance. On 8 longer texts no score moved by more than chance.
 
 ### Fixed
 
