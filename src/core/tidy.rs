@@ -95,7 +95,9 @@ const EVERYDAY: &[&str] = &[
 /// "waitlist; Cancellations go" to "waitlist; cancellations go". A word the
 /// source writes with a capital mid-sentence stays.
 fn lower_joined(original: &str, text: &str) -> String {
-    static JOINED: Lazy<Regex> = Lazy::new(|| re(r"([;,] (?:(?:and|or|but|so) )?|[a-z] (?:and|or|but|so) )([A-Z])([a-z]+)\b"));
+    static JOINED: Lazy<Regex> = Lazy::new(|| {
+        re(r"([;,] (?:(?:and|or|but|so) )?|[a-z] (?:and|or|but|so) )([A-Z])([a-z]+)\b")
+    });
     let fixed = quoted(text);
     JOINED
         .replace_all(text, |c: &Captures| {
@@ -256,7 +258,8 @@ mod tests {
             tidy(src, "Rosa, You update the list"),
             "Rosa, you update the list"
         );
-        let src = "Borrow for 7 days. Overdue items cost $1. Brief pauses help. Teams meet in Slack.";
+        let src =
+            "Borrow for 7 days. Overdue items cost $1. Brief pauses help. Teams meet in Slack.";
         for (from, to) in [
             (
                 "Borrow for 7 days, and Overdue items cost $1",
@@ -266,7 +269,10 @@ mod tests {
                 "Borrow for 7 days and Overdue items cost $1",
                 "Borrow for 7 days and overdue items cost $1",
             ),
-            ("Take a walk; Brief pauses help", "Take a walk; brief pauses help"),
+            (
+                "Take a walk; Brief pauses help",
+                "Take a walk; brief pauses help",
+            ),
         ] {
             assert_eq!(tidy(src, from), to);
         }
