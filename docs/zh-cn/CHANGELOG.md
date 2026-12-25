@@ -2,6 +2,27 @@
 
 文档修订历史。1.0 之前，应用变更也记录在此。
 
+## 0.7.4 — 2026-12-25
+
+### 新增
+
+- 英文文本用 `strong` 和 `--best-of` 可以不配打分器：由内置排序挑选，`scorer` 为 `"built-in"`。它统计照抄原文的词句、句号、括号和几类词的数量。其他语言仍需打分器。
+- `benches/detector/scorer-mean.sh` 和 `scorer-mean.cmd` 用多个检测器的平均分打分，默认是 e5raid、SuperAnnotate、fakespot 和 desklib，可用 `NAB_DETECTORS` 换成别的。`holdout.py --model` 接受逗号分隔的多个名字。
+
+### 变更
+
+- best-of 的多次运行，与最低分相差 0.01 以内才算打平，之前是 0.05，较短的稿子不再那么容易压过分数更低的稿子。
+- 本地实测：30 篇新的、未参与调试的短文，同一个模型（DeepSeek），e5raid、SuperAnnotate、fakespot、desklib 的平均 P(AI) 依次为：原文 0.818、0.540、0.276、0.692；`standard` 0.672、0.157、0.032、0.367，和 0.7.3 一样；按四项平均分 5 选 1 为 0.609、0.066、0.015、0.246，0.7.3 为 0.624、0.062、0.015、0.257，差别接近偶然波动。
+- 打分器会高估自己挑出来的稿子。用三个检测器挑、第四个评判，5 选 1 为 0.659、0.086、0.036、0.313：SuperAnnotate 和 desklib 仍低于 `standard`，e5raid 和 fakespot 的变化没有超出偶然波动。
+- 在 60 篇调试文本上（按文本交叉验证，稿子出自三种提示），内置排序挑的稿子比 5 篇里随机取一篇的四项平均分低 0.026，标准误 0.005。在 30 篇未参与调试的文本上低 0.015，标准误 0.014，所以收益不大。
+
+### 修复
+
+- 两个句子用逗号硬接（"plus any fare difference, for help, email ..."）时，逗号改成分号，这是新的 `plain` 规则 `splices`，默认开启。它只处理明确的情况，仍会有漏网的。
+- 分号或逗号后还留着句首大写的词（"waitlist; Cancellations close"）改为小写，可能是名字的除外。
+- "The fridge's unplugged" 写回 "the fridge is unplugged"。
+- 原文没给代词时，根据名字猜出的 "he"、"she" 改为 "they"。
+
 ## 0.7.3 — 2026-12-25
 
 ### 变更

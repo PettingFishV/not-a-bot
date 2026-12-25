@@ -116,7 +116,7 @@ Both documents carry the same four rules, and nothing else is required:
    sentences with two LLM round trips (5 calls); `--preset light` makes one
    round trip (3 calls) and is cheaper; `--preset strong --scorer
    benches/detector/scorer-e5raid.sh` runs the `standard` chain best-of-5 with a
-   meaning check (about 27 calls) and fails without a scorer. Check `missingFacts` and `warnings`, and
+   meaning check (about 27 calls). Check `missingFacts` and `warnings`, and
    report them.
 
 The full skill adds the error table and the retry rules; see

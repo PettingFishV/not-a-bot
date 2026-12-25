@@ -45,9 +45,9 @@ not-a-bot rewrite "…" --from en --chain "opencode-cli:zh,edge:en,opencode-cli:
 | `-s, --from` | `auto` | 源语言 |
 | `--pivot` | `auto` | 中转语言 |
 | `--chain` | — | 逗号分隔的跳 `[engine:]lang`；末尾没回到源语言时自动补一跳；`<llm>:fix` 为对照原文、以小片段编辑修复语义的修复跳 |
-| `--preset` | 配置 `rewrite_preset`（`standard`） | `light`（LLM 出去，LLM 自由回来，修复；3 次 LLM 调用）、`standard`（两次这样的往返，再修复；5 次调用）、`strong`（`standard` 的链由打分器择优 best-of-5 并做语义检查，约 27 次调用；需要 `--scorer` 或 `rewrite_scorer`，否则 `INVALID_INPUT`）；每个预设都以修复跳收尾，并要求 `rewrite_llm` 是 LLM 引擎，否则 `INVALID_INPUT` |
-| `--scorer` | 配置 `rewrite_scorer` | 检测器命令：从 stdin 读文本，最后一个 stdout 行输出 0-1 的分数（越高越像 AI）。`strong` 必须配置；仓库附带 `benches/detector/scorer-e5raid.sh`（Windows 用 `.cmd`） |
-| `--best-of` | 1（`strong` 为 5） | 把链跑 N 次（1-10），保留通过语义检查、事实齐全的运行里得分最低的一次；大于 1 时需要打分器 |
+| `--preset` | 配置 `rewrite_preset`（`standard`） | `light`（LLM 出去，LLM 自由回来，修复；3 次 LLM 调用）、`standard`（两次这样的往返，再修复；5 次调用）、`strong`（`standard` 的链由打分器择优 best-of-5 并做语义检查，约 27 次调用；没有打分器时用内置排序挑选，仅限英文）；每个预设都以修复跳收尾，并要求 `rewrite_llm` 是 LLM 引擎，否则 `INVALID_INPUT` |
+| `--scorer` | 配置 `rewrite_scorer` | 检测器命令：从 stdin 读文本，最后一个 stdout 行输出 0-1 的分数（越高越像 AI）。仓库附带 `benches/detector/scorer-mean.sh`（四个检测器取平均）和 `scorer-e5raid.sh`（Windows 用 `.cmd`） |
+| `--best-of` | 1（`strong` 为 5） | 把链跑 N 次（1-10），保留通过语义检查、事实齐全的运行里得分最低的一次；没有打分器时用内置排序挑选，仅限英文 |
 | `--plain` | 配置 `rewrite_plain`（`default`） | 英文结果用的[大白话规则](#plain)：规则名、`default`、`all` 或 `none` |
 | `--depth` | — | 1-3 跳机器翻译，依次经 zh、ja、fi（中文原文为 en、ja、fi） |
 | `-p, --provider` | `auto` | 两跳都用指定 Provider |
@@ -78,7 +78,8 @@ nab plain --rules default,plus < draft.md
 | `dashes` | 开 | 长破折号换成逗号或冒号 |
 | `dates` | 开 | "1 January" 换成 "January 1" |
 | `numbers` | 开 | "three" 换成 "3" |
-| `contractions` | 开 | "$90's a lot" 换成 "$90 is a lot"，"3.2'll" 换成 "3.2 will" |
+| `contractions` | 开 | "$90's a lot" 换成 "$90 is a lot"，"3.2'll" 换成 "3.2 will"，"the fridge's unplugged" 换成 "the fridge is unplugged" |
+| `splices` | 开 | 用逗号硬连的两句改用分号："it opens at 9, call Dana" 换成 "it opens at 9; call Dana" |
 | `words` | 开 | "obtain assistance" 换成 "get help" |
 | `stops` | 开 | 150 词以内的文本：段落和列表项末尾不加句号 |
 | `marks` | 关 | 弯引号换成直引号，去掉加粗标记和分隔线 |

@@ -142,7 +142,7 @@ pub enum Command {
         #[arg(long, value_parser = clap::value_parser!(u8).range(1..=3))]
         depth: Option<u8>,
 
-        /// Built-in chain (default standard), each ending in a minimal LLM meaning repair: light (LLM out, LLM back rewriting freely), standard (two such round trips), strong (standard, best of 5 by --scorer; needs a scorer).
+        /// Built-in chain (default standard), each ending in a minimal LLM meaning repair: light (LLM out, LLM back rewriting freely), standard (two such round trips), strong (standard, best of 5 by --scorer, or by a built-in ranking for English).
         #[arg(long)]
         preset: Option<String>,
 
@@ -183,7 +183,7 @@ pub enum Command {
 
         /// Plain-English rules for an English result: marks, repeats, cliches,
         /// dashes, dates, count, numbers, commas,
-        /// contractions, words, stops, plus; or all, default, none.
+        /// contractions, splices, words, stops, plus; or all, default, none.
         #[arg(long, value_delimiter = ',')]
         plain: Option<Vec<String>>,
 
@@ -277,7 +277,7 @@ pub enum Command {
         text: Option<String>,
 
         /// marks, repeats, cliches, dashes, dates, count, numbers, commas,
-        /// contractions, words, stops, plus; or all, default.
+        /// contractions, splices, words, stops, plus; or all, default.
         #[arg(long, value_delimiter = ',', default_value = "default")]
         rules: Vec<String>,
 

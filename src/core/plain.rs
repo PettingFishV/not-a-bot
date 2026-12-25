@@ -28,8 +28,10 @@ pub enum Rule {
     Numbers,
     /// "2,400" to "2400".
     Commas,
-    /// "$90's a lot" to "$90 is a lot", "3.2'll" to "3.2 will".
+    /// "$90's a lot" to "$90 is a lot", "the fridge's unplugged" to "the fridge is unplugged".
     Contractions,
+    /// "it opens at 9, call Dana" to "it opens at 9; call Dana".
+    Splices,
     /// "obtain assistance" to "get help".
     Words,
     /// "and" to "+".
@@ -49,6 +51,7 @@ pub const ALL: &[Rule] = &[
     Rule::Numbers,
     Rule::Commas,
     Rule::Contractions,
+    Rule::Splices,
     Rule::Words,
     Rule::Plus,
     Rule::Stops,
@@ -61,6 +64,7 @@ pub const DEFAULT: &[Rule] = &[
     Rule::Dates,
     Rule::Numbers,
     Rule::Contractions,
+    Rule::Splices,
     Rule::Words,
     Rule::Stops,
 ];
@@ -77,6 +81,7 @@ impl Rule {
             Rule::Count => "count",
             Rule::Numbers => "numbers",
             Rule::Contractions => "contractions",
+            Rule::Splices => "splices",
             Rule::Words => "words",
             Rule::Plus => "plus",
             Rule::Stops => "stops",
@@ -127,7 +132,11 @@ pub fn apply(text: &str, rules: &[Rule], preserve: &[String]) -> Result<String> 
             Rule::Dates => dates(&out, &fixed),
             Rule::Count => count(&out, &fixed),
             Rule::Numbers => numbers(&out, &fixed),
-            Rule::Contractions => contractions(&out, &fixed),
+            Rule::Contractions => {
+                let nouns = noun_contractions(&out, &fixed);
+                contractions(&nouns, &fixed_ranges(&nouns, &spans))
+            }
+            Rule::Splices => splices(&out, &fixed),
             Rule::Words => words(&out, &fixed),
             Rule::Plus => plus(&out, &fixed),
             Rule::Stops => stops(&out, &fixed),
@@ -279,6 +288,43 @@ static GLUED: Lazy<Regex> = Lazy::new(|| {
     )
 });
 
+// "is" after a common noun, where a possessive cannot stand: "the fridge's unplugged".
+static NOUN_IS: Lazy<Regex> = Lazy::new(|| {
+    re(
+        r"\b([a-z]+)['\u{2019}]s( (?:an?|the|not|still|too|now|getting|going|coming|gone|unplugged|ready|been)\b)",
+    )
+});
+
+/// Words that take "'s" in ordinary writing.
+const TAKES_S: &[&str] = &[
+    "it",
+    "that",
+    "this",
+    "there",
+    "here",
+    "what",
+    "who",
+    "where",
+    "when",
+    "how",
+    "why",
+    "he",
+    "she",
+    "let",
+    "one",
+    "someone",
+    "somebody",
+    "everyone",
+    "everybody",
+    "anyone",
+    "anybody",
+    "nobody",
+    "something",
+    "everything",
+    "anything",
+    "nothing",
+];
+
 fn contractions(text: &str, fixed: &[Range<usize>]) -> String {
     swap(text, fixed, &GLUED, |c, m| {
         if text[..m.start].ends_with(|x: char| x.is_ascii_digit()) {
@@ -296,6 +342,63 @@ fn contractions(text: &str, fixed: &[Range<usize>]) -> String {
             _ => "have",
         };
         Some(format!("{} {verb}", &c[1]))
+    })
+}
+
+fn noun_contractions(text: &str, fixed: &[Range<usize>]) -> String {
+    swap(text, fixed, &NOUN_IS, |c, _| {
+        if TAKES_S.contains(&&c[1]) {
+            return None;
+        }
+        let verb = if &c[2] == " been" { "has" } else { "is" };
+        Some(format!("{} {verb}{}", &c[1], &c[2]))
+    })
+}
+
+// ---- 2 sentences glued by a comma
+
+static COMMA: Lazy<Regex> = Lazy::new(|| re(r", "));
+/// A pronoun and its verb open a sentence of their own.
+static NEW_CLAUSE: Lazy<Regex> = Lazy::new(|| {
+    re(
+        r"^(?:(?:I|you|we|they|it|he|she|that|there|this)(?:['\u{2019}](?:s|re|ll|ve|m|d)\b| (?:is|are|was|were|will|can|could|must|should|would|has|have|had|does|do|did|may|might|cannot|won't|can't|don't|doesn't|didn't|isn't|aren't|wasn't) )|(?:I|we|they|he|she) [a-z]+ |(?:call|email|contact|ask|message|check|please|pick|choose) |for (?:help|questions|changes),? )",
+    )
+});
+/// Something is said in the words before the comma.
+static FINITE: Lazy<Regex> = Lazy::new(|| {
+    re(
+        r"(?i)\b(?:is|are|was|were|am|will|can|cannot|could|must|should|would|has|have|had|does|do|did|may|might|got|gets|get|went|goes|comes|came|starts|costs|runs|needs|takes|works|opens|closes|ends)\b|[a-z]n['\u{2019}]t\b|\b(?:I|you|we|they|it|he|she|that|there)['\u{2019}](?:s|re|ll|ve|m|d)\b",
+    )
+});
+static SUBORDINATE: Lazy<Regex> = Lazy::new(|| {
+    re(
+        r"(?i)\b(?:if|when|whenever|after|before|once|while|since|as|until|till|because|although|though|unless|whether|where|wherever|that|which|who|whose|what|how|why|given|in case)\b|^(?:to|and|or|but)\b",
+    )
+});
+
+/// "It is late, she said".
+static ASIDE: Lazy<Regex> = Lazy::new(|| {
+    re(
+        r"^(?:I|we|they|he|she) (?:said|says?|think|thinks|thought|guess|hope|believe|know|knows|suppose|bet|mean)\b",
+    )
+});
+
+fn splices(text: &str, fixed: &[Range<usize>]) -> String {
+    swap(text, fixed, &COMMA, |_, m| {
+        let line = text[..m.start].rsplit('\n').next().unwrap_or("");
+        // The clause since the last mark; an opener before it may still govern it.
+        let sentence = line
+            .rsplit(['.', '!', '?', ';', ':', '('])
+            .next()
+            .unwrap_or("");
+        let clause = sentence.rsplit(", ").next().unwrap_or("").trim();
+        let next = &text[m.end..];
+        let two = NEW_CLAUSE.is_match(next)
+            && !ASIDE.is_match(next)
+            && clause.split_whitespace().count() >= 3
+            && (FINITE.is_match(clause) || next.starts_with("for "))
+            && !SUBORDINATE.is_match(clause);
+        two.then(|| "; ".to_string())
     })
 }
 
@@ -1177,6 +1280,58 @@ mod tests {
     fn turns(rule: Rule, cases: &[(&str, &str)]) {
         for (from, to) in cases {
             assert_eq!(run(rule, from), *to, "{}", rule.name());
+        }
+    }
+
+    #[test]
+    fn glued_sentences_get_a_semicolon() {
+        for (from, to) in [
+            (
+                "After that, changes cost a $45 late fee plus any fare difference, for help, email help@acme.test",
+                "After that, changes cost a $45 late fee plus any fare difference; for help, email help@acme.test",
+            ),
+            (
+                "Get back to me in early October, we start planning Q1 then",
+                "Get back to me in early October; we start planning Q1 then",
+            ),
+            (
+                "27 rows got skipped for missing codes, I'll look at those today",
+                "27 rows got skipped for missing codes; I'll look at those today",
+            ),
+            ("Don't use the taps then, call Dana with questions", "Don't use the taps then; call Dana with questions"),
+        ] {
+            assert_eq!(apply(from, &[Rule::Splices], &[]).unwrap(), to);
+        }
+        for same in [
+            "If you can cover 8 to 4 for me, I'm free Sunday",
+            "Maya, I snapped a pole on the tent",
+            "While I led the squad, we met every morning",
+            "When it's in, or it's late, call Dana",
+            "Until then, call Dana",
+            "It's late, I think",
+            "We need the tent, the pole and the pegs",
+            "\"It is late, we should go,\" Dana said",
+        ] {
+            assert_eq!(apply(same, &[Rule::Splices], &[]).unwrap(), same);
+        }
+    }
+
+    #[test]
+    fn nouns_drop_their_contraction() {
+        let run = |t: &str| apply(t, &[Rule::Contractions], &[]).unwrap();
+        assert_eq!(
+            run("Check the fridge's unplugged"),
+            "Check the fridge is unplugged"
+        );
+        assert_eq!(run("The chute's still open"), "The chute is still open");
+        assert_eq!(run("The sync's been blocked"), "The sync has been blocked");
+        for same in [
+            "It's not here",
+            "The team's plan",
+            "Everyone's going",
+            "Ana's the lead",
+        ] {
+            assert_eq!(run(same), same);
         }
     }
 

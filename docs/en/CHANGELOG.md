@@ -2,6 +2,27 @@
 
 Documentation history. Application changes are recorded here as well while the project is pre-1.0.
 
+## 0.7.4 — 2026-12-25
+
+### Added
+
+- `strong` and `--best-of` work on English text without a scorer: a built-in ranking picks the run, and `scorer` is `"built-in"`. It counts wording copied from the source, full stops, brackets and a few word groups. Other languages still need a scorer.
+- `benches/detector/scorer-mean.sh` and `scorer-mean.cmd` score with the average of several detectors. The default is e5raid, SuperAnnotate, fakespot and desklib; set `NAB_DETECTORS` for another list. `holdout.py --model` takes a comma-separated list.
+
+### Changed
+
+- Runs of a best-of count as tied within 0.01 of the best score, down from 0.05, so the shorter run wins less often over a better scored one.
+- Measured locally on 30 new unseen short texts with one model (DeepSeek), mean P(AI) for e5raid, SuperAnnotate, fakespot and desklib. Source: 0.818, 0.540, 0.276, 0.692. `standard`: 0.672, 0.157, 0.032, 0.367, the same as 0.7.3. Best of 5 by the four-detector average: 0.609, 0.066, 0.015, 0.246, against 0.624, 0.062, 0.015, 0.257 in 0.7.3; that change is close to chance.
+- A scorer flatters itself. Picked by three detectors and judged by the fourth, best of 5 scored 0.659, 0.086, 0.036, 0.313: SuperAnnotate and desklib still fall below `standard`, e5raid and fakespot do not move by more than chance.
+- The built-in ranking lowered the four-detector average by 0.026 against a random run of five on 60 development texts (cross-validated by text, drafts from three prompts, standard error 0.005). On the 30 unseen texts the drop was 0.015, with a standard error of 0.014, so expect a small gain.
+
+### Fixed
+
+- Two sentences joined by a comma ("plus any fare difference, for help, email ...") get a semicolon from a new `plain` rule, `splices`, on by default. It covers the clear cases; some joined sentences stay.
+- A word that kept its sentence capital after a semicolon or comma ("waitlist; Cancellations close") goes to lower case, unless it may be a name.
+- "The fridge's unplugged" is written out as "the fridge is unplugged".
+- "He" or "she" guessed from a name becomes "they" when the source gives no pronoun.
+
 ## 0.7.3 — 2026-12-25
 
 ### Changed
