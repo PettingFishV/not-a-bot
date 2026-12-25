@@ -79,6 +79,7 @@ pub fn apply_edits(text: &str, original: &str, edits: Vec<HopEdit>) -> (String, 
     let max_from = 40.max(text.chars().count() / 4);
     let mut ordered: Vec<(usize, HopEdit)> = edits
         .into_iter()
+        .map(|e| whole_word(text, e))
         .map(|e| (text.find(&e.from).unwrap_or(usize::MAX), e))
         .collect();
     ordered.sort_by_key(|(pos, _)| *pos);
@@ -192,6 +193,44 @@ pub fn apply_edits(text: &str, original: &str, edits: Vec<HopEdit>) -> (String, 
         }
     }
     (current, edits)
+}
+
+/// A short `from` such as "4" also sits inside "14". When it stands alone in
+/// one place only, take the characters around it into the edit, so that place
+/// is the match.
+fn whole_word(text: &str, mut edit: HopEdit) -> HopEdit {
+    let word = |c: char| c.is_alphanumeric();
+    if !(edit.from.starts_with(word) && edit.from.ends_with(word) && edit.to.starts_with(word))
+        || text.matches(edit.from.as_str()).count() < 2
+    {
+        return edit;
+    }
+    // "4" is not alone in "4.5" either.
+    let joined = |c: Option<char>, beyond: Option<char>| {
+        c.is_some_and(|c| {
+            word(c) || (".,:-'".contains(c) && beyond.is_some_and(|b| b.is_alphanumeric()))
+        })
+    };
+    let mut alone = text.match_indices(edit.from.as_str()).filter(|(at, from)| {
+        let mut before = text[..*at].chars().rev();
+        let mut after = text[at + from.len()..].chars();
+        !joined(before.next(), before.next()) && !joined(after.next(), after.next())
+    });
+    let (Some((at, from)), None) = (alone.next(), alone.next()) else {
+        return edit;
+    };
+    let before = text[..at].chars().next_back().map(String::from);
+    let after = text[at + from.len()..].chars().next().map(String::from);
+    let (before, after) = (before.unwrap_or_default(), after.unwrap_or_default());
+    for (before, after) in [(before.as_str(), ""), (before.as_str(), after.as_str())] {
+        let wide = format!("{before}{from}{after}");
+        if text.matches(wide.as_str()).count() == 1 {
+            edit.to = format!("{before}{}{after}", edit.to);
+            edit.from = wide;
+            break;
+        }
+    }
+    edit
 }
 
 /// Apply the edits of the hop that answers the drift guard: whole rewritten
@@ -468,12 +507,30 @@ mod tests {
             "Log in. Verify the settings."
         );
     }
+
+    #[test]
+    fn a_number_inside_a_longer_one_does_not_block_its_edit() {
+        let original = "The 14-lane rollout cut average waits from 9 to 4 minutes on 3 June.";
+        let rewrite = "They put in 14 lanes on June 3, and the wait went from 9 to 4.";
+        let (text, edits) = apply_edits(rewrite, original, vec![edit("4", "4 minutes")]);
+        assert_eq!(
+            text,
+            "They put in 14 lanes on June 3, and the wait went from 9 to 4 minutes."
+        );
+        assert!(edits[0].applied);
+        // Two places where it stands alone stay ambiguous.
+        let twice = "Lane 4 opens at 4, not 14.";
+        let (text, edits) = apply_edits(twice, original, vec![edit("4", "4 minutes")]);
+        assert_eq!(text, twice);
+        assert_eq!(edits[0].reason.as_deref(), Some("from not unique"));
+    }
+
     #[test]
     fn duplicate_or_missing_matches_are_skipped() {
         let (text, edits) = apply_edits(
             REWRITE,
             ORIGINAL,
-            vec![edit("at", "on"), edit("Bob", "Tom")],
+            vec![edit("s", "z"), edit("Bob", "Tom")],
         );
         assert_eq!(text, REWRITE);
         assert_eq!(edits[0].reason.as_deref(), Some("from not unique"));

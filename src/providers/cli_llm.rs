@@ -197,7 +197,7 @@ fn fix_register_clause(req: &TranslateRequest) -> String {
 }
 
 /// Repair-brief rule for claims that go missing or change with courtesy text.
-const CLAIM_RULE: &str = "- A thank-you that says who did what is a claim: restore the name and what they did ('Aroha Ngata\'s planning kept it on track'), without the thanks. An aim ('we are committed to', 'we want to') that became a promise ('we will', 'we promise') goes back to an aim. Take out a contact route, place to visit or option the ORIGINAL does not offer, and turn advice to the reader back into the statement it was.\n";
+const CLAIM_RULE: &str = "- A thank-you that says who did what is a claim: restore the name and what they did ('Aroha Ngata\'s planning kept it on track'), without the thanks. An aim ('we are committed to', 'we want to') that became a promise ('we will', 'we promise') goes back to an aim. Take out a contact route, place to visit or option the ORIGINAL does not offer, and turn advice to the reader back into the statement it was. Take out a judgement or degree the ORIGINAL does not give ('warm' is not 'really hot'; a measured result is not also 'it actually works'). A number keeps its unit, what it counts and where the count starts: '8 hours from issue' is not '8 hours', 'from 9 to 4 minutes' is not '9 to 4', '3 pm' is not '3'.\n";
 
 /// Brief of the meaning check (style `judge`): the text is a rewrite of
 /// [`ORIGINAL_KEY`], the answer the JSON [`crate::core::judge::parse`] reads.
@@ -994,8 +994,11 @@ esac
         std::fs::write(&bin, script).unwrap();
         std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o755)).unwrap();
         CliLlm::opencode(
-            &toml::from_str(&format!("bin = {:?}\nmodels = {models}", bin.display().to_string()))
-                .unwrap(),
+            &toml::from_str(&format!(
+                "bin = {:?}\nmodels = {models}",
+                bin.display().to_string()
+            ))
+            .unwrap(),
         )
     }
 
