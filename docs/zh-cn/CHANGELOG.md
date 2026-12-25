@@ -296,7 +296,7 @@ not-a-bot 以新名字延续 translatex 0.3.0。除默认预设外，行为不�
 - 集成 skill `translatex` 改名为 `not-a-bot`。
 - 预设：`standard`（默认）为 LLM 出去、LLM 回来，再加一次只修事实的修复跳（`<llm>:fix`）；`strong` 为 LLM 出去再回来、不带修复（改写最远、检测器分数最低，可能丢事实，一定列在 `missingFacts`）；`light` 不变。`standard`、`strong` 遇到非 LLM 的 `rewrite_llm` 返回 `INVALID_INPUT`。人性化跳会删掉只表达感受、承诺或客套的句子。
 - 修复跳（`engine:fix`）改为对照原文只修硬事实（名字、地点、产品、数字、日期、金额、币种、ID、版本、路径、代码片段、否定、限定词），会拿到事实检查列出的缺失片段，且从不恢复被删的感受或承诺句。此前修复的是语义。
-- 从源码安装用 `cargo install --git https://github.com/w21180239/not-a-bot`；该 crate 没有发布到 crates.io。
+- 从源码安装用 `cargo install --git https://github.com/PettingFishV/not-a-bot`；该 crate 没有发布到 crates.io。
 
 ### 新增
 
