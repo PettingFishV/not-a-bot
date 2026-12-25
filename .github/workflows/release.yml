@@ -31,9 +31,9 @@ jobs:
           - target: aarch64-unknown-linux-gnu
             os: ubuntu-latest
             cross: true
-          - target: x86_64-apple-darwin
-            os: macos-15
+          # Both Apple targets share one job: hosted arm64 runners are scarce.
           - target: aarch64-apple-darwin
+            also: x86_64-apple-darwin
             os: macos-15
           - target: x86_64-pc-windows-msvc
             os: windows-latest
@@ -42,7 +42,7 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.target }}
+          targets: ${{ matrix.target }}${{ matrix.also && format(',{0}', matrix.also) || '' }}
 
       - uses: Swatinem/rust-cache@v2
         with:
@@ -55,29 +55,42 @@ jobs:
           sudo apt-get install -y gcc-aarch64-linux-gnu
 
       - name: Build
+        shell: bash
         env:
           CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
-        run: cargo build --release --locked --target ${{ matrix.target }}
+          TARGETS: ${{ matrix.target }} ${{ matrix.also }}
+        run: |
+          set -euo pipefail
+          for target in $TARGETS; do
+            cargo build --release --locked --target "$target"
+          done
 
       - name: Package
         shell: bash
+        env:
+          TARGETS: ${{ matrix.target }} ${{ matrix.also }}
         run: |
           set -euo pipefail
-          name="not-a-bot-${{ matrix.target }}"
-          mkdir -p dist
-          if [[ "${{ matrix.os }}" == windows-* ]]; then
-            cp "target/${{ matrix.target }}/release/not-a-bot.exe" dist/
-            cp "target/${{ matrix.target }}/release/nab.exe" dist/
-          else
-            cp "target/${{ matrix.target }}/release/not-a-bot" dist/
-            cp "target/${{ matrix.target }}/release/nab" dist/
-          fi
-          tar -czf "${name}.tar.gz" -C dist .
+          ext=""
+          if [[ "${{ matrix.os }}" == windows-* ]]; then ext=".exe"; fi
+          for target in $TARGETS; do
+            mkdir -p "dist/${target}"
+            cp "target/${target}/release/not-a-bot${ext}" "dist/${target}/"
+            cp "target/${target}/release/nab${ext}" "dist/${target}/"
+            tar -czf "not-a-bot-${target}.tar.gz" -C "dist/${target}" .
+          done
 
       - uses: actions/upload-artifact@v7
         with:
           name: not-a-bot-${{ matrix.target }}
           path: not-a-bot-${{ matrix.target }}.tar.gz
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        if: matrix.also
+        with:
+          name: not-a-bot-${{ matrix.also }}
+          path: not-a-bot-${{ matrix.also }}.tar.gz
           if-no-files-found: error
 
   publish:
