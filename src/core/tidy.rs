@@ -277,7 +277,10 @@ mod tests {
     #[test]
     fn a_space_before_a_comma_goes() {
         let spaced = "Starts June 15, 2027 , 2,000 titles";
-        assert_eq!(tidy("It starts June 15, 2027.", spaced), "Starts June 15, 2027, 2,000 titles");
+        assert_eq!(
+            tidy("It starts June 15, 2027.", spaced),
+            "Starts June 15, 2027, 2,000 titles"
+        );
         assert_eq!(tidy("Type a , b here.", "Type a , b"), "Type a , b");
     }
 
