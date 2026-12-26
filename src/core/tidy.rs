@@ -68,6 +68,7 @@ const EVERYDAY: &[&str] = &[
     "ask",
     "avoid",
     "bags",
+    "based",
     "bake",
     "bikes",
     "book",

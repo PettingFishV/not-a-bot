@@ -465,6 +465,9 @@ impl Engine {
                 metadata.insert(REGISTER_KEY.into(), register_meta.clone());
                 if spec.to == Target::Source {
                     metadata.insert(crate::providers::cli_llm::BACK_KEY.into(), true.into());
+                    if hops.iter().any(|h| h.to == to) {
+                        metadata.insert(crate::providers::cli_llm::AGAIN_KEY.into(), true.into());
+                    }
                 }
                 // The first hop's input is the original already. Without inline repair
                 // (standard), only the fix hop sees it.
@@ -2326,6 +2329,15 @@ mod tests {
                 })
                 .collect();
             assert_eq!(got, styles, "{preset}");
+            let again: Vec<usize> = (0..calls.len())
+                .filter(|i| calls[*i].1.contains_key("not-a-bot.again"))
+                .collect();
+            let second_back = if preset == "standard" {
+                vec![3]
+            } else {
+                vec![]
+            };
+            assert_eq!(again, second_back, "{preset}");
             assert_eq!(
                 calls[back].1.contains_key("not-a-bot.original"),
                 back_sees_original,
@@ -2574,7 +2586,7 @@ mod tests {
         let out = engine.rewrite(&req).await.expect("rewrite").response;
         assert_eq!(
             out.text,
-            "They shipped the app Monday. \"We built it to make farming simple,\" says Ana"
+            "They shipped the app Mon. \"We built it to make farming simple,\" says Ana"
         );
         assert!(
             !out.warnings.iter().any(|w| w.contains("farming simple")),
@@ -2600,7 +2612,10 @@ mod tests {
         req.text = QUOTE_TEXT.into();
         req.chain = vec!["mt:zh".into(), "mt:en".into()];
         let out = engine.rewrite(&req).await.expect("rewrite").response;
-        assert_eq!(out.text, QUOTE_TEXT.trim_end_matches('.'));
+        assert_eq!(
+            out.text,
+            QUOTE_TEXT.trim_end_matches('.').replace("Monday", "Mon")
+        );
         assert!(!seen.lock().unwrap()[0].text.contains("farming"));
     }
 

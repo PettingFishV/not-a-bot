@@ -78,8 +78,12 @@ pub const DEFAULT: &[Rule] = &[
     Rule::Dates,
     Rule::Numbers,
     Rule::Contractions,
+    Rule::Expand,
+    Rule::Times,
+    Rule::Days,
     Rule::Joins,
     Rule::Words,
+    Rule::Plus,
     Rule::Stops,
 ];
 
@@ -458,6 +462,7 @@ fn days(text: &str, fixed: &[Range<usize>]) -> String {
         let before = prev_token(text, m.start);
         let lead = text[..m.start].trim_end();
         let named = lead.len() < m.start
+            && before.ends_with(char::is_alphanumeric)
             && capital(before)
             && !sentence_initial(text, lead.len() - before.len())
             || ["Black", "Good", "Cyber", "Easter"].contains(&before);
@@ -542,6 +547,8 @@ const OWN_SENTENCE: &[&str] = &[
     "only",
     "without",
 ];
+/// "Plan B".
+static LABEL: Lazy<Regex> = Lazy::new(|| re(r"^ [A-HJ-Z]\b"));
 static COMMA_AND: Lazy<Regex> = Lazy::new(|| re(r", (and|but|so|or) "));
 static SENTENCE_END: Lazy<Regex> = Lazy::new(|| re(r"[.!?] |\n"));
 /// A condition would also cover a clause joined to it.
@@ -585,7 +592,9 @@ fn joins(source: &str, text: &str, spans: &[String]) -> String {
         let name = word == "I"
             || CALENDAR.contains(&word)
             || !FUNCTION_WORDS.contains(&lower.as_str())
-                && (inside_sentence(source, word) || inside_sentence(&out, word));
+                && (LABEL.is_match(rest)
+                    || inside_sentence(source, word)
+                    || inside_sentence(&out, word));
         let line = rest.lines().next().unwrap_or("");
         // "Sam", "Mara Chen, Support" close a message.
         let sign_off = name && word != "I" && line.split_whitespace().count() < 4;
@@ -1349,6 +1358,12 @@ const FIXED_PAIRS: &[&str] = &[
 
 fn plus(text: &str, fixed: &[Range<usize>]) -> String {
     swap(text, fixed, &AND, |_, m| {
+        // One to a clause: "warmer + livelier and brings out the glow".
+        let from = text[..m.start].rfind([',', ';', ':', '.', '(', '\n']);
+        let clause = &text[from.unwrap_or(0)..m.start];
+        if clause.contains(" and ") || clause.contains(" + ") {
+            return None;
+        }
         let (prev, next) = (prev_token(text, m.start), next_token(text, m.end));
         let (a, b) = (bare(prev), bare(next));
         let number = |w: &str, t: &str| {
@@ -1365,7 +1380,8 @@ fn plus(text: &str, fixed: &[Range<usize>]) -> String {
         if a.is_empty()
             || b.is_empty()
             || a == b
-            || b == "so"
+            || ["so", "neither", "then", "another"].contains(&b.as_str())
+            || AND_FIRST.contains(&b.as_str())
             || ["try", "go", "come", "wait", "between"].contains(&a.as_str())
             || number(&a, prev)
             || number(&b, next)
@@ -1615,6 +1631,10 @@ mod tests {
                 "The van broke down. On Monday we close.",
                 "The van broke down and on Monday we close.",
             ),
+            (
+                "The scan was slow. Response B found the index.",
+                "The scan was slow, Response B found the index.",
+            ),
         ] {
             let got = apply_from(source, from, &[Rule::Joins], &[]).unwrap();
             assert_eq!(got, to);
@@ -1701,8 +1721,8 @@ mod tests {
         turns(
             Rule::Days,
             &[(
-                "We open Monday-Friday, or Saturday January 3, by Wednesday",
-                "We open Mon-Fri, or Sat January 3, by Wed",
+                "We open Monday-Friday, or Saturday January 3, at Noor Market, Wednesday",
+                "We open Mon-Fri, or Sat January 3, at Noor Market, Wed",
             )],
         );
         same(
@@ -2004,6 +2024,14 @@ mod tests {
             &[
                 ("bread and milk", "bread + milk"),
                 ("bread, eggs, and milk", "bread, eggs + milk"),
+                (
+                    "It is warm and light and lasts, bright and cheap",
+                    "It is warm + light and lasts, bright + cheap",
+                ),
+                (
+                    "Sign it and if it fails, call",
+                    "Sign it and if it fails, call",
+                ),
             ],
         );
         same(
