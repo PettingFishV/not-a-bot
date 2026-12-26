@@ -1298,12 +1298,12 @@ static DASH: Lazy<Regex> =
 
 /// "it counts \u{2014} she cannot walk far \u{2014} and checks": with commas the
 /// aside would take over the verb after it.
-static ASIDE: Lazy<Regex> = Lazy::new(|| {
+static DASH_PAIR: Lazy<Regex> = Lazy::new(|| {
     re(r"(\w)[ \t]*\u{2014}[ \t]*([^\u{2014}.!?;:()\n]+?)[ \t]*\u{2014}[ \t]*(and|or) ")
 });
 
 fn dashes(text: &str, fixed: &[Range<usize>], spans: &[String]) -> String {
-    let aside = swap(text, fixed, &ASIDE, |c, _| {
+    let aside = swap(text, fixed, &DASH_PAIR, |c, _| {
         Some(format!("{} ({}) {} ", &c[1], &c[2], &c[3]))
     });
     let (text, fixed) = (aside.as_str(), &fixed_ranges(&aside, spans));
