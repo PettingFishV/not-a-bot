@@ -66,8 +66,6 @@ pub fn preserve_clause(req: &TranslateRequest) -> Option<String> {
 pub const REGISTER_KEY: &str = "not-a-bot.register";
 /// Set on the hop that returns to the source language.
 pub const BACK_KEY: &str = "not-a-bot.back";
-/// Set on a second return to the source language: the draft is short, cut it again.
-pub const AGAIN_KEY: &str = "not-a-bot.again";
 
 /// Register class and marker list from [`REGISTER_KEY`]; `neutral` and no
 /// markers when absent.
@@ -521,12 +519,6 @@ const CUT: &str = "Cut hard: a reader should get it in half the words. Drop gree
 /// Fewer, fuller sentences, for the hop back.
 const JOIN: &str = "Aim for half as many sentences as the text has: put a point into another sentence as a few words, or leave it out when the rest makes it plain.";
 
-const RHYTHM: &str = "Let the rhythm be uneven: a short sentence, then a long one that runs on a bit, a fragment now and then.";
-
-/// [`RHYTHM`] and an extra cut on the second hop back.
-const QUICK_NOTE: &str = "Write it as a quick work note you type between 2 tasks: clipped, everyday words, side details in brackets, 1 or 2 very short paragraphs with one point each, no scene-setting and no polish.";
-const CUT_AGAIN: &str = " The draft is already short. Cut it again, to about two thirds of its words: drop reasons and extras the reader does not act on, link words, and any word the line works without. Every name, number, date, condition, limit and thing to do stays.";
-
 /// What a cut may never lose, for the hop back.
 const KEEP: &str = "keep every number, name, date, amount, deadline, condition, limit, caveat, negation, term and required action, and every claim or reason the reader could not work out from the rest";
 
@@ -544,11 +536,6 @@ fn plain_words(target_lang: &str) -> String {
     format!(
         "Say it in very plain, everyday {target}, with words and grammar a ten-year-old knows{examples}. Only terms the text needs stay as they are. Relaxed and natural, like talk; polish does not matter."
     )
-}
-
-/// The English draft came back once already; other languages are not measured.
-fn second_back(req: &TranslateRequest) -> bool {
-    req.metadata.contains_key(AGAIN_KEY) && req.target_lang.starts_with("en")
 }
 
 /// The hop back into the source language takes the voice brief in place of the shape rules.
@@ -680,11 +667,9 @@ First compare the text with the original. Wherever meaning was lost, changed or 
              as written. Output only the {target} translation, with no preamble or notes."
         ),
         "humanize" if voice_back(req) => format!(
-            "Translate the text below from {source} into {target} the way one particular person would write it up in their own words, for people they know. Avoid the most predictable word or phrase at each point: where an AI would write 'significant', 'crucial', 'ensure', 'foster', 'enhance', 'seamless', 'landscape', 'navigate' or 'robust', pick the plainer or more idiomatic thing a person actually says.{} {} Prefer concrete verbs and idioms over abstract nouns. Do not make every paragraph the same shape, and do not end paragraphs on a neat summarising line. {CUT} {JOIN} {} Hard rules: {KEEP} (you may reorder sentences within a paragraph); keep who did what, also inside a thank-you; keep who a sentence is about, so a statement about the writer's side never becomes advice to the reader; keep an aim an aim ('we're committed to', 'we want to' is no promise and no 'we will'); offer no contact route, place to visit or option the text does not offer; copy names, IDs, paths, URLs, code spans, placeholders and markup exactly; add no new fact, example or opinion; keep the certainty.{} Output only the {target} text, with no preamble or notes.",
+            "Translate the text below from {source} into {target} the way one particular person would write it up in their own words, for people they know. Avoid the most predictable word or phrase at each point: where an AI would write 'significant', 'crucial', 'ensure', 'foster', 'enhance', 'seamless', 'landscape', 'navigate' or 'robust', pick the plainer or more idiomatic thing a person actually says.{} Let the rhythm be uneven: a short sentence, then a long one that runs on a bit, a fragment now and then. Prefer concrete verbs and idioms over abstract nouns. Do not make every paragraph the same shape, and do not end paragraphs on a neat summarising line. {CUT} {JOIN} {} Hard rules: {KEEP} (you may reorder sentences within a paragraph); keep who did what, also inside a thank-you; keep who a sentence is about, so a statement about the writer's side never becomes advice to the reader; keep an aim an aim ('we're committed to', 'we want to' is no promise and no 'we will'); offer no contact route, place to visit or option the text does not offer; copy names, IDs, paths, URLs, code spans, placeholders and markup exactly; add no new fact, example or opinion; keep the certainty. Output only the {target} text, with no preamble or notes.",
             if register_of(req).0 == "formal" { "" } else { " Use contractions." },
-            if second_back(req) { QUICK_NOTE } else { RHYTHM },
-            plain_words(&req.target_lang),
-            if second_back(req) { CUT_AGAIN } else { "" }
+            plain_words(&req.target_lang)
         ),
         "humanize" if not_casual(req) => format!(
             "Translate the text below from {source} into {target}, and while translating rewrite it the way a capable person writes to one reader, not the way an AI writes. Fix the shape, not just the words: state claims directly instead of 'not just X, it's Y' or 'X, not Y' foils nobody raised; drop filler openers ('In today's...', 'When it comes to', 'It's worth noting'), signpost closers and summary lines, run-ups ('Here's the thing'), deep-sounding sayings ('At its core'), inflated significance and promotional adjectives, and reflexive lists of three. Use plain words and varied sentence length. Delete sentences that only express feelings or pledges (thanks for patience or hard work, excitement, pride, 'we remain committed', 'we look forward') and closing pleasantries. Before deleting one, move any name, place, number, date or amount in it into a sentence you keep. A thank-you that says who did what is a fact: cut the thanks, keep the person and what they did ('Aroha Ngata's planning kept every stage on track'). A plan or aim stays a plan or aim, never a promise. Hard rules: keep every fact, name, number, date, currency, ID, path, URL and code span exactly as written (copy names letter for letter, do not translate or respell them); keep placeholders and markup untouched; add nothing that is not in the text; keep the meaning and certainty. Output only the rewritten {target} text, with no preamble or notes."
@@ -1162,11 +1147,6 @@ Aroha owes NZD 18,900.
         );
         assert!(p.contains("everyday English, with words"), "{p}");
         assert!(p.contains("'find out'"), "{p}");
-        assert!(p.contains(RHYTHM) && !p.contains(CUT_AGAIN), "{p}");
-        r.metadata.insert(AGAIN_KEY.into(), true.into());
-        let p = build_prompt(&r).unwrap();
-        assert!(p.contains(QUICK_NOTE) && p.contains(CUT_AGAIN), "{p}");
-        assert!(!p.contains(RHYTHM), "{p}");
         r.target_lang = "ja".into();
         let p = build_prompt(&r).unwrap();
         assert!(p.contains("everyday Japanese, with words"), "{p}");
