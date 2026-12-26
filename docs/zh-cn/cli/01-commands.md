@@ -67,7 +67,7 @@ not-a-bot rewrite "…" --from en --chain "opencode-cli:zh,edge:en,opencode-cli:
 
 ```bash
 nab plain "We utilized three servers on 1 May." --format text   # We used 3 servers on May 1.
-nab plain --rules default,plus < draft.md
+nab plain --rules default,marks < draft.md
 ```
 
 按固定规则把英文换成大白话：不联网，不用模型。每次 `rewrite` 得到英文结果后，在事实和引文检查之后也会跑同一套规则；用 `rewrite --plain` 或配置项 `rewrite_plain` 选择。非英文文本原样返回。
@@ -75,11 +75,14 @@ nab plain --rules default,plus < draft.md
 | 规则 | 默认 | 作用 |
 | --- | --- | --- |
 | `cliches` | 开 | 删掉 "It is worth noting that"、"In conclusion," 之类 |
-| `dashes` | 开 | 长破折号换成逗号或冒号 |
+| `dashes` | 开 | 长破折号换成逗号或冒号；"and" 前的插入语改放进括号 |
 | `dates` | 开 | "1 January" 换成 "January 1" |
 | `numbers` | 开 | "three" 换成 "3" |
 | `contractions` | 开 | "$90's a lot" 换成 "$90 is a lot"，"3.2'll" 换成 "3.2 will"，"the fridge's unplugged" 换成 "the fridge is unplugged" |
-| `joins` | 开 | 把短句连着说："it opens at 9; call Dana. It's free, and warm" 换成 "it opens at 9, call Dana, it's free and warm"。条件（"if"、"until"）后面的分句和用分号隔开的清单不动 |
+| `joins` | 开 | 把短句连着说："it opens at 9; call Dana. It's free, and warm" 换成 "it opens at 9, call Dana, it's free and warm"。以 "if"、"when"、"on"、"before" 开头的句子用 "and" 接上。条件（"if"、"until"）后面的分句、首词可能是人名的句子和用分号隔开的清单不动 |
+| `expand` | 开 | "it's" 换成 "it is"，"don't" 换成 "do not"，"we'll" 换成 "we will" |
+| `times` | 开 | "9:00 p.m." 换成 "9pm" |
+| `days` | 开 | "Monday" 换成 "Mon" |
 | `splices` | 关 | 用逗号硬连的两句改用分号："it opens at 9, call Dana" 换成 "it opens at 9; call Dana" |
 | `words` | 开 | "obtain assistance" 换成 "get help" |
 | `stops` | 开 | 150 词以内的文本：段落和列表项末尾不加句号 |
@@ -87,7 +90,7 @@ nab plain --rules default,plus < draft.md
 | `repeats` | 关 | 删掉与前文逐字相同的行 |
 | `count` | 关 | "Run 1, Run 2 and Run 3" 换成 "3 Run" |
 | `commas` | 关 | "2,400" 换成 "2400" |
-| `plus` | 关 | "and" 换成 "+" |
+| `plus` | 开 | "and" 换成 "+"，每个分句只换一处 |
 
 `--rules` 和 `--plain` 接受规则名、`default`、`all` 或 `none`。直接引语、代码、URL、路径、ID、人名、标题、法律用语和 `--preserve` 命中的内容不会改。输出：`{"text": "...", "changed": true, "rules": ["cliches", ...]}`。
 

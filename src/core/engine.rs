@@ -792,7 +792,7 @@ impl Engine {
         };
         let finished = if english {
             let finished = crate::core::tidy::tidy(&req.text, &finished);
-            crate::core::plain::apply(&finished, &plain_rules, &preserve)?
+            crate::core::plain::apply_from(&req.text, &finished, &plain_rules, &preserve)?
         } else {
             finished
         };
@@ -2574,7 +2574,7 @@ mod tests {
         let out = engine.rewrite(&req).await.expect("rewrite").response;
         assert_eq!(
             out.text,
-            "They shipped the app Monday. \"We built it to make farming simple,\" says Ana"
+            "They shipped the app Mon. \"We built it to make farming simple,\" says Ana"
         );
         assert!(
             !out.warnings.iter().any(|w| w.contains("farming simple")),
@@ -2600,7 +2600,10 @@ mod tests {
         req.text = QUOTE_TEXT.into();
         req.chain = vec!["mt:zh".into(), "mt:en".into()];
         let out = engine.rewrite(&req).await.expect("rewrite").response;
-        assert_eq!(out.text, QUOTE_TEXT.trim_end_matches('.'));
+        assert_eq!(
+            out.text,
+            QUOTE_TEXT.trim_end_matches('.').replace("Monday", "Mon")
+        );
         assert!(!seen.lock().unwrap()[0].text.contains("farming"));
     }
 

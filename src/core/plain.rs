@@ -5,6 +5,7 @@
 use crate::core::error::{Error, Result};
 use crate::core::facts::{sentence_initial, FUNCTION_WORDS, PATH, TICKET, URL};
 use crate::core::quotes::quoted;
+use crate::core::tidy::{common_word, inside_sentence, named, CALENDAR, LABEL};
 use once_cell::sync::Lazy;
 use regex::{Captures, Regex};
 use std::ops::Range;
@@ -30,6 +31,12 @@ pub enum Rule {
     Commas,
     /// "$90's a lot" to "$90 is a lot", "the fridge's unplugged" to "the fridge is unplugged".
     Contractions,
+    /// "it's" to "it is", "don't" to "do not".
+    Expand,
+    /// "9:00 p.m." to "9pm".
+    Times,
+    /// "Monday" to "Mon".
+    Days,
     /// "it opens at 9; call Dana. It's free, and warm" to
     /// "it opens at 9, call Dana, it's free and warm".
     Joins,
@@ -54,6 +61,9 @@ pub const ALL: &[Rule] = &[
     Rule::Numbers,
     Rule::Commas,
     Rule::Contractions,
+    Rule::Expand,
+    Rule::Times,
+    Rule::Days,
     Rule::Joins,
     Rule::Splices,
     Rule::Words,
@@ -68,8 +78,12 @@ pub const DEFAULT: &[Rule] = &[
     Rule::Dates,
     Rule::Numbers,
     Rule::Contractions,
+    Rule::Expand,
+    Rule::Times,
+    Rule::Days,
     Rule::Joins,
     Rule::Words,
+    Rule::Plus,
     Rule::Stops,
 ];
 
@@ -85,6 +99,9 @@ impl Rule {
             Rule::Count => "count",
             Rule::Numbers => "numbers",
             Rule::Contractions => "contractions",
+            Rule::Expand => "expand",
+            Rule::Times => "times",
+            Rule::Days => "days",
             Rule::Joins => "joins",
             Rule::Splices => "splices",
             Rule::Words => "words",
@@ -119,6 +136,11 @@ pub fn parse(names: &[String]) -> Result<Vec<Rule>> {
 
 /// Apply `rules` to English `text`; spans matching `preserve` are not touched.
 pub fn apply(text: &str, rules: &[Rule], preserve: &[String]) -> Result<String> {
+    apply_from(text, text, rules, preserve)
+}
+
+/// [`apply`] on a rewrite of `source`, which shows what is a name.
+pub fn apply_from(source: &str, text: &str, rules: &[Rule], preserve: &[String]) -> Result<String> {
     let keep = crate::core::preserve::Preserver::new(preserve)?;
     let mut out = text.to_string();
     for rule in ALL.iter().filter(|r| rules.contains(r)) {
@@ -133,7 +155,7 @@ pub fn apply(text: &str, rules: &[Rule], preserve: &[String]) -> Result<String> 
                 .then(|| c[0].replace(',', ""))
             }),
             Rule::Cliches => cliches(&out, &fixed),
-            Rule::Dashes => dashes(&out, &fixed),
+            Rule::Dashes => dashes(&out, &fixed, &spans),
             Rule::Dates => dates(&out, &fixed),
             Rule::Count => count(&out, &fixed),
             Rule::Numbers => numbers(&out, &fixed),
@@ -141,7 +163,10 @@ pub fn apply(text: &str, rules: &[Rule], preserve: &[String]) -> Result<String> 
                 let nouns = noun_contractions(&out, &fixed);
                 contractions(&nouns, &fixed_ranges(&nouns, &spans))
             }
-            Rule::Joins => joins(&out, &spans),
+            Rule::Expand => expand(&out, &fixed),
+            Rule::Times => times(&out, &fixed),
+            Rule::Days => days(&out, &fixed),
+            Rule::Joins => joins(source, &out, &spans),
             Rule::Splices => splices(&out, &fixed),
             Rule::Words => words(&out, &fixed),
             Rule::Plus => plus(&out, &fixed),
@@ -361,6 +386,96 @@ fn noun_contractions(text: &str, fixed: &[Range<usize>]) -> String {
     })
 }
 
+// ---- contractions written out
+
+static SHORT_FORM: Lazy<Regex> = Lazy::new(|| {
+    re(
+        r"\b(?:([A-Za-z]+)n['\u{2019}]t|([A-Za-z]+)['\u{2019}](ll|re|ve|m)|([Ii]t|[Tt]hat|[Tt]here|[Hh]e|[Ss]he)['\u{2019}]s)\b",
+    )
+});
+/// "don't you", "why isn't it": the long form would need another word order.
+static ASKED: Lazy<Regex> = Lazy::new(|| re(r"^ (?:I|you|we|they|it|he|she|that|there|this)\b"));
+/// After "it's" these make it "it has".
+static HAS: Lazy<Regex> = Lazy::new(|| {
+    re(
+        r"^(?: (?:already|also|just|now|only|never|always|not|since))? (?:got|been|had|left|arrived|become|come|grown|risen|dropped|fallen|happened|started|stopped|begun|expired|failed|worked|run out)\b",
+    )
+});
+
+fn expand(text: &str, fixed: &[Range<usize>]) -> String {
+    swap(text, fixed, &SHORT_FORM, |c, m| {
+        let rest = &text[m.end..];
+        if let Some(verb) = c.get(1) {
+            let verb = verb.as_str();
+            let full = match verb.to_lowercase().as_str() {
+                "ca" => format!("{verb}nnot"),
+                "wo" => format!("{}ill not", &verb[..1]),
+                "do" | "does" | "did" | "is" | "are" | "was" | "were" | "has" | "have" | "had"
+                | "could" | "would" | "should" | "must" | "need" => format!("{verb} not"),
+                _ => return None,
+            };
+            return (!ASKED.is_match(rest)).then_some(full);
+        }
+        if let (Some(word), Some(verb)) = (c.get(2), c.get(3)) {
+            let verb = match verb.as_str() {
+                "ll" => "will",
+                "re" => "are",
+                "ve" => "have",
+                _ => "am",
+            };
+            return Some(format!("{} {verb}", word.as_str()));
+        }
+        let verb = if HAS.is_match(rest) { "has" } else { "is" };
+        Some(format!("{} {verb}", &c[4]))
+    })
+}
+
+// ---- times and weekdays
+
+static CLOCK: Lazy<Regex> = Lazy::new(|| re(r"\b(\d{1,2})(:[0-5]\d)? ?([ap])(?:m\b|\.m\.|\.m\b)"));
+/// What may follow "p.m." inside a sentence with a capital.
+static CLOCK_TAIL: Lazy<Regex> = Lazy::new(|| {
+    re(
+        r"^\s+(?:(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)|January|February|March|April|May|June|July|August|September|October|November|December|[A-Z]{2}|Pacific|Eastern|Central|Mountain)",
+    )
+});
+static NEW_START: Lazy<Regex> = Lazy::new(|| re(r"^\s+[A-Z]"));
+
+fn times(text: &str, fixed: &[Range<usize>]) -> String {
+    swap(text, fixed, &CLOCK, |c, m| {
+        let minutes = c.get(2).map_or("", |x| x.as_str());
+        let minutes = if minutes == ":00" { "" } else { minutes };
+        let rest = &text[m.end..];
+        let ends = c[0].ends_with('.') && NEW_START.is_match(rest) && !CLOCK_TAIL.is_match(rest);
+        let stop = if ends { "." } else { "" };
+        Some(format!("{}{minutes}{}m{stop}", &c[1], &c[3]))
+    })
+}
+
+static WEEKDAY: Lazy<Regex> =
+    Lazy::new(|| re(r"\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun)(?:day|sday|nesday|rsday|urday)\b"));
+
+fn days(text: &str, fixed: &[Range<usize>]) -> String {
+    swap(text, fixed, &WEEKDAY, |c, m| {
+        let rest = &text[m.end..];
+        // "Black Friday", "Friday's", "Sunday Market" are names or possessives.
+        let before = prev_token(text, m.start);
+        let lead = text[..m.start].trim_end();
+        let named = lead.len() < m.start
+            && before.ends_with(char::is_alphanumeric)
+            && capital(before)
+            && !sentence_initial(text, lead.len() - before.len())
+            || ["Black", "Good", "Cyber", "Easter"].contains(&before);
+        let next = next_token(text, m.end);
+        let titled = rest.starts_with(' ')
+            && capital(next)
+            && !MONTHS
+                .split('|')
+                .any(|x| x.eq_ignore_ascii_case(&bare(next)));
+        (!named && !titled && !rest.starts_with(['\'', '\u{2019}'])).then(|| c[1].to_string())
+    })
+}
+
 // ---- 2 sentences glued by a comma
 
 static COMMA: Lazy<Regex> = Lazy::new(|| re(r", "));
@@ -414,8 +529,24 @@ static SEMI: Lazy<Regex> = Lazy::new(|| re(r"; +"));
 /// "2) pull the tray"
 static STEP: Lazy<Regex> = Lazy::new(|| re(r"^\(?\d+[.)] "));
 /// The word before the stop is no abbreviation ("p.m.", "etc.").
-static PRONOUN_START: Lazy<Regex> =
-    Lazy::new(|| re(r"([a-z]{2}|[0-9)])\. +(I|It|They|You|We|That|This)(['\u{2019} ])"));
+static NEXT_START: Lazy<Regex> =
+    Lazy::new(|| re(r"([a-z]{2}|[0-9)%])\. +(I|[A-Z][a-z]+)(['\u{2019},: ])"));
+/// After a bare comma these could be read as part of the sentence before, so
+/// they join with "and".
+const AND_FIRST: &[&str] = &[
+    "if", "when", "whenever", "once", "while", "before", "after", "for", "on", "from", "by",
+    "within", "at", "as", "in", "during",
+];
+/// These limit the sentence before.
+const OWN_SENTENCE: &[&str] = &[
+    "unless",
+    "until",
+    "till",
+    "otherwise",
+    "except",
+    "only",
+    "without",
+];
 static COMMA_AND: Lazy<Regex> = Lazy::new(|| re(r", (and|but|so|or) "));
 static SENTENCE_END: Lazy<Regex> = Lazy::new(|| re(r"[.!?] |\n"));
 /// A condition would also cover a clause joined to it.
@@ -424,7 +555,7 @@ static CONDITION: Lazy<Regex> = Lazy::new(|| {
 });
 
 /// Fewer full stops and semicolons, one clause running into the next.
-fn joins(text: &str, spans: &[String]) -> String {
+fn joins(source: &str, text: &str, spans: &[String]) -> String {
     // What the sentence says since its last semicolon.
     let clause = |text: &str, at: usize| {
         let from = SENTENCE_END.find_iter(&text[..at]).last();
@@ -449,17 +580,43 @@ fn joins(text: &str, spans: &[String]) -> String {
             && !CONDITION.is_match(&before))
         .then(|| ", ".to_string())
     });
-    let out = swap(&out, &fixed_ranges(&out, spans), &PRONOUN_START, |c, m| {
+    let out = swap(&out, &fixed_ranges(&out, spans), &NEXT_START, |c, m| {
         let before = clause(&out, m.start);
         // "1. It opens" is a list number.
         let short = before.split_whitespace().count() < 2;
-        let word = if &c[2] == "I" {
-            "I".into()
+        let word = &c[2];
+        let lower = word.to_lowercase();
+        let rest = &out[m.end - c[3].len()..];
+        let name = word == "I"
+            || CALENDAR.contains(&word)
+            || !FUNCTION_WORDS.contains(&lower.as_str())
+                && (LABEL.is_match(rest)
+                    || inside_sentence(source, word)
+                    || inside_sentence(&out, word));
+        let line = rest.lines().next().unwrap_or("");
+        // "Sam", "Mara Chen, Support" close a message.
+        let sign_off = name && word != "I" && line.split_whitespace().count() < 4;
+        let word = if name {
+            word.to_string()
+        } else if common_word(source, word, rest)
+            || !named(source, word) && common_word(&out, word, rest)
+        {
+            lower.clone()
         } else {
-            c[2].to_lowercase()
+            // It may be a name.
+            return None;
         };
-        (!short && !out[..m.start + c[1].len()].ends_with("etc") && !CONDITION.is_match(&before))
-            .then(|| format!("{}, {word}{}", &c[1], &c[3]))
+        (!short
+            && !sign_off
+            && !OWN_SENTENCE.contains(&lower.as_str())
+            && !(AND_FIRST.contains(&lower.as_str()) && before.contains(" or "))
+            && !out[..m.start + c[1].len()].ends_with("etc")
+            && !CONDITION.is_match(&before))
+        .then(|| {
+            let and = AND_FIRST.contains(&lower.as_str());
+            let sep = if and { " and" } else { "," };
+            format!("{}{sep} {word}{}", &c[1], &c[3])
+        })
     });
     swap(&out, &fixed_ranges(&out, spans), &COMMA_AND, |c, m| {
         let before = clause(&out, m.start);
@@ -1139,7 +1296,17 @@ fn cliches(text: &str, fixed: &[Range<usize>]) -> String {
 static DASH: Lazy<Regex> =
     Lazy::new(|| re(r"[ \t]*\u{2014}[ \t]*|[ \t]+\u{2013}[ \t]+|[ \t]+--[ \t]+"));
 
-fn dashes(text: &str, fixed: &[Range<usize>]) -> String {
+/// "it counts \u{2014} she cannot walk far \u{2014} and checks": with commas the
+/// aside would take over the verb after it.
+static DASH_PAIR: Lazy<Regex> = Lazy::new(|| {
+    re(r"(\w)[ \t]*\u{2014}[ \t]*([^\u{2014}.!?;:()\n]+?)[ \t]*\u{2014}[ \t]*(and|or) ")
+});
+
+fn dashes(text: &str, fixed: &[Range<usize>], spans: &[String]) -> String {
+    let aside = swap(text, fixed, &DASH_PAIR, |c, _| {
+        Some(format!("{} ({}) {} ", &c[1], &c[2], &c[3]))
+    });
+    let (text, fixed) = (aside.as_str(), &fixed_ranges(&aside, spans));
     swap(text, fixed, &DASH, |_, m| {
         let line = text[..m.start].rsplit('\n').next().unwrap_or("");
         let (before, after) = (line.chars().next_back()?, text[m.end..].chars().next()?);
@@ -1156,8 +1323,10 @@ fn dashes(text: &str, fixed: &[Range<usize>]) -> String {
             .strip_prefix("- ")
             .or_else(|| item.strip_prefix("* "))
             .is_some_and(|l| l.split_whitespace().count() <= 4 && !l.contains([',', ':', '.']));
+        // "at 2 p.m. \u{2014} bring lamps" still needs a mark.
+        let dotted = DOTTED.is_match(line) && !line.ends_with("..");
         Some(
-            if before.is_ascii_punctuation() && ",;:.!?".contains(before) {
+            if !dotted && before.is_ascii_punctuation() && ",;:.!?".contains(before) {
                 " "
             } else if label {
                 ": "
@@ -1199,6 +1368,12 @@ const FIXED_PAIRS: &[&str] = &[
 
 fn plus(text: &str, fixed: &[Range<usize>]) -> String {
     swap(text, fixed, &AND, |_, m| {
+        // One to a clause: "warmer + livelier and brings out the glow".
+        let from = text[..m.start].rfind([',', ';', ':', '.', '(', '\n']);
+        let clause = &text[from.unwrap_or(0)..m.start];
+        if clause.contains(" and ") || clause.contains(" + ") {
+            return None;
+        }
         let (prev, next) = (prev_token(text, m.start), next_token(text, m.end));
         let (a, b) = (bare(prev), bare(next));
         let number = |w: &str, t: &str| {
@@ -1215,7 +1390,8 @@ fn plus(text: &str, fixed: &[Range<usize>]) -> String {
         if a.is_empty()
             || b.is_empty()
             || a == b
-            || b == "so"
+            || ["so", "neither", "then", "another"].contains(&b.as_str())
+            || AND_FIRST.contains(&b.as_str())
             || ["try", "go", "come", "wait", "between"].contains(&a.as_str())
             || number(&a, prev)
             || number(&b, next)
@@ -1441,6 +1617,130 @@ mod tests {
                 "Mask the key, or log its ID, and rotate it now",
                 "Tell us if it leaks, and bring a towel",
                 "It can backfire, though, and kids tire of it",
+            ],
+        );
+    }
+
+    #[test]
+    fn any_plain_start_joins_and_a_name_keeps_its_capital() {
+        let source = "Refit the wheel. Tickets are free. Ask Tom Reed. Zorin sends it.";
+        for (from, to) in [
+            (
+                "Doors open at 9. Tickets are free. Refit the wheel.",
+                "Doors open at 9, tickets are free, refit the wheel.",
+            ),
+            (
+                "Doors open at 9. Tom Reed has the tickets now.",
+                "Doors open at 9, Tom Reed has the tickets now.",
+            ),
+            (
+                "Send the form. If it fails, call Dana.",
+                "Send the form and if it fails, call Dana.",
+            ),
+            (
+                "The van broke down. On Monday we close.",
+                "The van broke down and on Monday we close.",
+            ),
+            (
+                "The scan was slow. Response B found the index.",
+                "The scan was slow, Response B found the index.",
+            ),
+        ] {
+            let got = apply_from(source, from, &[Rule::Joins], &[]).unwrap();
+            assert_eq!(got, to);
+        }
+        for same in [
+            "Doors open at 9. Zorin sends it.",
+            "Send the form. Unless it fails, stay home.",
+            "Send the form or call. If it fails, ask Dana.",
+            "If it fails, call Dana. If it works, stay.",
+            "See you at the door. Tom Reed",
+        ] {
+            let got = apply_from(source, same, &[Rule::Joins], &[]).unwrap();
+            assert_eq!(got, same);
+        }
+    }
+
+    #[test]
+    fn a_dash_after_a_dotted_time_turns_into_a_comma() {
+        turns(
+            Rule::Dashes,
+            &[(
+                "It runs to 2 p.m. \u{2014} bring lamps",
+                "It runs to 2 p.m., bring lamps",
+            )],
+        );
+    }
+
+    #[test]
+    fn short_forms_are_written_out() {
+        turns(
+            Rule::Expand,
+            &[
+                (
+                    "It's late and we can't go, they won't wait",
+                    "It is late and we cannot go, they will not wait",
+                ),
+                (
+                    "That\u{2019}s fine, I'm in, you'll see they're here, we've time",
+                    "That is fine, I am in, you will see they are here, we have time",
+                ),
+                (
+                    "It's been slow and he's already left",
+                    "It has been slow and he has already left",
+                ),
+                (
+                    "Volunteers'll help, don't bring food",
+                    "Volunteers will help, do not bring food",
+                ),
+            ],
+        );
+        same(
+            Rule::Expand,
+            &[
+                "Why don't you call",
+                "It is open, isn't it",
+                "Ana's plan and the team's list",
+                "Let's go, I'd wait",
+                "She said \"it's late and we can't stay\" twice",
+            ],
+        );
+    }
+
+    #[test]
+    fn times_and_weekdays_are_short() {
+        turns(
+            Rule::Times,
+            &[
+                (
+                    "Open 9:00 a.m. to 5:30 p.m. daily",
+                    "Open 9am to 5:30pm daily",
+                ),
+                (
+                    "Doors shut at 9 p.m. Call Dana",
+                    "Doors shut at 9pm. Call Dana",
+                ),
+                (
+                    "At 3 p.m. Friday, 4 PM and 6:00 pm",
+                    "At 3pm Friday, 4 PM and 6pm",
+                ),
+                ("Come by 5 p.m.", "Come by 5pm"),
+            ],
+        );
+        same(Rule::Times, &["Room 9 amps up", "At 18:00 we close"]);
+        turns(
+            Rule::Days,
+            &[(
+                "We open Monday-Friday, or Saturday January 3, at Noor Market, Wednesday",
+                "We open Mon-Fri, or Sat January 3, at Noor Market, Wed",
+            )],
+        );
+        same(
+            Rule::Days,
+            &[
+                "The Black Friday sale",
+                "The Sunday Market opens",
+                "Friday's shift and Mondays",
             ],
         );
     }
@@ -1677,6 +1977,10 @@ mod tests {
                     "The test, our first, failed.",
                 ),
                 ("It broke\u{2014}again.", "It broke, again."),
+                (
+                    "It starts with the limit\u{2014}she cannot walk far\u{2014}and checks the lifts",
+                    "It starts with the limit (she cannot walk far) and checks the lifts",
+                ),
                 ("- Backup \u{2014} runs at night", "- Backup: runs at night"),
             ],
         );
@@ -1734,6 +2038,14 @@ mod tests {
             &[
                 ("bread and milk", "bread + milk"),
                 ("bread, eggs, and milk", "bread, eggs + milk"),
+                (
+                    "It is warm and light and lasts, bright and cheap",
+                    "It is warm + light and lasts, bright + cheap",
+                ),
+                (
+                    "Sign it and if it fails, call",
+                    "Sign it and if it fails, call",
+                ),
             ],
         );
         same(

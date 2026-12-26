@@ -36,7 +36,7 @@ fn close_commas(original: &str, text: &str) -> String {
     SPACED.replace_all(text, "$1, ").into_owned()
 }
 
-const CALENDAR: &[&str] = &[
+pub(crate) const CALENDAR: &[&str] = &[
     "Monday",
     "Tuesday",
     "Wednesday",
@@ -60,10 +60,18 @@ const CALENDAR: &[&str] = &[
 
 /// Everyday words that open a sentence or list item and are never a name.
 const EVERYDAY: &[&str] = &[
+    "add",
+    "agree",
     "all",
+    "answer",
     "any",
+    "ask",
+    "avoid",
     "bags",
+    "based",
+    "bake",
     "bikes",
+    "book",
     "books",
     "both",
     "boxes",
@@ -73,69 +81,128 @@ const EVERYDAY: &[&str] = &[
     "call",
     "cars",
     "check",
+    "choose",
     "classes",
     "clean",
     "close",
     "coaches",
+    "come",
+    "confirm",
     "constant",
     "contact",
+    "cook",
+    "cut",
     "despite",
     "doors",
+    "download",
     "drivers",
+    "drop",
     "early",
+    "email",
+    "enter",
     "every",
+    "everyone",
     "extra",
     "fees",
     "files",
+    "fill",
+    "find",
     "follow",
     "free",
+    "get",
+    "give",
     "guests",
+    "hold",
+    "install",
     "items",
+    "join",
     "keep",
     "keys",
     "late",
+    "leave",
+    "let",
     "lost",
+    "make",
+    "meet",
     "members",
     "message",
     "most",
+    "move",
     "new",
+    "newer",
+    "nothing",
+    "older",
     "open",
     "orders",
     "other",
     "overdue",
+    "page",
     "parents",
     "parts",
+    "pay",
+    "pick",
     "place",
+    "plan",
     "please",
     "policies",
+    "press",
+    "put",
     "questions",
+    "read",
     "refunds",
+    "remove",
     "repairs",
-    "reply",
     "replace",
+    "reply",
+    "residents",
+    "response",
+    "rest",
+    "restart",
+    "return",
     "returns",
     "rooms",
     "save",
+    "scan",
+    "select",
     "send",
+    "service",
+    "set",
+    "share",
     "short",
+    "show",
+    "sign",
     "some",
     "staff",
+    "start",
+    "stop",
     "students",
+    "take",
+    "tell",
     "tickets",
     "tools",
+    "try",
     "turn",
+    "type",
     "unused",
+    "update",
     "use",
     "vehicles",
+    "visit",
     "visitors",
     "volunteers",
+    "wait",
+    "wash",
+    "wear",
+    "write",
 ];
 
 /// "waitlist; Cancellations go" to "waitlist; cancellations go". A word the
 /// source writes with a capital mid-sentence stays.
 fn lower_joined(original: &str, text: &str) -> String {
     static JOINED: Lazy<Regex> = Lazy::new(|| {
-        re(r"([;,] (?:(?:and|or|but|so) )?|[a-z] (?:and|or|but|so) )([A-Z])([a-z]+)\b")
+        re(
+            r#"([;,] (?:(?:and|or|but|so|then) )?|[;,][\u{201d}"] (?:and|or|but|so|then) | ?\u{2014} ?|[a-z] (?:and|or|but|so|then) )([A-Z])([a-z]+)\b"#,
+        )
     });
     let fixed = quoted(text);
     JOINED
@@ -145,15 +212,13 @@ fn lower_joined(original: &str, text: &str) -> String {
             let lower = word.to_lowercase();
             // "Slack and Teams": with no mark before it, a new word may be a name.
             let marked = c[1].starts_with([';', ',']);
-            let common = FUNCTION_WORDS.contains(&lower.as_str())
-                || EVERYDAY.contains(&lower.as_str())
-                || has_word(original, &lower)
+            let rest = &text[c.get(0).expect("match").end()..];
+            let common = common_word(original, &word, rest)
                 || marked && !has_word(original, &word)
                 || ["tions", "ments", "ings"]
                     .iter()
                     .any(|s| lower.ends_with(s));
             // "Mara Chen, Support Lead" ends a line in capitals: a sign-off.
-            let rest = &text[c.get(0).expect("match").end()..];
             let sign_off = c[1].starts_with(',')
                 && rest
                     .lines()
@@ -163,6 +228,8 @@ fn lower_joined(original: &str, text: &str) -> String {
                     .all(|w| w.starts_with(char::is_uppercase));
             if common
                 && !sign_off
+                && !LABEL.is_match(rest)
+                && !titled(original, &word, rest)
                 && !CALENDAR.contains(&word.as_str())
                 && !inside_sentence(original, &word)
                 && !fixed.iter().any(|r| r.contains(&at))
@@ -175,6 +242,46 @@ fn lower_joined(original: &str, text: &str) -> String {
         .into_owned()
 }
 
+/// "Response B": the letter that follows a label.
+pub(crate) static LABEL: Lazy<Regex> = Lazy::new(|| re(r"^ [A-HJ-Z]\b"));
+
+/// Whether `source` uses capitalised `word` the way only a name is used: "the
+/// plumber, Marcus, is", "Marcus will". No order to the reader looks like that.
+pub(crate) fn named(source: &str, word: &str) -> bool {
+    static AFTER: Lazy<Regex> =
+        Lazy::new(|| re(r"^(?:,|['\u{2019}]s\b| (?:will|is|was|has|had|can|would|should|said)\b)"));
+    source.match_indices(word).any(|(i, _)| {
+        let (before, after) = (&source[..i], &source[i + word.len()..]);
+        !before.ends_with(char::is_alphanumeric)
+            && !after.starts_with(char::is_alphanumeric)
+            && (before.ends_with(", ") || AFTER.is_match(after))
+    })
+}
+
+/// Whether capitalised `word`, with `rest` after it, is no name: an everyday
+/// word, one `source` also writes in lower case, or a verb with its object
+/// ("Refit the wheel") that opens a sentence there.
+pub(crate) fn common_word(source: &str, word: &str, rest: &str) -> bool {
+    static OBJECT: Lazy<Regex> = Lazy::new(|| {
+        re(r"^ (?:the|an?|your|it|them|this|these|those|any|all|every|each|to \d+)\b")
+    });
+    let lower = word.to_lowercase();
+    FUNCTION_WORDS.contains(&lower.as_str())
+        || EVERYDAY.contains(&lower.as_str())
+        || !titled(source, word, rest)
+            && (has_word(source, &lower)
+                || OBJECT.is_match(rest) && !inside_sentence(source, word) && !named(source, word))
+}
+
+/// "Liam Ross, Operations Manager" in the source: a job title keeps its capitals.
+fn titled(source: &str, word: &str, rest: &str) -> bool {
+    let next = rest.split_whitespace().next().unwrap_or("");
+    let next = next.trim_end_matches(|c: char| !c.is_alphanumeric());
+    rest.starts_with(' ')
+        && next.starts_with(char::is_uppercase)
+        && source.contains(&format!(", {word} {next}"))
+}
+
 fn has_word(text: &str, word: &str) -> bool {
     text.split(|c: char| !c.is_alphanumeric())
         .any(|w| w == word)
@@ -182,9 +289,10 @@ fn has_word(text: &str, word: &str) -> bool {
 
 /// Whether `text` has `word` right after another word, where only a name keeps
 /// its capital.
-fn inside_sentence(text: &str, word: &str) -> bool {
+pub(crate) fn inside_sentence(text: &str, word: &str) -> bool {
     text.match_indices(word).any(|(i, _)| {
         text[..i].ends_with(' ')
+            && !text[i + word.len()..].starts_with(char::is_alphanumeric)
             && text[..i]
                 .trim_end()
                 .ends_with(|c: char| c.is_alphanumeric())
@@ -342,6 +450,62 @@ mod tests {
         ] {
             assert_eq!(tidy(src, from), to);
         }
+        let src = "Priya, the plumber, Marcus, is coming. Response A wins. Response B loses. Older pieces last.";
+        for (from, to) in [
+            (
+                "Priya \u{2014} Marcus the plumber is coming",
+                "Priya \u{2014} Marcus the plumber is coming",
+            ),
+            ("A wins, Response B loses", "A wins, Response B loses"),
+            (
+                "It held and Older pieces last",
+                "It held and older pieces last",
+            ),
+        ] {
+            assert_eq!(tidy(src, from), to);
+        }
+        let src = "- Pump the tire to 80 psi. Refit the wheel. Choose a seat. Items left in it go. Rosa checks.";
+        for (from, to) in [
+            (
+                "Remove the nail, Refit the wheel, then Choose a seat",
+                "Remove the nail, refit the wheel, then choose a seat",
+            ),
+            ("Pump evenly, Pump to 80 psi", "Pump evenly, pump to 80 psi"),
+            (
+                "Open \"Seats,\" then Choose a seat",
+                "Open \"Seats,\" then choose a seat",
+            ),
+            (
+                "Open \"Seats,\" then Rosa checks",
+                "Open \"Seats,\" then Rosa checks",
+            ),
+            (
+                "Clear the entrance \u{2014} Items left in it go",
+                "Clear the entrance \u{2014} items left in it go",
+            ),
+            ("Refit it, then Rosa checks", "Refit it, then Rosa checks"),
+            (
+                "Refit it \u{2014} Rosa checks",
+                "Refit it \u{2014} Rosa checks",
+            ),
+        ] {
+            assert_eq!(tidy(src, from), to);
+        }
+        let src = "Tell the operations team. The update is led by Liam Ross, Operations Manager.";
+        for (from, to) in [
+            (
+                "It is due in May, Operations Manager Liam Ross leads it",
+                "It is due in May, Operations Manager Liam Ross leads it",
+            ),
+            (
+                "It is due in May, Operations are told",
+                "It is due in May, operations are told",
+            ),
+        ] {
+            assert_eq!(tidy(src, from), to);
+        }
+        let src =
+            "Borrow for 7 days. Overdue items cost $1. Brief pauses help. Teams meet in Slack.";
         assert_eq!(tidy(src, "Use Slack and Teams"), "Use Slack and Teams");
         assert_eq!(
             tidy(

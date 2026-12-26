@@ -2,6 +2,26 @@
 
 Documentation history. Application changes are recorded here as well while the project is pre-1.0.
 
+## 0.7.8 — 2026-12-27
+
+### Added
+
+- Three new `plain` rules, on by default: `expand` writes short forms out ("it's" to "it is"), `times` shortens clock times ("9:00 p.m." to "9pm") and `days` shortens weekdays ("Monday" to "Mon").
+- Thirty new unseen short texts, two `standard` runs each with DeepSeek V4.1 Flash, scored 0.517, 0.108, 0.044, 0.170 on e5raid, SuperAnnotate, fakespot and desklib (0.7.7 on the same model answers: 0.607, 0.100, 0.059, 0.221; source: 0.808, 0.473, 0.175, 0.553). Lower is better. SuperAnnotate did not move beyond noise. The gain comes from the `plain` rules, not from the model.
+
+### Changed
+
+- `plus` ("and" to "+") is on by default and changes one "and" in each clause.
+- `joins` goes further: a sentence that opens with "if", "when", "on" or "before" goes on after "and", and other plain sentence starts go on after a comma. A sentence whose first word may be a name stays apart.
+- These rules trade polish for lower scores. `--plain` or `rewrite_plain` with a list of rule names picks fewer of them.
+
+### Fixed
+
+- In a text that compares "Response A" and "Response B", "It checks the lifts, while Response A ..." no longer has its "It" replaced by the wrong side.
+- An aside between two dashes in front of "and" goes into brackets. With commas, the verb after it seemed to belong to the aside.
+- More words lose a leftover sentence capital in mid-sentence ("then Choose", "by hand, Refit the wheel").
+- "Library'll" becomes "Library will".
+
 ## 0.7.7 — 2026-12-26
 
 ### Added
