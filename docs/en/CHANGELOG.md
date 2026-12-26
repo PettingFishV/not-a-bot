@@ -7,10 +7,13 @@ Documentation history. Application changes are recorded here as well while the p
 ### Added
 
 - `agent` under `[provider.opencode-cli]` names the OpenCode agent the calls run as. An agent without tools makes a call much smaller and works with models that refuse tools ([several models](rewrite/02-chains-presets-and-llm.md#several-models)).
+- Longer texts were measured too. On eight of them, one `standard` run each, mean P(AI) for e5raid, SuperAnnotate, fakespot and desklib was 0.531, 0.079, 0.006, 0.042 with DeepSeek V4.1 Flash, version 0.7.5 (source: 0.675, 0.451, 0.607, 0.616).
+- Thirty new unseen short texts, two `standard` runs each with DeepSeek V4.1 Flash, scored 0.656, 0.150, 0.058, 0.333 on the same four detectors (0.7.5: 0.659, 0.146, 0.061, 0.344; source: 0.814, 0.526, 0.291, 0.715). That is level with 0.7.5: this release fixes facts and does not lower scores.
 
 ### Changed
 
 - A call that fails, for example on a rate limit or an empty quota, goes to the next model in `models` in every preset. Before, only a run of a best-of got a second model. The result carries a warning such as `opencode-cli: <model> failed (RATE_LIMITED), served by <other>`.
+- The docs no longer suggest a free model first in `models`: tight limits stop a rewrite halfway. The Agnes 3.0 Flash numbers under 0.7.5 come from such a model and are no guide to the default one.
 - The release builds both macOS binaries on an Intel runner, so it no longer waits for a free arm64 one.
 
 ### Fixed

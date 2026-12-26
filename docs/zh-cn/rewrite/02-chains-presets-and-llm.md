@@ -117,12 +117,7 @@ bin = "opencode"
 models = ["opencode-go/deepseek-v4.1-flash", "<provider/another-model>"]
 ```
 
-选对模型比混用更重要。如果某个模型的得分明显更低，就把它放在第一个，再列一个备用，第一个被限速时改写仍能继续。OpenCode 或 Claude Code 能调用的模型都可以，例如：
-
-```toml
-[provider.opencode-cli]
-models = ["<provider>/agnes-3.0-flash", "opencode-go/deepseek-v4.1-flash"]
-```
+选对模型比混用更重要。如果某个模型的得分明显更低，就把它放在第一个，再列一个备用，第一个被限速时改写仍能继续。OpenCode 或 Claude Code 能调用的模型都可以。要选额度稳定的：一次改写要调用五到六次，限额很紧的免费档会中途停下，或者退到第二个模型。
 
 `opencode run` 每次调用都会带上编程用的提示词和全部工具。改写文字用不到这些，有些免费模型还会拒绝带工具的请求。在 `opencode.json` 里加一个没有工具的 agent，再在 `[provider.opencode-cli]` 下写 `agent = "plain-text"`。在我们的环境里，一次调用的输入从约 22,000 token 降到 6,600。
 
@@ -144,12 +139,9 @@ models = ["<provider>/agnes-3.0-flash", "opencode-go/deepseek-v4.1-flash"]
 | --- | --- | --- | --- | --- |
 | 原文 | 0.799 | 0.499 | 0.344 | 0.718 |
 | `standard`，DeepSeek V4.1 Flash | 0.642 | 0.127 | 0.073 | 0.324 |
-| `standard`，Agnes 3.0 Flash | **0.515** | **0.050** | **0.015** | **0.196** |
 | 5 选 1，DeepSeek | 0.631 | 0.111 | 0.078 | 0.278 |
-| 5 选 1，3 次 DeepSeek 加 2 次 Agnes | 0.534 | 0.095 | 0.027 | 0.182 |
-| 5 选 1，Agnes | **0.492** | **0.036** | **0.013** | **0.134** |
 
-好模型要靠实测找出来：另外九个模型各在最多 12 篇文本上试过，小模型和老模型的得分比 DeepSeek 还高。Agnes 能保住事实，语气很随意，偶尔会自己添一个小细节，所以要对照原文读一遍结果。
+好模型要靠实测找出来：另外九个模型各在最多 12 篇文本上试过，小模型和老模型的得分比 DeepSeek 还高。不管用哪个模型，都要对照原文读一遍结果。
 
 更早的一次测试只有 6 篇文本，用的是不同家族、水平相近的模型，混用有收益。下表是 3 次 DeepSeek V4 Flash 加 2 次 gpt-oss-120b 与 5 次 DeepSeek 的对比，由 e5raid 挑选，6 篇文本的平均 P(AI)：
 
