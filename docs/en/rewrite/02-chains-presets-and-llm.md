@@ -261,9 +261,7 @@ quoted verbatim: "..."`. Scare quotes and short quoted terms may change.
 
 The mail below a reply ("On ... wrote:" and lines that start with `>`) is not
 rewritten: no model sees it, and it comes back as it was. Quoted `>` lines
-elsewhere in the text are put back as they were. A list, or lines that each start
-with a label ("Sat: open till noon"), keeps one line per item; the model is told
-so only when the text has such lines.
+elsewhere in the text are put back as they were.
 
 A thank-you that says who did what ("thank you to Aroha Ngata, whose planning
 kept every stage on track") counts as a claim: the thanks may go, the person and
