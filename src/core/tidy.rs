@@ -229,6 +229,7 @@ fn lower_joined(original: &str, text: &str) -> String {
             if common
                 && !sign_off
                 && !LABEL.is_match(rest)
+                && !titled(original, &word, rest)
                 && !CALENDAR.contains(&word.as_str())
                 && !inside_sentence(original, &word)
                 && !fixed.iter().any(|r| r.contains(&at))
@@ -267,8 +268,18 @@ pub(crate) fn common_word(source: &str, word: &str, rest: &str) -> bool {
     let lower = word.to_lowercase();
     FUNCTION_WORDS.contains(&lower.as_str())
         || EVERYDAY.contains(&lower.as_str())
-        || has_word(source, &lower)
-        || OBJECT.is_match(rest) && !inside_sentence(source, word) && !named(source, word)
+        || !titled(source, word, rest)
+            && (has_word(source, &lower)
+                || OBJECT.is_match(rest) && !inside_sentence(source, word) && !named(source, word))
+}
+
+/// "Liam Ross, Operations Manager" in the source: a job title keeps its capitals.
+fn titled(source: &str, word: &str, rest: &str) -> bool {
+    let next = rest.split_whitespace().next().unwrap_or("");
+    let next = next.trim_end_matches(|c: char| !c.is_alphanumeric());
+    rest.starts_with(' ')
+        && next.starts_with(char::is_uppercase)
+        && source.contains(&format!(", {word} {next}"))
 }
 
 fn has_word(text: &str, word: &str) -> bool {
@@ -476,6 +487,19 @@ mod tests {
             (
                 "Refit it \u{2014} Rosa checks",
                 "Refit it \u{2014} Rosa checks",
+            ),
+        ] {
+            assert_eq!(tidy(src, from), to);
+        }
+        let src = "Tell the operations team. The update is led by Liam Ross, Operations Manager.";
+        for (from, to) in [
+            (
+                "It is due in May, Operations Manager Liam Ross leads it",
+                "It is due in May, Operations Manager Liam Ross leads it",
+            ),
+            (
+                "It is due in May, Operations are told",
+                "It is due in May, operations are told",
             ),
         ] {
             assert_eq!(tidy(src, from), to);
