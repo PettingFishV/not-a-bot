@@ -84,7 +84,7 @@ Fixed plain-English replacements: no network, no model. The same rules run on ev
 | Rule | Default | Does |
 | --- | --- | --- |
 | `cliches` | on | Cuts "It is worth noting that", "In conclusion," and similar |
-| `dashes` | on | Em dash to comma or colon |
+| `dashes` | on | Em dash to comma, colon, or brackets around an aside before "and" |
 | `dates` | on | "1 January" to "January 1" |
 | `numbers` | on | "three" to "3" |
 | `contractions` | on | "$90's a lot" to "$90 is a lot", "3.2'll" to "3.2 will", "the fridge's unplugged" to "the fridge is unplugged" |

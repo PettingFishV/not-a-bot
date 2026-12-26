@@ -2,6 +2,26 @@
 
 文档修订历史。1.0 之前，应用变更也记录在此。
 
+## 0.7.8 — 2026-12-27
+
+### 新增
+
+- `plain` 新增三条规则，默认开启：`expand` 把缩写写全（"it's" 改成 "it is"），`times` 缩短钟点（"9:00 p.m." 改成 "9pm"），`days` 缩短星期（"Monday" 改成 "Mon"）。
+- 用 30 篇新的、没见过的短文测试，DeepSeek V4.1 Flash 每篇跑两次 `standard`，e5raid、SuperAnnotate、fakespot、desklib 得分为 0.517、0.108、0.044、0.170（0.7.7 用同一批模型回答：0.607、0.100、0.059、0.221；原文：0.808、0.473、0.175、0.553），越低越好。SuperAnnotate 的变化在噪声以内。下降来自 `plain` 规则，与模型无关。
+
+### 变更
+
+- `plus`（"and" 改成 "+"）改为默认开启，每个分句只改一处。
+- `joins` 连得更多：以 "if"、"when"、"on"、"before" 开头的句子用 "and" 接上，其他普通开头的句子用逗号接上。首词可能是人名的句子仍然分开。
+- 这些规则用文字的规整换更低的分数。想少用几条，可以在 `--plain` 或 `rewrite_plain` 里列出要用的规则名。
+
+### 修复
+
+- 对比 "Response A" 和 "Response B" 的文章里，"It checks the lifts, while Response A ..." 的 "It" 不再被换成错误的一方。
+- 两个破折号之间的插入语后面接 "and" 时，插入语改放进括号。以前改成逗号，后面的动词看起来像是插入语的。
+- 更多单词在句子中间不再残留句首大写（"then Choose"、"by hand, Refit the wheel"）。
+- "Library'll" 改成 "Library will"。
+
 ## 0.7.7 — 2026-12-26
 
 ### 新增

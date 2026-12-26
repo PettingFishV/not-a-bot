@@ -75,7 +75,7 @@ nab plain --rules default,marks < draft.md
 | 规则 | 默认 | 作用 |
 | --- | --- | --- |
 | `cliches` | 开 | 删掉 "It is worth noting that"、"In conclusion," 之类 |
-| `dashes` | 开 | 长破折号换成逗号或冒号 |
+| `dashes` | 开 | 长破折号换成逗号或冒号；"and" 前的插入语改放进括号 |
 | `dates` | 开 | "1 January" 换成 "January 1" |
 | `numbers` | 开 | "three" 换成 "3" |
 | `contractions` | 开 | "$90's a lot" 换成 "$90 is a lot"，"3.2'll" 换成 "3.2 will"，"the fridge's unplugged" 换成 "the fridge is unplugged" |
