@@ -201,7 +201,7 @@ const EVERYDAY: &[&str] = &[
 fn lower_joined(original: &str, text: &str) -> String {
     static JOINED: Lazy<Regex> = Lazy::new(|| {
         re(
-            r"([;,] (?:(?:and|or|but|so|then) )?| ?\u{2014} ?|[a-z] (?:and|or|but|so|then) )([A-Z])([a-z]+)\b",
+            r#"([;,] (?:(?:and|or|but|so|then) )?|[;,][\u{201d}"] (?:and|or|but|so|then) | ?\u{2014} ?|[a-z] (?:and|or|but|so|then) )([A-Z])([a-z]+)\b"#,
         )
     });
     let fixed = quoted(text);
@@ -460,6 +460,14 @@ mod tests {
                 "Remove the nail, refit the wheel, then choose a seat",
             ),
             ("Pump evenly, Pump to 80 psi", "Pump evenly, pump to 80 psi"),
+            (
+                "Open \"Seats,\" then Choose a seat",
+                "Open \"Seats,\" then choose a seat",
+            ),
+            (
+                "Open \"Seats,\" then Rosa checks",
+                "Open \"Seats,\" then Rosa checks",
+            ),
             (
                 "Clear the entrance \u{2014} Items left in it go",
                 "Clear the entrance \u{2014} items left in it go",
