@@ -123,6 +123,7 @@ pub const FUNCTION_WORDS: &[&str] = &[
     "above",
     "across",
     "after",
+    "afterward",
     "afterwards",
     "again",
     "against",
@@ -471,6 +472,13 @@ pub fn missing_facts(source: &str, output: &str) -> Vec<String> {
                     continue;
                 }
                 let lower_output = output.to_lowercase();
+                // "Forty seats are free": a count, which "40" keeps too.
+                if let Some(n) = number_start(&source[m.start()..]) {
+                    if !free.contains(&n.to_string()) && !contains_word(&lower_output, &lower) {
+                        flag(&lower, &mut missing);
+                    }
+                    continue;
+                }
                 if !contains_word(&lower_output, &lower)
                     && !in_short(word, output)
                     && !contains_word(&lower_output, &code.to_lowercase())
@@ -488,6 +496,13 @@ pub fn missing_facts(source: &str, output: &str) -> Vec<String> {
         }
     }
     missing
+}
+
+/// The value of a number word that opens `text`; "Seven Sisters" is a name.
+fn number_start(text: &str) -> Option<u64> {
+    let (n, rest) = crate::core::plain::leading_number(text)?;
+    let named = rest.starts_with(' ') && rest[1..].starts_with(char::is_uppercase);
+    (!named).then_some(n)
 }
 
 /// A sentence-initial participle ("Getting started", "Designed to",
@@ -674,6 +689,21 @@ mod tests {
         assert_eq!(
             missing_facts(src, "It opens. It ships."),
             vec!["Reading", "Station", "Getting", "Started", "Guide"]
+        );
+    }
+
+    #[test]
+    fn a_count_or_an_adverb_that_opens_a_sentence_is_no_name() {
+        let src = "Hi Tomi. Thirty chairs came. Twenty-four are red. Afterward, lock up.";
+        assert!(missing_facts(src, "Tomi, 30 chairs came, 24 red, then lock up.").is_empty());
+        assert!(missing_facts(src, "Tomi: thirty chairs, twenty-four red.").is_empty());
+        assert_eq!(
+            missing_facts(src, "Tomi, chairs came, 24 red."),
+            vec!["thirty"]
+        );
+        assert_eq!(
+            missing_facts("Seven Oaks is shut.", "7 is shut."),
+            vec!["Seven", "Oaks"]
         );
     }
 

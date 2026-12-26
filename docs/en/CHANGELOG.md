@@ -2,6 +2,20 @@
 
 Documentation history. Application changes are recorded here as well while the project is pre-1.0.
 
+## 0.7.10 — 2026-12-27
+
+A fault-fix release. The scores are the same as in 0.7.9, within noise.
+
+### Changed
+
+- On 30 new short texts, two `standard` runs each with DeepSeek V4.1 Flash, this version scores 0.570, 0.151, 0.019, 0.275 on e5raid, SuperAnnotate, fakespot and desklib (0.7.9: 0.567, 0.160, 0.020, 0.268; source: 0.830, 0.524, 0.322, 0.602). Lower is better. This is a check for harm, not a blind test: the texts had been read to find some of the faults below.
+
+### Fixed
+
+- The mail quoted below a reply ("On ... wrote:" and the `>` lines) no longer goes to a model and comes back as it was. `>` lines elsewhere are put back as they were.
+- The break after a clock time stays (as a full stop or a comma) when the source starts a new sentence with a weekday there, so the hours of one day no longer run into the next.
+- A number word or an adverb that opens a sentence ("Forty", "Afterward") is no longer taken for a name, so it does not come back with a capital in the middle of a sentence.
+
 ## 0.7.9 — 2026-12-27
 
 A fault-fix release. The scores are the same as in 0.7.8, within noise.

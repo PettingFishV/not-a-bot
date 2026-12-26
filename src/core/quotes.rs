@@ -26,6 +26,10 @@ static SPEECH: Lazy<Regex> = Lazy::new(|| {
     )
     .expect("speech verbs")
 });
+/// The line a mail client puts above the mail it quotes.
+static ATTRIBUTION: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(r"(?i)^(?:on\b.*\bwrote|.*\u{5199}\u{9053})\s*[:\u{ff1a}]$").expect("attribution")
+});
 static CODE: Lazy<Regex> = Lazy::new(|| Regex::new(r"(?s)```.*?```|`[^`\n]+`").expect("code"));
 
 /// Byte ranges of the text between quotation marks, any length, in order.
@@ -238,9 +242,127 @@ fn with_ending_of(quote: &str, replaced: &str) -> String {
     }
 }
 
+/// Runs of lines quoted with `>`, with the "On ... wrote:" line above one, as
+/// byte ranges in order. Lines inside code are no quotation.
+fn quote_blocks(text: &str) -> Vec<Range<usize>> {
+    let code: Vec<Range<usize>> = CODE.find_iter(text).map(|m| m.range()).collect();
+    let mut out: Vec<Range<usize>> = Vec::new();
+    // Start and content of the last line with text on it.
+    let mut above: Option<(usize, &str)> = None;
+    let mut open = false;
+    let mut at = 0;
+    for raw in text.split_inclusive('\n') {
+        let line = raw.trim();
+        let quoted = line.starts_with('>') && !code.iter().any(|r| r.contains(&at));
+        let end = at + raw.trim_end().len();
+        if quoted {
+            match out.last_mut() {
+                Some(last) if open => last.end = end,
+                _ => {
+                    let start = above
+                        .filter(|(_, l)| ATTRIBUTION.is_match(l))
+                        .map_or(at, |(start, _)| start);
+                    out.push(start..end);
+                }
+            }
+        }
+        open = quoted;
+        if !line.is_empty() {
+            above = Some((at, line));
+        }
+        at += raw.len();
+    }
+    out
+}
+
+/// A text that ends in a quoted block, split before it: the older mail below
+/// a reply is somebody else's text and stays out of the rewrite.
+pub(crate) fn split_tail(text: &str) -> Option<(&str, &str)> {
+    let last = quote_blocks(text).pop()?;
+    let head = text[..last.start].trim_end();
+    (text[last.end..].trim().is_empty() && !head.is_empty()).then(|| (head, &text[head.len()..]))
+}
+
+/// Put the quoted blocks of `source` back as they were. A block the rewrite
+/// lost goes back above the paragraph it stood above.
+pub(crate) fn restore_blocks(source: &str, text: &str) -> String {
+    let want = quote_blocks(source);
+    if want.is_empty() {
+        return text.to_string();
+    }
+    let have = quote_blocks(text);
+    if have.len() == want.len() {
+        let mut out = String::with_capacity(text.len());
+        let mut last = 0;
+        for (h, w) in have.into_iter().zip(want) {
+            out.push_str(&text[last..h.start]);
+            out.push_str(&source[w]);
+            last = h.end;
+        }
+        out.push_str(&text[last..]);
+        return out;
+    }
+    // Take what is left of them out, then insert each at its old place.
+    let mut rest = String::new();
+    let mut last = 0;
+    for h in have {
+        rest.push_str(&text[last..h.start]);
+        last = h.end;
+    }
+    rest.push_str(&text[last..]);
+    let mut paragraphs: Vec<String> = paragraphs(&rest).map(String::from).collect();
+    for (n, w) in want.into_iter().enumerate() {
+        let place = (paragraphs_before(source, w.start) + n).min(paragraphs.len());
+        paragraphs.insert(place, source[w].to_string());
+    }
+    paragraphs.join("\n\n")
+}
+
+fn paragraphs(text: &str) -> impl Iterator<Item = &str> {
+    text.split("\n\n")
+        .map(|p| p.trim_matches('\n'))
+        .filter(|p| !p.trim().is_empty())
+}
+
+/// Paragraphs above `at` that are no quoted block.
+fn paragraphs_before(source: &str, at: usize) -> usize {
+    paragraphs(&source[..at])
+        .filter(|p| quote_blocks(p).is_empty())
+        .count()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_older_mail_below_a_reply_is_split_off() {
+        let old = "On Mon, 9 Sep 2024, 08:30, Ivan <i@example.com> wrote:\n> Hi Bea,\n>\n> Page 3 shows an old date.\n";
+        let mail = format!("Hi Ivan,\n\nIt is fixed now.\n\nBea\n\n{old}");
+        let (head, tail) = split_tail(&mail).expect("tail");
+        assert_eq!(head, "Hi Ivan,\n\nIt is fixed now.\n\nBea");
+        assert_eq!(tail, format!("\n\n{old}"));
+        // A reply below the quotation, a quotation alone, code: nothing to split.
+        assert!(split_tail("> Is it done?\n\nYes, since Monday.").is_none());
+        assert!(split_tail("> Is it done?").is_none());
+        assert!(split_tail("Run this:\n```\n> x\n```").is_none());
+    }
+
+    #[test]
+    fn quoted_lines_come_back_as_they_were() {
+        let src = "Dear Ms H,\n\n> Keep that gate locked at night.\n\nIt stood open twice.";
+        let kept = "Ms H:\n\n> Lock that gate every night\n\nIt was open twice";
+        assert_eq!(
+            restore_blocks(src, kept),
+            "Ms H:\n\n> Keep that gate locked at night.\n\nIt was open twice"
+        );
+        let lost = "Ms H:\n\nIt was open twice";
+        assert_eq!(
+            restore_blocks(src, lost),
+            "Ms H:\n\n> Keep that gate locked at night.\n\nIt was open twice"
+        );
+        assert_eq!(restore_blocks("No quote here.", lost), lost);
+    }
 
     #[test]
     fn long_quotes_are_speech_and_short_terms_are_not() {

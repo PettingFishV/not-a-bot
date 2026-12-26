@@ -259,6 +259,10 @@ protected span, and its original wording is put back if a hop changed it. When
 the rewrite no longer quotes it at all, `warnings` has `quote check: no longer
 quoted verbatim: "..."`. Scare quotes and short quoted terms may change.
 
+The mail below a reply ("On ... wrote:" and lines that start with `>`) is not
+rewritten: no model sees it, and it comes back as it was. Quoted `>` lines
+elsewhere in the text are put back as they were.
+
 A thank-you that says who did what ("thank you to Aroha Ngata, whose planning
 kept every stage on track") counts as a claim: the thanks may go, the person and
 the deed stay. "We are committed to X" may not come back as "we promise X".
