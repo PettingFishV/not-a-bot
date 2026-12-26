@@ -129,7 +129,9 @@ const EVERYDAY: &[&str] = &[
     "most",
     "move",
     "new",
+    "newer",
     "nothing",
+    "older",
     "open",
     "orders",
     "other",
@@ -226,6 +228,7 @@ fn lower_joined(original: &str, text: &str) -> String {
                     .all(|w| w.starts_with(char::is_uppercase));
             if common
                 && !sign_off
+                && !LABEL.is_match(rest)
                 && !CALENDAR.contains(&word.as_str())
                 && !inside_sentence(original, &word)
                 && !fixed.iter().any(|r| r.contains(&at))
@@ -236,6 +239,22 @@ fn lower_joined(original: &str, text: &str) -> String {
             }
         })
         .into_owned()
+}
+
+/// "Response B": the letter that follows a label.
+pub(crate) static LABEL: Lazy<Regex> = Lazy::new(|| re(r"^ [A-HJ-Z]\b"));
+
+/// Whether `source` uses capitalised `word` the way only a name is used: "the
+/// plumber, Marcus, is", "Marcus will". No order to the reader looks like that.
+pub(crate) fn named(source: &str, word: &str) -> bool {
+    static AFTER: Lazy<Regex> =
+        Lazy::new(|| re(r"^(?:,|['\u{2019}]s\b| (?:will|is|was|has|had|can|would|should|said)\b)"));
+    source.match_indices(word).any(|(i, _)| {
+        let (before, after) = (&source[..i], &source[i + word.len()..]);
+        !before.ends_with(char::is_alphanumeric)
+            && !after.starts_with(char::is_alphanumeric)
+            && (before.ends_with(", ") || AFTER.is_match(after))
+    })
 }
 
 /// Whether capitalised `word`, with `rest` after it, is no name: an everyday
@@ -249,7 +268,7 @@ pub(crate) fn common_word(source: &str, word: &str, rest: &str) -> bool {
     FUNCTION_WORDS.contains(&lower.as_str())
         || EVERYDAY.contains(&lower.as_str())
         || has_word(source, &lower)
-        || OBJECT.is_match(rest) && !inside_sentence(source, word)
+        || OBJECT.is_match(rest) && !inside_sentence(source, word) && !named(source, word)
 }
 
 fn has_word(text: &str, word: &str) -> bool {
@@ -416,6 +435,20 @@ mod tests {
             (
                 "Take a walk; Brief pauses help",
                 "Take a walk; brief pauses help",
+            ),
+        ] {
+            assert_eq!(tidy(src, from), to);
+        }
+        let src = "Priya, the plumber, Marcus, is coming. Response A wins. Response B loses. Older pieces last.";
+        for (from, to) in [
+            (
+                "Priya \u{2014} Marcus the plumber is coming",
+                "Priya \u{2014} Marcus the plumber is coming",
+            ),
+            ("A wins, Response B loses", "A wins, Response B loses"),
+            (
+                "It held and Older pieces last",
+                "It held and older pieces last",
             ),
         ] {
             assert_eq!(tidy(src, from), to);

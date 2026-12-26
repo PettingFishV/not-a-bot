@@ -208,6 +208,10 @@ pub fn keep_subjects(original: &str, text: &str) -> String {
         return text.to_string();
     };
     let source = labels.source(original);
+    // "It checks the lifts, while Response A sends": only the first half is "it".
+    static TURN: Lazy<Regex> = Lazy::new(|| {
+        Regex::new(r"(?:\b(?:while|whereas|but)|;) (?:[A-Z][a-z]+ )?[A-H]\b").expect("turn")
+    });
     let mut out = String::new();
     let mut topic = None;
     for s in sentences(text) {
@@ -220,7 +224,8 @@ pub fn keep_subjects(original: &str, text: &str) -> String {
             out.push_str(s);
             continue;
         };
-        let own = content_stems(s);
+        let half = TURN.find(s).map_or(s, |m| &s[..m.start()]);
+        let own = content_stems(half);
         let home = source
             .iter()
             .map(|(who, _, o)| (own.intersection(&content_stems(o)).count(), *who))
@@ -384,6 +389,13 @@ mod tests {
             keep_subjects(SOURCE, &it),
             it.replace("It doesn't", "Response A doesn't")
         );
+    }
+
+    #[test]
+    fn it_is_not_the_side_named_in_the_other_half() {
+        let source = "Response B is stronger. B checks that the lifts at the station work. Response A sends the user up a flight of 46 steps, which strands everything scheduled afterward.";
+        let text = "Response B is the better plan. It first checks the lifts work, while Response A sends the user up a flight of 46 steps and strands everything scheduled afterward.";
+        assert_eq!(keep_subjects(source, text), text);
     }
 
     #[test]

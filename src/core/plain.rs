@@ -5,7 +5,7 @@
 use crate::core::error::{Error, Result};
 use crate::core::facts::{sentence_initial, FUNCTION_WORDS, PATH, TICKET, URL};
 use crate::core::quotes::quoted;
-use crate::core::tidy::{common_word, inside_sentence, CALENDAR};
+use crate::core::tidy::{common_word, inside_sentence, named, CALENDAR, LABEL};
 use once_cell::sync::Lazy;
 use regex::{Captures, Regex};
 use std::ops::Range;
@@ -155,7 +155,7 @@ pub fn apply_from(source: &str, text: &str, rules: &[Rule], preserve: &[String])
                 .then(|| c[0].replace(',', ""))
             }),
             Rule::Cliches => cliches(&out, &fixed),
-            Rule::Dashes => dashes(&out, &fixed),
+            Rule::Dashes => dashes(&out, &fixed, &spans),
             Rule::Dates => dates(&out, &fixed),
             Rule::Count => count(&out, &fixed),
             Rule::Numbers => numbers(&out, &fixed),
@@ -547,8 +547,6 @@ const OWN_SENTENCE: &[&str] = &[
     "only",
     "without",
 ];
-/// "Plan B".
-static LABEL: Lazy<Regex> = Lazy::new(|| re(r"^ [A-HJ-Z]\b"));
 static COMMA_AND: Lazy<Regex> = Lazy::new(|| re(r", (and|but|so|or) "));
 static SENTENCE_END: Lazy<Regex> = Lazy::new(|| re(r"[.!?] |\n"));
 /// A condition would also cover a clause joined to it.
@@ -600,7 +598,9 @@ fn joins(source: &str, text: &str, spans: &[String]) -> String {
         let sign_off = name && word != "I" && line.split_whitespace().count() < 4;
         let word = if name {
             word.to_string()
-        } else if common_word(source, word, rest) || common_word(&out, word, rest) {
+        } else if common_word(source, word, rest)
+            || !named(source, word) && common_word(&out, word, rest)
+        {
             lower.clone()
         } else {
             // It may be a name.
@@ -1296,7 +1296,17 @@ fn cliches(text: &str, fixed: &[Range<usize>]) -> String {
 static DASH: Lazy<Regex> =
     Lazy::new(|| re(r"[ \t]*\u{2014}[ \t]*|[ \t]+\u{2013}[ \t]+|[ \t]+--[ \t]+"));
 
-fn dashes(text: &str, fixed: &[Range<usize>]) -> String {
+/// "it counts \u{2014} she cannot walk far \u{2014} and checks": with commas the
+/// aside would take over the verb after it.
+static ASIDE: Lazy<Regex> = Lazy::new(|| {
+    re(r"(\w)[ \t]*\u{2014}[ \t]*([^\u{2014}.!?;:()\n]+?)[ \t]*\u{2014}[ \t]*(and|or) ")
+});
+
+fn dashes(text: &str, fixed: &[Range<usize>], spans: &[String]) -> String {
+    let aside = swap(text, fixed, &ASIDE, |c, _| {
+        Some(format!("{} ({}) {} ", &c[1], &c[2], &c[3]))
+    });
+    let (text, fixed) = (aside.as_str(), &fixed_ranges(&aside, spans));
     swap(text, fixed, &DASH, |_, m| {
         let line = text[..m.start].rsplit('\n').next().unwrap_or("");
         let (before, after) = (line.chars().next_back()?, text[m.end..].chars().next()?);
@@ -1967,6 +1977,10 @@ mod tests {
                     "The test, our first, failed.",
                 ),
                 ("It broke\u{2014}again.", "It broke, again."),
+                (
+                    "It starts with the limit\u{2014}she cannot walk far\u{2014}and checks the lifts",
+                    "It starts with the limit (she cannot walk far) and checks the lifts",
+                ),
                 ("- Backup \u{2014} runs at night", "- Backup: runs at night"),
             ],
         );
