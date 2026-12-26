@@ -164,7 +164,7 @@ pub fn apply_from(source: &str, text: &str, rules: &[Rule], preserve: &[String])
                 contractions(&nouns, &fixed_ranges(&nouns, &spans))
             }
             Rule::Expand => expand(&out, &fixed),
-            Rule::Times => times(&out, &fixed),
+            Rule::Times => times(source, &out, &fixed),
             Rule::Days => days(&out, &fixed),
             Rule::Joins => joins(source, &out, &spans),
             Rule::Splices => splices(&out, &fixed),
@@ -454,12 +454,39 @@ static CLOCK_TAIL: Lazy<Regex> = Lazy::new(|| {
 });
 static NEW_START: Lazy<Regex> = Lazy::new(|| re(r"^\s+[A-Z]"));
 
-fn times(text: &str, fixed: &[Range<usize>]) -> String {
+/// A sentence that opens with its weekday.
+static DAY_START: Lazy<Regex> =
+    Lazy::new(|| re(r"^\s+(?:On )?((?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day)"));
+
+/// "till 9 p.m. Mondays it shuts early": the stop ends the sentence when the
+/// source starts one with that weekday after the same time.
+fn day_opens(source: &str, clock: &Captures, rest: &str) -> bool {
+    let time = |c: &Captures| {
+        let minutes = c.get(2).map_or(":00", |x| x.as_str());
+        format!("{}{minutes}{}", &c[1], &c[3])
+    };
+    let Some(day) = DAY_START.captures(rest) else {
+        return false;
+    };
+    CLOCK.captures_iter(source).any(|c| {
+        let after = &source[c.get(0).unwrap().end()..];
+        // A stop of its own, or "On" plus the weekday, starts a sentence.
+        let stop = after.starts_with('.') || after.trim_start().starts_with("On ");
+        stop && time(&c) == time(clock)
+            && DAY_START
+                .captures(after.trim_start_matches('.'))
+                .is_some_and(|d| d[1] == day[1])
+    })
+}
+
+fn times(source: &str, text: &str, fixed: &[Range<usize>]) -> String {
     swap(text, fixed, &CLOCK, |c, m| {
         let minutes = c.get(2).map_or("", |x| x.as_str());
         let minutes = if minutes == ":00" { "" } else { minutes };
         let rest = &text[m.end..];
-        let ends = c[0].ends_with('.') && NEW_START.is_match(rest) && !CLOCK_TAIL.is_match(rest);
+        let ends = c[0].ends_with('.')
+            && NEW_START.is_match(rest)
+            && (!CLOCK_TAIL.is_match(rest) || day_opens(source, c, rest));
         let stop = if ends { "." } else { "" };
         Some(format!("{}{minutes}{}m{stop}", &c[1], &c[3]))
     })
@@ -788,6 +815,12 @@ fn value(phrase: &str) -> u64 {
         }
     }
     total + current
+}
+
+/// The number words that open `text`, as a value, and the text after them.
+pub(crate) fn leading_number(text: &str) -> Option<(u64, &str)> {
+    let m = NUMBER_WORD.find(text).filter(|m| m.start() == 0)?;
+    Some((value(m.as_str()), &text[m.end()..]))
 }
 
 fn show(n: u64) -> String {
@@ -1761,6 +1794,25 @@ mod tests {
             ],
         );
         same(Rule::Times, &["Room 9 amps up", "At 18:00 we close"]);
+        // The source says whether a weekday after the time opens a sentence.
+        let text = "Open till 9:15 p.m. Mondays it shuts at 4 p.m.";
+        for (source, want) in [
+            (
+                "It is open until 9:15 p.m. On Mondays, it shuts at 4 p.m.",
+                "Open till 9:15pm. Mondays it shuts at 4pm",
+            ),
+            (
+                "It is open until 9:15pm. Mondays are short.",
+                "Open till 9:15pm. Mondays it shuts at 4pm",
+            ),
+            (
+                "It is open until 9:15 p.m. Mondays.",
+                "Open till 9:15pm Mondays it shuts at 4pm",
+            ),
+        ] {
+            let got = apply_from(source, text, &[Rule::Times], &[]).unwrap();
+            assert_eq!(got, want);
+        }
         turns(
             Rule::Days,
             &[(
