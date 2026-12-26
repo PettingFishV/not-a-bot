@@ -30,6 +30,9 @@ pub enum Rule {
     Commas,
     /// "$90's a lot" to "$90 is a lot", "the fridge's unplugged" to "the fridge is unplugged".
     Contractions,
+    /// "it opens at 9; call Dana. It's free, and warm" to
+    /// "it opens at 9, call Dana, it's free and warm".
+    Joins,
     /// "it opens at 9, call Dana" to "it opens at 9; call Dana".
     Splices,
     /// "obtain assistance" to "get help".
@@ -51,6 +54,7 @@ pub const ALL: &[Rule] = &[
     Rule::Numbers,
     Rule::Commas,
     Rule::Contractions,
+    Rule::Joins,
     Rule::Splices,
     Rule::Words,
     Rule::Plus,
@@ -64,7 +68,7 @@ pub const DEFAULT: &[Rule] = &[
     Rule::Dates,
     Rule::Numbers,
     Rule::Contractions,
-    Rule::Splices,
+    Rule::Joins,
     Rule::Words,
     Rule::Stops,
 ];
@@ -81,6 +85,7 @@ impl Rule {
             Rule::Count => "count",
             Rule::Numbers => "numbers",
             Rule::Contractions => "contractions",
+            Rule::Joins => "joins",
             Rule::Splices => "splices",
             Rule::Words => "words",
             Rule::Plus => "plus",
@@ -136,6 +141,7 @@ pub fn apply(text: &str, rules: &[Rule], preserve: &[String]) -> Result<String> 
                 let nouns = noun_contractions(&out, &fixed);
                 contractions(&nouns, &fixed_ranges(&nouns, &spans))
             }
+            Rule::Joins => joins(&out, &spans),
             Rule::Splices => splices(&out, &fixed),
             Rule::Words => words(&out, &fixed),
             Rule::Plus => plus(&out, &fixed),
@@ -399,6 +405,58 @@ fn splices(text: &str, fixed: &[Range<usize>]) -> String {
             && (FINITE.is_match(clause) || next.starts_with("for "))
             && !SUBORDINATE.is_match(clause);
         two.then(|| "; ".to_string())
+    })
+}
+
+// ---- sentences run together
+
+static SEMI: Lazy<Regex> = Lazy::new(|| re(r"; +"));
+/// The word before the stop is no abbreviation ("p.m.", "etc.").
+static PRONOUN_START: Lazy<Regex> =
+    Lazy::new(|| re(r"([a-z]{2}|[0-9)])\. +(I|It|They|You|We|That|This)(['\u{2019} ])"));
+static COMMA_AND: Lazy<Regex> = Lazy::new(|| re(r", (and|but|so|or) "));
+static SENTENCE_END: Lazy<Regex> = Lazy::new(|| re(r"[.!?] |\n"));
+/// A condition would also cover a clause joined to it.
+static CONDITION: Lazy<Regex> = Lazy::new(|| {
+    re(r"(?i)\b(?:if|unless|when|whenever|once|until|till|while|in case|provided|as long as)\b")
+});
+
+/// Fewer full stops and semicolons, one clause running into the next.
+fn joins(text: &str, spans: &[String]) -> String {
+    // What the sentence says since its last semicolon.
+    let clause = |text: &str, at: usize| {
+        let from = SENTENCE_END.find_iter(&text[..at]).last();
+        let sentence = &text[from.map_or(0, |m| m.end())..at];
+        sentence.rsplit(';').next().unwrap_or("").to_string()
+    };
+    let digit = |c: Option<char>| c.is_some_and(|c| c.is_ascii_digit());
+    let out = swap(text, &fixed_ranges(text, spans), &SEMI, |_, m| {
+        let before = clause(text, m.start);
+        let rest = &text[m.end..];
+        let after = &rest[..SENTENCE_END.find(rest).map_or(rest.len(), |e| e.start())];
+        let after = after.split(';').next().unwrap_or("");
+        // "Ann, lead; Bob, tester" needs its semicolons.
+        let listed = [before.as_str(), after]
+            .iter()
+            .all(|s| s.contains(',') && !FINITE.is_match(s));
+        let numbers = digit(text[..m.start].chars().next_back()) && digit(rest.chars().next());
+        (!listed && !numbers && !rest.is_empty() && !CONDITION.is_match(&before))
+            .then(|| ", ".to_string())
+    });
+    let out = swap(&out, &fixed_ranges(&out, spans), &PRONOUN_START, |c, m| {
+        let before = clause(&out, m.start);
+        // "1. It opens" is a list number.
+        let short = before.split_whitespace().count() < 2;
+        let word = if &c[2] == "I" {
+            "I".into()
+        } else {
+            c[2].to_lowercase()
+        };
+        (!short && !out[..m.start + c[1].len()].ends_with("etc") && !CONDITION.is_match(&before))
+            .then(|| format!("{}, {word}{}", &c[1], &c[3]))
+    });
+    swap(&out, &fixed_ranges(&out, spans), &COMMA_AND, |c, _| {
+        Some(format!(" {} ", &c[1]))
     })
 }
 
@@ -1324,6 +1382,43 @@ mod tests {
         ] {
             assert_eq!(apply(same, &[Rule::Splices], &[]).unwrap(), same);
         }
+    }
+
+    #[test]
+    fn sentences_run_together() {
+        turns(
+            Rule::Joins,
+            &[
+                (
+                    "Row C closes at 7:30; call Marta with questions.",
+                    "Row C closes at 7:30, call Marta with questions.",
+                ),
+                (
+                    "The workshop moved to March 26. It's in the Cedar Room, and lunch is free.",
+                    "The workshop moved to March 26, it's in the Cedar Room and lunch is free.",
+                ),
+                (
+                    "The lid jams a lot. I sent it back, but the refund is late.",
+                    "The lid jams a lot, I sent it back but the refund is late.",
+                ),
+            ],
+        );
+        same(
+            Rule::Joins,
+            &[
+                "If it rains, stay inside; bring a coat",
+                "Call Dana if the lift stops; use the stairs",
+                "If you're late, call Dana. It opens at 9.",
+                "On the team: Ann Lee, lead; Bob Rao, tester; Cy Poe, writer",
+                "Rooms 12; 14 and 16",
+                "1. It opens at 9",
+                "Doors shut at 9 p.m. They open at 8.",
+                "Bring pens, paper, etc. They run out.",
+                "He said \"it is late; we should go home now\" twice",
+                "Run `a; b` first",
+                "Pay by Friday. Tom can help.",
+            ],
+        );
     }
 
     #[test]
