@@ -2614,7 +2614,11 @@ mod tests {
         req.text = format!("{QUOTE_TEXT}\n\n{old}");
         req.chain = vec!["llm-a:zh".into(), "llm-a:en".into(), "llm-a:fix".into()];
         let out = engine.rewrite(&req).await.expect("rewrite").response;
-        assert!(out.text.starts_with("They shipped the app Mon."), "{}", out.text);
+        assert!(
+            out.text.starts_with("They shipped the app Mon."),
+            "{}",
+            out.text
+        );
         assert!(out.text.ends_with(old), "{}", out.text);
         for r in seen.lock().unwrap().iter() {
             assert!(!format!("{r:?}").contains("Page 3"), "{r:?}");

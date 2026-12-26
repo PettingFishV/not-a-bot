@@ -280,8 +280,7 @@ fn quote_blocks(text: &str) -> Vec<Range<usize>> {
 pub(crate) fn split_tail(text: &str) -> Option<(&str, &str)> {
     let last = quote_blocks(text).pop()?;
     let head = text[..last.start].trim_end();
-    (text[last.end..].trim().is_empty() && !head.is_empty())
-        .then(|| (head, &text[head.len()..]))
+    (text[last.end..].trim().is_empty() && !head.is_empty()).then(|| (head, &text[head.len()..]))
 }
 
 /// Put the quoted blocks of `source` back as they were. A block the rewrite
