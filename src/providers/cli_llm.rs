@@ -10,6 +10,8 @@ use crate::core::error::{Error, Result};
 use crate::core::types::{ProviderInfo, TranslateRequest, TranslateResponse};
 use crate::providers::{Provider, ProviderKind};
 use async_trait::async_trait;
+use once_cell::sync::Lazy;
+use regex::Regex;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
@@ -525,6 +527,28 @@ const KEEP: &str = "keep every number, name, date, amount, deadline, condition, 
 /// The same limits for the fix hop, so it does not undo the cut.
 const KEEP_FIX: &str = "every number, name, date, amount, deadline, condition, limit, required action, and every claim or reason the reader could not work out from the rest, must still be in the REWRITE; restore a dropped one in as few words as you can. The REWRITE was cut short on purpose: a missing repeat, run-up, closer or point that is plain from the rest is correct, so leave it out.";
 
+/// A list the cut would otherwise fold into one sentence.
+const LINES: &str = "The text has a list, or lines that each start with a label. It stays one: every item on its own line, in the same order, with its own marker or label. Shorten inside the lines; do not join lines into a sentence.";
+
+/// A line with a list marker, or with a short label and a colon in front.
+static ITEM: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(concat!(
+        r"^\s*(?:[-*\u{2022}] |[0-9]+[.)\u{3001}] ?)\S",
+        r"|^[^\s#|>][^:\u{ff1a}]{0,24}[:\u{ff1a}]\s*\S",
+    ))
+    .expect("item line")
+});
+
+/// Two item lines in a row, blank lines aside.
+fn has_item_lines(text: &str) -> bool {
+    let items: Vec<bool> = text
+        .lines()
+        .filter(|l| !l.trim().is_empty())
+        .map(|l| ITEM.is_match(l))
+        .collect();
+    items.windows(2).any(|w| w[0] && w[1])
+}
+
 /// The plain-words brief, with English examples only for English.
 fn plain_words(target_lang: &str) -> String {
     let target = crate::core::lang::name_of(target_lang).unwrap_or(target_lang);
@@ -692,6 +716,10 @@ First compare the text with the original. Wherever meaning was lost, changed or 
     if let Some(clause) = preserve_clause(req) {
         prompt.push_str("\n\n");
         prompt.push_str(&clause);
+    }
+    if style == "humanize" && has_item_lines(&req.text) {
+        prompt.push_str("\n\n");
+        prompt.push_str(LINES);
     }
     prompt.push_str("\n\nText:\n<<<\n");
     prompt.push_str(&req.text);
@@ -1279,6 +1307,32 @@ Aroha owes NZD 18,900.
         let p = build_prompt(&req(Some("humanize"), None)).unwrap();
         assert!(!p.contains("own short greeting"));
         assert!(p.contains("copy names letter for letter"));
+    }
+
+    #[test]
+    fn only_a_text_with_item_lines_is_told_to_keep_them() {
+        let prompt = |text: &str, style| {
+            let mut r = req(style, None);
+            r.text = text.into();
+            build_prompt(&r).unwrap()
+        };
+        for text in [
+            "To do:\n\n- Ring Aroha\n- Book the van",
+            "1. Stop the pump\n2. Close the valve",
+            "Sat: open till noon\nSun: closed",
+            "Q: Is parking free?\nA: Yes, all day.",
+            "\u{5468}\u{4e00}\u{ff1a}3 \u{4ef6}\n\u{5468}\u{4e8c}\u{ff1a}5 \u{4ef6}",
+        ] {
+            assert!(prompt(text, Some("humanize")).contains(LINES), "{text}");
+            assert!(!prompt(text, None).contains(LINES), "{text}");
+        }
+        for text in [
+            "Hi Aroha,\n\nThe van is booked. Ring me before 5 pm.",
+            "Note: the van is late.\n\nPlease wait inside.",
+            "| Day | Van |\n| --- | --- |\n| Mon | 2 |",
+        ] {
+            assert!(!prompt(text, Some("humanize")).contains(LINES), "{text}");
+        }
     }
 
     #[test]

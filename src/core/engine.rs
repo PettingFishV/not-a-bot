@@ -385,6 +385,18 @@ impl Engine {
         if req.text.trim().is_empty() {
             return Err(Error::InvalidInput("text is empty".into()));
         }
+        // The older mail below a reply is not the writer's text: it goes back untouched.
+        if let Some((head, tail)) = crate::core::quotes::split_tail(&req.text) {
+            let mut reply = req.clone();
+            reply.text = head.to_string();
+            let mut out = Box::pin(self.rewrite_once(&reply)).await?;
+            out.response.text.push_str(tail);
+            out.response.chars = Some(req.text.chars().count());
+            if let Some(last) = out.response.hops.last_mut() {
+                last.text.push_str(tail);
+            }
+            return Ok(out);
+        }
         let plain_rules = match req.plain.as_ref().or(self.settings.rewrite_plain.as_ref()) {
             Some(names) => crate::core::plain::parse(names)?,
             None => crate::core::plain::DEFAULT.to_vec(),
@@ -796,6 +808,7 @@ impl Engine {
         } else {
             finished
         };
+        let finished = crate::core::quotes::restore_blocks(&req.text, &finished);
         if finished != text {
             if let Some(last) = hops.last_mut() {
                 last.text.clone_from(&finished);
@@ -2591,6 +2604,21 @@ mod tests {
             "the fix hop already sees the original quote: {}",
             sent[2].text
         );
+    }
+
+    #[tokio::test]
+    async fn the_mail_below_a_reply_never_reaches_the_model() {
+        let old = "On Mon, 9 Sep 2024, Ivan wrote:\n> Page 3 shows an old date.\n";
+        let (engine, seen) = spy_engine(vec![("llm-a", ProviderKind::Llm, reworder)]);
+        let mut req = rewrite_req("en", "auto");
+        req.text = format!("{QUOTE_TEXT}\n\n{old}");
+        req.chain = vec!["llm-a:zh".into(), "llm-a:en".into(), "llm-a:fix".into()];
+        let out = engine.rewrite(&req).await.expect("rewrite").response;
+        assert!(out.text.starts_with("They shipped the app Mon."), "{}", out.text);
+        assert!(out.text.ends_with(old), "{}", out.text);
+        for r in seen.lock().unwrap().iter() {
+            assert!(!format!("{r:?}").contains("Page 3"), "{r:?}");
+        }
     }
 
     #[tokio::test]
