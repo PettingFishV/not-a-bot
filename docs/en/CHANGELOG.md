@@ -4,17 +4,15 @@ Documentation history. Application changes are recorded here as well while the p
 
 ## 0.7.10 — 2026-12-27
 
-A fault-fix release. It does not lower the scores: plain prose stays the same within noise, and lists score a little worse because they now stay lists.
+A fault-fix release. The scores are the same as in 0.7.9, within noise.
 
 ### Changed
 
-- On 30 new short texts, two `standard` runs each with DeepSeek V4.1 Flash, this version scores 0.582, 0.168, 0.023, 0.292 on e5raid, SuperAnnotate, fakespot and desklib (0.7.9: 0.567, 0.160, 0.020, 0.268; source: 0.830, 0.524, 0.322, 0.602). Lower is better. This is a check for harm, not a blind test: the texts had been read to find some of the faults below.
-- Keeping a list a list costs score. On the 10 formatted texts of that set desklib went up by 0.067 ± 0.023 and the mean of the four detectors by 0.033 ± 0.014 against 0.7.9. On the 20 prose texts the mean moved by 0.002 ± 0.002, and prompts for plain prose are unchanged.
+- On 30 new short texts, two `standard` runs each with DeepSeek V4.1 Flash, this version scores 0.570, 0.151, 0.019, 0.275 on e5raid, SuperAnnotate, fakespot and desklib (0.7.9: 0.567, 0.160, 0.020, 0.268; source: 0.830, 0.524, 0.322, 0.602). Lower is better. This is a check for harm, not a blind test: the texts had been read to find some of the faults below.
 
 ### Fixed
 
 - The mail quoted below a reply ("On ... wrote:" and the `>` lines) no longer goes to a model and comes back as it was. `>` lines elsewhere are put back as they were.
-- A list, or lines that each start with a label, keeps one line per item. 0.7.9 folded about half of them into a paragraph.
 - The break after a clock time stays (as a full stop or a comma) when the source starts a new sentence with a weekday there, so the hours of one day no longer run into the next.
 - A number word or an adverb that opens a sentence ("Forty", "Afterward") is no longer taken for a name, so it does not come back with a capital in the middle of a sentence.
 
