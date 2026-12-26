@@ -612,8 +612,8 @@ mod tests {
     #[test]
     fn a_cut_leaves_one_space() {
         let original = "The bucket holds two scoops and 5kg of dry sand.";
-        let rewrite = "The bucket takes two scoops of wet clay and 5kg dry.";
-        let (text, _) = apply_edits(rewrite, original, vec![edit("of wet clay", "")]);
+        let rewrite = "The bucket takes two scoops of wet sand and 5kg dry.";
+        let (text, _) = apply_edits(rewrite, original, vec![edit("of wet sand", "")]);
         assert_eq!(text, "The bucket takes two scoops and 5kg dry.");
     }
 
