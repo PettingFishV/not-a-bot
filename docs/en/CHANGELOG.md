@@ -4,12 +4,13 @@ Documentation history. Application changes are recorded here as well while the p
 
 ## 0.7.9 — 2026-12-27
 
-A fault-fix release. It does not lower the scores on the four detectors the rules are tuned on; on two of them it scores slightly higher than 0.7.8.
+A fault-fix release. The scores are the same as in 0.7.8, within noise.
 
 ### Changed
 
-- `plus` ("and" to "+") is off by default again. Two detectors that no rule was tuned on read "+" as more machine-like. `--rules default,plus` or `rewrite_plain` turns it back on.
-- Thirty new unseen short texts, two `standard` runs each with DeepSeek V4.1 Flash, scored 0.530, 0.113, 0.046, 0.212 on e5raid, SuperAnnotate, fakespot and desklib (0.7.8 on the same model answers: 0.508, 0.111, 0.050, 0.179; source: 0.807, 0.515, 0.219, 0.572). Lower is better. Without "+", desklib is 0.033 ± 0.009 higher and e5raid 0.022 ± 0.009 higher; the other two did not move beyond noise. Of the two untuned detectors, one scores lower (better) and one did not move beyond noise.
+- `plus` ("and" to "+") stays on by default. On 30 new short texts, leaving it out made e5raid 0.022 ± 0.009 and desklib 0.033 ± 0.009 higher (worse). It reads a little worse on rasbt, a detector used only for reporting. `--rules` or `rewrite_plain` picks a set without it.
+- On the same texts, two `standard` runs each with DeepSeek V4.1 Flash, this version scores 0.506, 0.110, 0.050, 0.180 on e5raid, SuperAnnotate, fakespot and desklib (0.7.8 on the same model answers: 0.508, 0.111, 0.050, 0.179; source: 0.807, 0.515, 0.219, 0.572). Lower is better. This is a check for harm, not a new blind test: the texts had already been read to find the faults fixed below.
+- `cookie` goes to 0.18.3, which fixes a medium security advisory.
 - The lock file takes the patch and minor updates of the dependencies.
 - The release waits until npm serves all five platform packages before it publishes the main one.
 
