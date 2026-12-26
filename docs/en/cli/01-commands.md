@@ -76,7 +76,7 @@ pair, so `--from en --pivot en` becomes `en -> zh -> en` instead of a no-op.
 
 ```bash
 nab plain "We utilized three servers on 1 May." --format text   # We used 3 servers on May 1.
-nab plain --rules default,plus < draft.md
+nab plain --rules default,marks < draft.md
 ```
 
 Fixed plain-English replacements: no network, no model. The same rules run on every English `rewrite` result, after the facts and quotes are checked; `rewrite --plain` or config `rewrite_plain` picks them. Text that is not English comes back unchanged.
@@ -88,7 +88,10 @@ Fixed plain-English replacements: no network, no model. The same rules run on ev
 | `dates` | on | "1 January" to "January 1" |
 | `numbers` | on | "three" to "3" |
 | `contractions` | on | "$90's a lot" to "$90 is a lot", "3.2'll" to "3.2 will", "the fridge's unplugged" to "the fridge is unplugged" |
-| `joins` | on | Runs clauses together: "it opens at 9; call Dana. It's free, and warm" to "it opens at 9, call Dana, it's free and warm". A clause after a condition ("if", "until") and a list with semicolons stay |
+| `joins` | on | Runs clauses together: "it opens at 9; call Dana. It's free, and warm" to "it opens at 9, call Dana, it's free and warm". A sentence that opens with "if", "when", "on" or "before" goes on after "and". A clause after a condition ("if", "until"), a sentence whose first word may be a name, and a list with semicolons stay |
+| `expand` | on | "it's" to "it is", "don't" to "do not", "we'll" to "we will" |
+| `times` | on | "9:00 p.m." to "9pm" |
+| `days` | on | "Monday" to "Mon" |
 | `splices` | off | Two sentences glued by a comma get a semicolon: "it opens at 9, call Dana" to "it opens at 9; call Dana" |
 | `words` | on | "obtain assistance" to "get help" |
 | `stops` | on | Texts of up to 150 words: no full stop at the end of a paragraph or list item |
@@ -96,7 +99,7 @@ Fixed plain-English replacements: no network, no model. The same rules run on ev
 | `repeats` | off | Drops a line that repeats an earlier one word for word |
 | `count` | off | "Run 1, Run 2 and Run 3" to "3 Run" |
 | `commas` | off | "2,400" to "2400" |
-| `plus` | off | "and" to "+" |
+| `plus` | on | "and" to "+", once in each clause |
 
 `--rules` and `--plain` take rule names, `default`, `all` or `none`. Direct quotes, code, URLs, paths, IDs, names, headings, legal terms and `--preserve` spans are never changed. Output: `{"text": "...", "changed": true, "rules": ["cliches", ...]}`.
 
