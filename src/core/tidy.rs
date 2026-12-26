@@ -36,7 +36,7 @@ fn close_commas(original: &str, text: &str) -> String {
     SPACED.replace_all(text, "$1, ").into_owned()
 }
 
-const CALENDAR: &[&str] = &[
+pub(crate) const CALENDAR: &[&str] = &[
     "Monday",
     "Tuesday",
     "Wednesday",
@@ -135,7 +135,9 @@ const EVERYDAY: &[&str] = &[
 /// source writes with a capital mid-sentence stays.
 fn lower_joined(original: &str, text: &str) -> String {
     static JOINED: Lazy<Regex> = Lazy::new(|| {
-        re(r"([;,] (?:(?:and|or|but|so) )?|[a-z] (?:and|or|but|so) )([A-Z])([a-z]+)\b")
+        re(
+            r"([;,] (?:(?:and|or|but|so|then) )?| ?\u{2014} ?|[a-z] (?:and|or|but|so|then) )([A-Z])([a-z]+)\b",
+        )
     });
     let fixed = quoted(text);
     JOINED
@@ -145,15 +147,13 @@ fn lower_joined(original: &str, text: &str) -> String {
             let lower = word.to_lowercase();
             // "Slack and Teams": with no mark before it, a new word may be a name.
             let marked = c[1].starts_with([';', ',']);
-            let common = FUNCTION_WORDS.contains(&lower.as_str())
-                || EVERYDAY.contains(&lower.as_str())
-                || has_word(original, &lower)
+            let rest = &text[c.get(0).expect("match").end()..];
+            let common = common_word(original, &word, rest)
                 || marked && !has_word(original, &word)
                 || ["tions", "ments", "ings"]
                     .iter()
                     .any(|s| lower.ends_with(s));
             // "Mara Chen, Support Lead" ends a line in capitals: a sign-off.
-            let rest = &text[c.get(0).expect("match").end()..];
             let sign_off = c[1].starts_with(',')
                 && rest
                     .lines()
@@ -175,6 +175,20 @@ fn lower_joined(original: &str, text: &str) -> String {
         .into_owned()
 }
 
+/// Whether capitalised `word`, with `rest` after it, is no name: an everyday
+/// word, one `source` also writes in lower case, or a verb with its object
+/// ("Refit the wheel") that opens a sentence there.
+pub(crate) fn common_word(source: &str, word: &str, rest: &str) -> bool {
+    static OBJECT: Lazy<Regex> = Lazy::new(|| {
+        re(r"^ (?:the|an?|your|it|them|this|these|those|any|all|every|each|to \d+)\b")
+    });
+    let lower = word.to_lowercase();
+    FUNCTION_WORDS.contains(&lower.as_str())
+        || EVERYDAY.contains(&lower.as_str())
+        || has_word(source, &lower)
+        || OBJECT.is_match(rest) && !inside_sentence(source, word)
+}
+
 fn has_word(text: &str, word: &str) -> bool {
     text.split(|c: char| !c.is_alphanumeric())
         .any(|w| w == word)
@@ -182,9 +196,10 @@ fn has_word(text: &str, word: &str) -> bool {
 
 /// Whether `text` has `word` right after another word, where only a name keeps
 /// its capital.
-fn inside_sentence(text: &str, word: &str) -> bool {
+pub(crate) fn inside_sentence(text: &str, word: &str) -> bool {
     text.match_indices(word).any(|(i, _)| {
         text[..i].ends_with(' ')
+            && !text[i + word.len()..].starts_with(char::is_alphanumeric)
             && text[..i]
                 .trim_end()
                 .ends_with(|c: char| c.is_alphanumeric())
@@ -342,6 +357,27 @@ mod tests {
         ] {
             assert_eq!(tidy(src, from), to);
         }
+        let src = "- Pump the tire to 80 psi. Refit the wheel. Choose a seat. Items left in it go. Rosa checks.";
+        for (from, to) in [
+            (
+                "Remove the nail, Refit the wheel, then Choose a seat",
+                "Remove the nail, refit the wheel, then choose a seat",
+            ),
+            ("Pump evenly, Pump to 80 psi", "Pump evenly, pump to 80 psi"),
+            (
+                "Clear the entrance \u{2014} Items left in it go",
+                "Clear the entrance \u{2014} items left in it go",
+            ),
+            ("Refit it, then Rosa checks", "Refit it, then Rosa checks"),
+            (
+                "Refit it \u{2014} Rosa checks",
+                "Refit it \u{2014} Rosa checks",
+            ),
+        ] {
+            assert_eq!(tidy(src, from), to);
+        }
+        let src =
+            "Borrow for 7 days. Overdue items cost $1. Brief pauses help. Teams meet in Slack.";
         assert_eq!(tidy(src, "Use Slack and Teams"), "Use Slack and Teams");
         assert_eq!(
             tidy(

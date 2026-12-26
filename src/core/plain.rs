@@ -5,6 +5,7 @@
 use crate::core::error::{Error, Result};
 use crate::core::facts::{sentence_initial, FUNCTION_WORDS, PATH, TICKET, URL};
 use crate::core::quotes::quoted;
+use crate::core::tidy::{common_word, inside_sentence, CALENDAR};
 use once_cell::sync::Lazy;
 use regex::{Captures, Regex};
 use std::ops::Range;
@@ -119,6 +120,11 @@ pub fn parse(names: &[String]) -> Result<Vec<Rule>> {
 
 /// Apply `rules` to English `text`; spans matching `preserve` are not touched.
 pub fn apply(text: &str, rules: &[Rule], preserve: &[String]) -> Result<String> {
+    apply_from(text, text, rules, preserve)
+}
+
+/// [`apply`] on a rewrite of `source`, which shows what is a name.
+pub fn apply_from(source: &str, text: &str, rules: &[Rule], preserve: &[String]) -> Result<String> {
     let keep = crate::core::preserve::Preserver::new(preserve)?;
     let mut out = text.to_string();
     for rule in ALL.iter().filter(|r| rules.contains(r)) {
@@ -141,7 +147,7 @@ pub fn apply(text: &str, rules: &[Rule], preserve: &[String]) -> Result<String> 
                 let nouns = noun_contractions(&out, &fixed);
                 contractions(&nouns, &fixed_ranges(&nouns, &spans))
             }
-            Rule::Joins => joins(&out, &spans),
+            Rule::Joins => joins(source, &out, &spans),
             Rule::Splices => splices(&out, &fixed),
             Rule::Words => words(&out, &fixed),
             Rule::Plus => plus(&out, &fixed),
@@ -414,8 +420,34 @@ static SEMI: Lazy<Regex> = Lazy::new(|| re(r"; +"));
 /// "2) pull the tray"
 static STEP: Lazy<Regex> = Lazy::new(|| re(r"^\(?\d+[.)] "));
 /// The word before the stop is no abbreviation ("p.m.", "etc.").
-static PRONOUN_START: Lazy<Regex> =
-    Lazy::new(|| re(r"([a-z]{2}|[0-9)])\. +(I|It|They|You|We|That|This)(['\u{2019} ])"));
+static NEXT_START: Lazy<Regex> =
+    Lazy::new(|| re(r"([a-z]{2}|[0-9)%])\. +(I|[A-Z][a-z]+)(['\u{2019},: ])"));
+/// Joined to the sentence before, these could be read as part of it.
+const OWN_SENTENCE: &[&str] = &[
+    "if",
+    "unless",
+    "when",
+    "whenever",
+    "once",
+    "until",
+    "till",
+    "while",
+    "before",
+    "after",
+    "otherwise",
+    "except",
+    "only",
+    "for",
+    "on",
+    "from",
+    "by",
+    "within",
+    "at",
+    "as",
+    "in",
+    "during",
+    "without",
+];
 static COMMA_AND: Lazy<Regex> = Lazy::new(|| re(r", (and|but|so|or) "));
 static SENTENCE_END: Lazy<Regex> = Lazy::new(|| re(r"[.!?] |\n"));
 /// A condition would also cover a clause joined to it.
@@ -424,7 +456,7 @@ static CONDITION: Lazy<Regex> = Lazy::new(|| {
 });
 
 /// Fewer full stops and semicolons, one clause running into the next.
-fn joins(text: &str, spans: &[String]) -> String {
+fn joins(source: &str, text: &str, spans: &[String]) -> String {
     // What the sentence says since its last semicolon.
     let clause = |text: &str, at: usize| {
         let from = SENTENCE_END.find_iter(&text[..at]).last();
@@ -449,17 +481,34 @@ fn joins(text: &str, spans: &[String]) -> String {
             && !CONDITION.is_match(&before))
         .then(|| ", ".to_string())
     });
-    let out = swap(&out, &fixed_ranges(&out, spans), &PRONOUN_START, |c, m| {
+    let out = swap(&out, &fixed_ranges(&out, spans), &NEXT_START, |c, m| {
         let before = clause(&out, m.start);
         // "1. It opens" is a list number.
         let short = before.split_whitespace().count() < 2;
-        let word = if &c[2] == "I" {
-            "I".into()
+        let word = &c[2];
+        let lower = word.to_lowercase();
+        let rest = &out[m.end - c[3].len()..];
+        let name = word == "I"
+            || CALENDAR.contains(&word)
+            || !FUNCTION_WORDS.contains(&lower.as_str())
+                && (inside_sentence(source, word) || inside_sentence(&out, word));
+        let line = rest.lines().next().unwrap_or("");
+        // "Sam", "Mara Chen, Support" close a message.
+        let sign_off = name && word != "I" && line.split_whitespace().count() < 4;
+        let word = if name {
+            word.to_string()
+        } else if common_word(source, word, rest) || common_word(&out, word, rest) {
+            lower.clone()
         } else {
-            c[2].to_lowercase()
+            // It may be a name.
+            return None;
         };
-        (!short && !out[..m.start + c[1].len()].ends_with("etc") && !CONDITION.is_match(&before))
-            .then(|| format!("{}, {word}{}", &c[1], &c[3]))
+        (!short
+            && !sign_off
+            && !OWN_SENTENCE.contains(&lower.as_str())
+            && !out[..m.start + c[1].len()].ends_with("etc")
+            && !CONDITION.is_match(&before))
+        .then(|| format!("{}, {word}{}", &c[1], &c[3]))
     });
     swap(&out, &fixed_ranges(&out, spans), &COMMA_AND, |c, m| {
         let before = clause(&out, m.start);
@@ -1156,8 +1205,10 @@ fn dashes(text: &str, fixed: &[Range<usize>]) -> String {
             .strip_prefix("- ")
             .or_else(|| item.strip_prefix("* "))
             .is_some_and(|l| l.split_whitespace().count() <= 4 && !l.contains([',', ':', '.']));
+        // "at 2 p.m. \u{2014} bring lamps" still needs a mark.
+        let dotted = DOTTED.is_match(line) && !line.ends_with("..");
         Some(
-            if before.is_ascii_punctuation() && ",;:.!?".contains(before) {
+            if !dotted && before.is_ascii_punctuation() && ",;:.!?".contains(before) {
                 " "
             } else if label {
                 ": "
@@ -1442,6 +1493,45 @@ mod tests {
                 "Tell us if it leaks, and bring a towel",
                 "It can backfire, though, and kids tire of it",
             ],
+        );
+    }
+
+    #[test]
+    fn any_plain_start_joins_and_a_name_keeps_its_capital() {
+        let source = "Refit the wheel. Tickets are free. Ask Tom Reed. Zorin sends it.";
+        for (from, to) in [
+            (
+                "Doors open at 9. Tickets are free. Refit the wheel.",
+                "Doors open at 9, tickets are free, refit the wheel.",
+            ),
+            (
+                "Doors open at 9. Tom Reed has the tickets now.",
+                "Doors open at 9, Tom Reed has the tickets now.",
+            ),
+        ] {
+            let got = apply_from(source, from, &[Rule::Joins], &[]).unwrap();
+            assert_eq!(got, to);
+        }
+        for same in [
+            "Doors open at 9. Zorin sends it.",
+            "Send the form. Before noon, call Dana.",
+            "Send the form. If it fails, call Dana.",
+            "Send the form. On Monday we close.",
+            "See you at the door. Tom Reed",
+        ] {
+            let got = apply_from(source, same, &[Rule::Joins], &[]).unwrap();
+            assert_eq!(got, same);
+        }
+    }
+
+    #[test]
+    fn a_dash_after_a_dotted_time_turns_into_a_comma() {
+        turns(
+            Rule::Dashes,
+            &[(
+                "It runs to 2 p.m. \u{2014} bring lamps",
+                "It runs to 2 p.m., bring lamps",
+            )],
         );
     }
 

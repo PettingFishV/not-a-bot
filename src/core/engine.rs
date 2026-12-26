@@ -792,7 +792,7 @@ impl Engine {
         };
         let finished = if english {
             let finished = crate::core::tidy::tidy(&req.text, &finished);
-            crate::core::plain::apply(&finished, &plain_rules, &preserve)?
+            crate::core::plain::apply_from(&req.text, &finished, &plain_rules, &preserve)?
         } else {
             finished
         };
