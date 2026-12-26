@@ -78,9 +78,6 @@ pub const DEFAULT: &[Rule] = &[
     Rule::Dates,
     Rule::Numbers,
     Rule::Contractions,
-    Rule::Expand,
-    Rule::Times,
-    Rule::Days,
     Rule::Joins,
     Rule::Words,
     Rule::Stops,
@@ -459,7 +456,7 @@ fn days(text: &str, fixed: &[Range<usize>]) -> String {
         let rest = &text[m.end..];
         // "Black Friday", "Friday's", "Sunday Market" are names or possessives.
         let before = prev_token(text, m.start);
-        let lead = text[..m.start].trim_end_matches(' ');
+        let lead = text[..m.start].trim_end();
         let named = lead.len() < m.start
             && capital(before)
             && !sentence_initial(text, lead.len() - before.len())
@@ -1699,8 +1696,8 @@ mod tests {
         turns(
             Rule::Days,
             &[(
-                "Monday-Friday, or Saturday January 3, by Wednesday",
-                "Mon-Fri, or Sat January 3, by Wed",
+                "We open Monday-Friday, or Saturday January 3, by Wednesday",
+                "We open Mon-Fri, or Sat January 3, by Wed",
             )],
         );
         same(
