@@ -2,6 +2,22 @@
 
 Documentation history. Application changes are recorded here as well while the project is pre-1.0.
 
+## 0.7.7 — 2026-12-26
+
+### Added
+
+- A new `plain` rule, `joins`, runs sentences together the way people type them: a semicolon becomes a comma, ". It" and other pronoun starts go on after a comma, and the comma before "and", "but", "so" or "or" goes. Conditions, lists that need their semicolons, abbreviations, quotes and code stay as they are, and so do commas that say how far an "or" or an "if" reaches. It is on by default.
+
+### Changed
+
+- The `splices` rule, which put semicolons in, is off by default. `--rules splices` or `rewrite_plain` turns it back on.
+
+### Fixed
+
+- A sign-off on the last line of a sentence ("Thanks, Leo.") gets its name back when the rewrite drops it.
+- Stray backslashes such as `\$45` go when the original has none.
+- More words lose a leftover sentence capital after a comma or semicolon ("sticks, Despite").
+
 ## 0.7.6 — 2026-12-26
 
 ### Added

@@ -411,6 +411,8 @@ fn splices(text: &str, fixed: &[Range<usize>]) -> String {
 // ---- sentences run together
 
 static SEMI: Lazy<Regex> = Lazy::new(|| re(r"; +"));
+/// "2) pull the tray"
+static STEP: Lazy<Regex> = Lazy::new(|| re(r"^\(?\d+[.)] "));
 /// The word before the stop is no abbreviation ("p.m.", "etc.").
 static PRONOUN_START: Lazy<Regex> =
     Lazy::new(|| re(r"([a-z]{2}|[0-9)])\. +(I|It|They|You|We|That|This)(['\u{2019} ])"));
@@ -440,8 +442,12 @@ fn joins(text: &str, spans: &[String]) -> String {
             .iter()
             .all(|s| s.contains(',') && !FINITE.is_match(s));
         let numbers = digit(text[..m.start].chars().next_back()) && digit(rest.chars().next());
-        (!listed && !numbers && !rest.is_empty() && !CONDITION.is_match(&before))
-            .then(|| ", ".to_string())
+        (!listed
+            && !numbers
+            && !STEP.is_match(rest)
+            && !rest.is_empty()
+            && !CONDITION.is_match(&before))
+        .then(|| ", ".to_string())
     });
     let out = swap(&out, &fixed_ranges(&out, spans), &PRONOUN_START, |c, m| {
         let before = clause(&out, m.start);
@@ -1425,6 +1431,7 @@ mod tests {
                 "If you're late, call Dana. It opens at 9.",
                 "On the team: Ann Lee, lead; Bob Rao, tester; Cy Poe, writer",
                 "Rooms 12; 14 and 16",
+                "1) Unplug it; 2) pull the tray",
                 "1. It opens at 9",
                 "Doors shut at 9 p.m. They open at 8.",
                 "Bring pens, paper, etc. They run out.",
