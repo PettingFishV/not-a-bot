@@ -31,6 +31,12 @@ pub enum Rule {
     Commas,
     /// "$90's a lot" to "$90 is a lot", "the fridge's unplugged" to "the fridge is unplugged".
     Contractions,
+    /// "it's" to "it is", "don't" to "do not".
+    Expand,
+    /// "9:00 p.m." to "9pm".
+    Times,
+    /// "Monday" to "Mon".
+    Days,
     /// "it opens at 9; call Dana. It's free, and warm" to
     /// "it opens at 9, call Dana, it's free and warm".
     Joins,
@@ -55,6 +61,9 @@ pub const ALL: &[Rule] = &[
     Rule::Numbers,
     Rule::Commas,
     Rule::Contractions,
+    Rule::Expand,
+    Rule::Times,
+    Rule::Days,
     Rule::Joins,
     Rule::Splices,
     Rule::Words,
@@ -69,6 +78,9 @@ pub const DEFAULT: &[Rule] = &[
     Rule::Dates,
     Rule::Numbers,
     Rule::Contractions,
+    Rule::Expand,
+    Rule::Times,
+    Rule::Days,
     Rule::Joins,
     Rule::Words,
     Rule::Stops,
@@ -86,6 +98,9 @@ impl Rule {
             Rule::Count => "count",
             Rule::Numbers => "numbers",
             Rule::Contractions => "contractions",
+            Rule::Expand => "expand",
+            Rule::Times => "times",
+            Rule::Days => "days",
             Rule::Joins => "joins",
             Rule::Splices => "splices",
             Rule::Words => "words",
@@ -147,6 +162,9 @@ pub fn apply_from(source: &str, text: &str, rules: &[Rule], preserve: &[String])
                 let nouns = noun_contractions(&out, &fixed);
                 contractions(&nouns, &fixed_ranges(&nouns, &spans))
             }
+            Rule::Expand => expand(&out, &fixed),
+            Rule::Times => times(&out, &fixed),
+            Rule::Days => days(&out, &fixed),
             Rule::Joins => joins(source, &out, &spans),
             Rule::Splices => splices(&out, &fixed),
             Rule::Words => words(&out, &fixed),
@@ -364,6 +382,93 @@ fn noun_contractions(text: &str, fixed: &[Range<usize>]) -> String {
         }
         let verb = if &c[2] == " been" { "has" } else { "is" };
         Some(format!("{} {verb}{}", &c[1], &c[2]))
+    })
+}
+
+// ---- contractions written out
+
+static SHORT_FORM: Lazy<Regex> = Lazy::new(|| {
+    re(
+        r"\b(?:([A-Za-z]+)n['\u{2019}]t|([A-Za-z]+)['\u{2019}](ll|re|ve|m)|([Ii]t|[Tt]hat|[Tt]here|[Hh]e|[Ss]he)['\u{2019}]s)\b",
+    )
+});
+/// "don't you", "why isn't it": the long form would need another word order.
+static ASKED: Lazy<Regex> = Lazy::new(|| re(r"^ (?:I|you|we|they|it|he|she|that|there|this)\b"));
+/// After "it's" these make it "it has".
+static HAS: Lazy<Regex> = Lazy::new(|| {
+    re(
+        r"^(?: (?:already|also|just|now|only|never|always|not|since))? (?:got|been|had|left|arrived|become|come|grown|risen|dropped|fallen|happened|started|stopped|begun|expired|failed|worked|run out)\b",
+    )
+});
+
+fn expand(text: &str, fixed: &[Range<usize>]) -> String {
+    swap(text, fixed, &SHORT_FORM, |c, m| {
+        let rest = &text[m.end..];
+        if let Some(verb) = c.get(1) {
+            let verb = verb.as_str();
+            let full = match verb.to_lowercase().as_str() {
+                "ca" => format!("{verb}nnot"),
+                "wo" => format!("{}ill not", &verb[..1]),
+                "do" | "does" | "did" | "is" | "are" | "was" | "were" | "has" | "have" | "had"
+                | "could" | "would" | "should" | "must" | "need" => format!("{verb} not"),
+                _ => return None,
+            };
+            return (!ASKED.is_match(rest)).then_some(full);
+        }
+        if let (Some(word), Some(verb)) = (c.get(2), c.get(3)) {
+            let verb = match verb.as_str() {
+                "ll" => "will",
+                "re" => "are",
+                "ve" => "have",
+                _ => "am",
+            };
+            return Some(format!("{} {verb}", word.as_str()));
+        }
+        let verb = if HAS.is_match(rest) { "has" } else { "is" };
+        Some(format!("{} {verb}", &c[4]))
+    })
+}
+
+// ---- times and weekdays
+
+static CLOCK: Lazy<Regex> = Lazy::new(|| re(r"\b(\d{1,2})(:[0-5]\d)? ?([ap])(?:m\b|\.m\.|\.m\b)"));
+/// What may follow "p.m." inside a sentence with a capital.
+static CLOCK_TAIL: Lazy<Regex> = Lazy::new(|| {
+    re(
+        r"^\s+(?:(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)|January|February|March|April|May|June|July|August|September|October|November|December|[A-Z]{2}|Pacific|Eastern|Central|Mountain)",
+    )
+});
+static NEW_START: Lazy<Regex> = Lazy::new(|| re(r"^\s+[A-Z]"));
+
+fn times(text: &str, fixed: &[Range<usize>]) -> String {
+    swap(text, fixed, &CLOCK, |c, m| {
+        let minutes = c.get(2).map_or("", |x| x.as_str());
+        let minutes = if minutes == ":00" { "" } else { minutes };
+        let rest = &text[m.end..];
+        let ends = c[0].ends_with('.') && NEW_START.is_match(rest) && !CLOCK_TAIL.is_match(rest);
+        let stop = if ends { "." } else { "" };
+        Some(format!("{}{minutes}{}m{stop}", &c[1], &c[3]))
+    })
+}
+
+static WEEKDAY: Lazy<Regex> =
+    Lazy::new(|| re(r"\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun)(?:day|sday|nesday|rsday|urday)\b"));
+
+fn days(text: &str, fixed: &[Range<usize>]) -> String {
+    swap(text, fixed, &WEEKDAY, |c, m| {
+        let rest = &text[m.end..];
+        // "Black Friday", "Friday's", "Sunday Market" are names or possessives.
+        let before = prev_token(text, m.start);
+        let lead = text[..m.start].trim_end_matches(' ');
+        let named = lead.len() < m.start
+            && capital(before)
+            && !sentence_initial(text, lead.len() - before.len())
+            || ["Black", "Good", "Cyber", "Easter"].contains(&before);
+        let next = next_token(text, m.end);
+        let titled = rest.starts_with(' ')
+            && capital(next)
+            && !MONTHS.split('|').any(|x| next.starts_with(x));
+        (!named && !titled && !rest.starts_with(['\'', '\u{2019}'])).then(|| c[1].to_string())
     })
 }
 
@@ -1532,6 +1637,79 @@ mod tests {
                 "It runs to 2 p.m. \u{2014} bring lamps",
                 "It runs to 2 p.m., bring lamps",
             )],
+        );
+    }
+
+    #[test]
+    fn short_forms_are_written_out() {
+        turns(
+            Rule::Expand,
+            &[
+                (
+                    "It's late and we can't go, they won't wait",
+                    "It is late and we cannot go, they will not wait",
+                ),
+                (
+                    "That\u{2019}s fine, I'm in, you'll see they're here, we've time",
+                    "That is fine, I am in, you will see they are here, we have time",
+                ),
+                (
+                    "It's been slow and he's already left",
+                    "It has been slow and he has already left",
+                ),
+                (
+                    "Volunteers'll help, don't bring food",
+                    "Volunteers will help, do not bring food",
+                ),
+            ],
+        );
+        same(
+            Rule::Expand,
+            &[
+                "Why don't you call",
+                "It is open, isn't it",
+                "Ana's plan and the team's list",
+                "Let's go, I'd wait",
+                "She said \"it's late and we can't stay\" twice",
+            ],
+        );
+    }
+
+    #[test]
+    fn times_and_weekdays_are_short() {
+        turns(
+            Rule::Times,
+            &[
+                (
+                    "Open 9:00 a.m. to 5:30 p.m. daily",
+                    "Open 9am to 5:30pm daily",
+                ),
+                (
+                    "Doors shut at 9 p.m. Call Dana",
+                    "Doors shut at 9pm. Call Dana",
+                ),
+                (
+                    "At 3 p.m. Friday, 4 PM and 6:00 pm",
+                    "At 3pm Friday, 4 PM and 6pm",
+                ),
+                ("Come by 5 p.m.", "Come by 5pm"),
+            ],
+        );
+        same(Rule::Times, &["Room 9 amps up", "At 18:00 we close"]);
+        turns(
+            Rule::Days,
+            &[(
+                "Monday-Friday, or Saturday January 3, by Wednesday",
+                "Mon-Fri, or Sat January 3, by Wed",
+            )],
+        );
+        same(
+            Rule::Days,
+            &[
+                "The Black Friday sale",
+                "The Sunday Market opens",
+                "Friday's shift and Mondays",
+            ],
         );
     }
 
