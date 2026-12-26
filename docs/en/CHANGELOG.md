@@ -7,6 +7,7 @@ Documentation history. Application changes are recorded here as well while the p
 ### Added
 
 - A new `plain` rule, `joins`, runs sentences together the way people type them: a semicolon becomes a comma, ". It" and other pronoun starts go on after a comma, and the comma before "and", "but", "so" or "or" goes. Conditions, lists that need their semicolons, abbreviations, quotes and code stay as they are, and so do commas that say how far an "or" or an "if" reaches. It is on by default.
+- Thirty new unseen short texts, two `standard` runs each with DeepSeek V4.1 Flash, scored 0.559, 0.135, 0.033, 0.235 on e5raid, SuperAnnotate, fakespot and desklib (0.7.6 on the same model answers: 0.616, 0.178, 0.063, 0.263; source: 0.785, 0.425, 0.212, 0.514). Lower is better. The gain comes from the changed `plain` rules, not from the model.
 
 ### Changed
 
@@ -14,7 +15,7 @@ Documentation history. Application changes are recorded here as well while the p
 
 ### Fixed
 
-- A sign-off on the last line of a sentence ("Thanks, Leo.") gets its name back when the rewrite drops it.
+- A sign-off at the end of a line of text ("... by Friday. Thanks, Leo.") gets its name back when the rewrite drops it.
 - Stray backslashes such as `\$45` go when the original has none.
 - More words lose a leftover sentence capital after a comma or semicolon ("sticks, Despite").
 
