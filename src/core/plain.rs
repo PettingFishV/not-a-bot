@@ -83,6 +83,7 @@ pub const DEFAULT: &[Rule] = &[
     Rule::Days,
     Rule::Joins,
     Rule::Words,
+    Rule::Plus,
     Rule::Stops,
 ];
 
@@ -2237,9 +2238,6 @@ mod tests {
             [Rule::Dates, Rule::Words]
         );
         assert_eq!(parse(&names("all")).unwrap(), ALL);
-        // Detectors disagree on "+", so it is opt-in.
-        assert!(!parse(&names("default")).unwrap().contains(&Rule::Plus));
-        assert!(parse(&names("default,plus")).unwrap().contains(&Rule::Plus));
         assert!(parse(&names("none")).unwrap().is_empty());
         assert!(parse(&names("wrods")).is_err());
     }
