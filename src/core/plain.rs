@@ -462,7 +462,11 @@ fn joins(text: &str, spans: &[String]) -> String {
         // the second one of "it helps, though, and".
         let mixed = match &c[1] {
             "and" => before.contains(" or "),
-            "or" => before.contains(" and "),
+            "or" => {
+                let rest = &out[m.end..];
+                let end = SENTENCE_END.find(rest).map_or(rest.len(), |e| e.start());
+                before.contains(" and ") || rest[..end].contains(" and ")
+            }
             _ => false,
         };
         let aside = matches!(last.trim(), "though" | "however" | "too" | "then");
