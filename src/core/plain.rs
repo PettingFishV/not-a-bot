@@ -526,30 +526,20 @@ static STEP: Lazy<Regex> = Lazy::new(|| re(r"^\(?\d+[.)] "));
 /// The word before the stop is no abbreviation ("p.m.", "etc.").
 static NEXT_START: Lazy<Regex> =
     Lazy::new(|| re(r"([a-z]{2}|[0-9)%])\. +(I|[A-Z][a-z]+)(['\u{2019},: ])"));
-/// Joined to the sentence before, these could be read as part of it.
+/// After a bare comma these could be read as part of the sentence before, so
+/// they join with "and".
+const AND_FIRST: &[&str] = &[
+    "if", "when", "whenever", "once", "while", "before", "after", "for", "on", "from", "by",
+    "within", "at", "as", "in", "during",
+];
+/// These limit the sentence before.
 const OWN_SENTENCE: &[&str] = &[
-    "if",
     "unless",
-    "when",
-    "whenever",
-    "once",
     "until",
     "till",
-    "while",
-    "before",
-    "after",
     "otherwise",
     "except",
     "only",
-    "for",
-    "on",
-    "from",
-    "by",
-    "within",
-    "at",
-    "as",
-    "in",
-    "during",
     "without",
 ];
 static COMMA_AND: Lazy<Regex> = Lazy::new(|| re(r", (and|but|so|or) "));
@@ -610,9 +600,14 @@ fn joins(source: &str, text: &str, spans: &[String]) -> String {
         (!short
             && !sign_off
             && !OWN_SENTENCE.contains(&lower.as_str())
+            && !(AND_FIRST.contains(&lower.as_str()) && before.contains(" or "))
             && !out[..m.start + c[1].len()].ends_with("etc")
             && !CONDITION.is_match(&before))
-        .then(|| format!("{}, {word}{}", &c[1], &c[3]))
+        .then(|| {
+            let and = AND_FIRST.contains(&lower.as_str());
+            let sep = if and { " and" } else { "," };
+            format!("{}{sep} {word}{}", &c[1], &c[3])
+        })
     });
     swap(&out, &fixed_ranges(&out, spans), &COMMA_AND, |c, m| {
         let before = clause(&out, m.start);
@@ -1612,15 +1607,23 @@ mod tests {
                 "Doors open at 9. Tom Reed has the tickets now.",
                 "Doors open at 9, Tom Reed has the tickets now.",
             ),
+            (
+                "Send the form. If it fails, call Dana.",
+                "Send the form and if it fails, call Dana.",
+            ),
+            (
+                "The van broke down. On Monday we close.",
+                "The van broke down and on Monday we close.",
+            ),
         ] {
             let got = apply_from(source, from, &[Rule::Joins], &[]).unwrap();
             assert_eq!(got, to);
         }
         for same in [
             "Doors open at 9. Zorin sends it.",
-            "Send the form. Before noon, call Dana.",
-            "Send the form. If it fails, call Dana.",
-            "Send the form. On Monday we close.",
+            "Send the form. Unless it fails, stay home.",
+            "Send the form or call. If it fails, ask Dana.",
+            "If it fails, call Dana. If it works, stay.",
             "See you at the door. Tom Reed",
         ] {
             let got = apply_from(source, same, &[Rule::Joins], &[]).unwrap();
