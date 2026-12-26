@@ -48,8 +48,9 @@ model = "haiku"
 bin = "claude"
 
 [provider.opencode-cli]
-models = ["opencode-go/deepseek-v4.1-flash", "<provider/another-model>"] # best-of 的多次运行轮流使用；也可以只写一个 `model`
+models = ["opencode-go/deepseek-v4.1-flash", "<provider/another-model>"] # 最好的写在最前；也可以只写一个 `model`
 bin = "opencode"
+# agent = "plain-text"   # opencode.json 里的一个 agent，见“多个模型”
 ```
 
 规则：
@@ -60,7 +61,7 @@ bin = "opencode"
 - `race_width` 控制同时在飞的 Provider 数；`1` 恢复严格串行。`--race` 参数覆盖单次调用。
 - 请求里写 `"pivot": "auto"` 时，`rewrite_pivot` 就是默认中转语言。
 - `rewrite_preset`（`light`、`standard` 或 `strong`）在请求没给 `chain`、`preset`、`depth`、`pivot` 时决定默认往返；`rewrite_llm` 指定所有预设里 LLM 跳所用的引擎；`rewrite_scorer` 是检测器命令，没有它 `strong` 会返回 `INVALID_INPUT`。0.4.0 之前的 `light` 是 Google 开头的链，见[更新日志](../CHANGELOG.md)。
-- `[provider.<name>]` 只接受 `base_url`、`model`、`models`、`region`、`instance`、`tier`、`bin`，其他键同样会被拒绝。`models` 用于 `claude-cli` 和 `opencode-cli`：`--best-of` 的多次运行轮流使用这些模型，其他场合用第一个，并覆盖 `model`。
+- `[provider.<name>]` 只接受 `base_url`、`model`、`models`、`region`、`instance`、`tier`、`bin`、`agent`，其他键同样会被拒绝。`models` 用于 `claude-cli` 和 `opencode-cli`，并覆盖 `model`：每次调用先用第一个，失败时换下一个；`--best-of` 的多次运行轮流使用这些模型。`agent` 用于 `opencode-cli`，原样传给 `opencode run --agent`。
 
 ## `credentials.toml`
 

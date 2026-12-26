@@ -17,6 +17,9 @@ pub const MAX_STYLE_OVERLAP_RISE: f64 = 0.10;
 /// the rewrite's word count.
 pub const MAX_PINPOINT_SHARE: f64 = 0.30;
 
+/// Words an edit may bring in while it takes out a made-up number.
+const MAX_CORRECTION_WORDS: usize = 6;
+
 #[derive(Debug, Deserialize)]
 struct RawEdit {
     from: String,
@@ -29,17 +32,39 @@ struct RawEdit {
     kind: String,
 }
 
-/// Edits from model output: tolerates a code fence or prose around the
-/// outermost `[...]`. `Err` carries the reason the output is unusable.
-pub fn parse_edits(raw: &str) -> Result<Vec<HopEdit>, String> {
-    let (Some(start), Some(end)) = (raw.find('['), raw.rfind(']')) else {
-        return Err("no JSON array in output".into());
-    };
-    if end < start {
-        return Err("no JSON array in output".into());
+/// The edit objects in `raw` that parse on their own, the first one per `from`.
+fn readable_edits(raw: &str) -> Vec<RawEdit> {
+    let mut found: Vec<RawEdit> = Vec::new();
+    let mut next = 0;
+    for (at, _) in raw.match_indices('{') {
+        if at < next {
+            continue;
+        }
+        let mut stream = serde_json::Deserializer::from_str(&raw[at..]).into_iter::<RawEdit>();
+        if let Some(Ok(edit)) = stream.next() {
+            next = at + stream.byte_offset();
+            if found.iter().all(|f| f.from != edit.from) {
+                found.push(edit);
+            }
+        }
     }
-    let edits: Vec<RawEdit> =
-        serde_json::from_str(&raw[start..=end]).map_err(|e| format!("bad edit JSON: {e}"))?;
+    found
+}
+
+/// Edits from model output: tolerates a code fence or prose around the
+/// outermost `[...]`, and takes the edits that parse when the array as a whole
+/// does not. `Err` carries the reason the output is unusable.
+pub fn parse_edits(raw: &str) -> Result<Vec<HopEdit>, String> {
+    let whole: Result<Vec<RawEdit>, String> = match (raw.find('['), raw.rfind(']')) {
+        (Some(start), Some(end)) if start < end => {
+            serde_json::from_str(&raw[start..=end]).map_err(|e| format!("bad edit JSON: {e}"))
+        }
+        _ => Err("no JSON array in output".into()),
+    };
+    let edits = whole.or_else(|e| match readable_edits(raw) {
+        found if found.is_empty() => Err(e),
+        found => Ok(found),
+    })?;
     Ok(edits
         .into_iter()
         .map(|e| HopEdit {
@@ -79,6 +104,7 @@ pub fn apply_edits(text: &str, original: &str, edits: Vec<HopEdit>) -> (String, 
     let max_from = 40.max(text.chars().count() / 4);
     let mut ordered: Vec<(usize, HopEdit)> = edits
         .into_iter()
+        .map(|e| whole_word(text, e))
         .map(|e| (text.find(&e.from).unwrap_or(usize::MAX), e))
         .collect();
     ordered.sort_by_key(|(pos, _)| *pos);
@@ -122,8 +148,9 @@ pub fn apply_edits(text: &str, original: &str, edits: Vec<HopEdit>) -> (String, 
         if let Ok(candidate) = replace(&current, edit) {
             let left = drift_count(original, &candidate);
             let restores = left < missing && added_words(edit).len() <= 2 + 2 * (missing - left);
-            let corrects =
-                left <= missing && added_words(edit).len() <= 2 && drops_new_number(edit, original);
+            let corrects = left <= missing
+                && added_words(edit).len() <= MAX_CORRECTION_WORDS
+                && drops_new_number(edit, original);
             if (restores || corrects) && !adds_ai_wording(edit) {
                 missing = left;
                 current = candidate;
@@ -192,6 +219,44 @@ pub fn apply_edits(text: &str, original: &str, edits: Vec<HopEdit>) -> (String, 
         }
     }
     (current, edits)
+}
+
+/// A short `from` such as "4" also sits inside "14". When it stands alone in
+/// one place only, take the characters around it into the edit, so that place
+/// is the match.
+fn whole_word(text: &str, mut edit: HopEdit) -> HopEdit {
+    let word = |c: char| c.is_alphanumeric();
+    if !(edit.from.starts_with(word) && edit.from.ends_with(word) && edit.to.starts_with(word))
+        || text.matches(edit.from.as_str()).count() < 2
+    {
+        return edit;
+    }
+    // "4" is not alone in "4.5" either.
+    let joined = |c: Option<char>, beyond: Option<char>| {
+        c.is_some_and(|c| {
+            word(c) || (".,:-'".contains(c) && beyond.is_some_and(|b| b.is_alphanumeric()))
+        })
+    };
+    let mut alone = text.match_indices(edit.from.as_str()).filter(|(at, from)| {
+        let mut before = text[..*at].chars().rev();
+        let mut after = text[at + from.len()..].chars();
+        !joined(before.next(), before.next()) && !joined(after.next(), after.next())
+    });
+    let (Some((at, from)), None) = (alone.next(), alone.next()) else {
+        return edit;
+    };
+    let before = text[..at].chars().next_back().map(String::from);
+    let after = text[at + from.len()..].chars().next().map(String::from);
+    let (before, after) = (before.unwrap_or_default(), after.unwrap_or_default());
+    for (before, after) in [(before.as_str(), ""), (before.as_str(), after.as_str())] {
+        let wide = format!("{before}{from}{after}");
+        if text.matches(wide.as_str()).count() == 1 {
+            edit.to = format!("{before}{}{after}", edit.to);
+            edit.from = wide;
+            break;
+        }
+    }
+    edit
 }
 
 /// Apply the edits of the hop that answers the drift guard: whole rewritten
@@ -468,13 +533,28 @@ mod tests {
             "Log in. Verify the settings."
         );
     }
+
+    #[test]
+    fn a_number_inside_a_longer_one_does_not_block_its_edit() {
+        let original = "The 14-lane rollout cut average waits from 9 to 4 minutes on 3 June.";
+        let rewrite = "They put in 14 lanes on June 3, and the wait went from 9 to 4.";
+        let (text, edits) = apply_edits(rewrite, original, vec![edit("4", "4 minutes")]);
+        assert_eq!(
+            text,
+            "They put in 14 lanes on June 3, and the wait went from 9 to 4 minutes."
+        );
+        assert!(edits[0].applied);
+        // Two places where it stands alone stay ambiguous.
+        let twice = "Lane 4 opens at 4, not 14.";
+        let (text, edits) = apply_edits(twice, original, vec![edit("4", "4 minutes")]);
+        assert_eq!(text, twice);
+        assert_eq!(edits[0].reason.as_deref(), Some("from not unique"));
+    }
+
     #[test]
     fn duplicate_or_missing_matches_are_skipped() {
-        let (text, edits) = apply_edits(
-            REWRITE,
-            ORIGINAL,
-            vec![edit("at", "on"), edit("Bob", "Tom")],
-        );
+        let (text, edits) =
+            apply_edits(REWRITE, ORIGINAL, vec![edit("s", "z"), edit("Bob", "Tom")]);
         assert_eq!(text, REWRITE);
         assert_eq!(edits[0].reason.as_deref(), Some("from not unique"));
         assert_eq!(edits[1].reason.as_deref(), Some("from not found"));
@@ -699,6 +779,13 @@ mod tests {
         );
         assert_eq!((edits[4].applied, edits[4].kind), (true, EditKind::Fact));
         assert!(text.contains("The spontaneous talks over three days"));
+        let phrase = edit("A two-minute chat", "The occasional spontaneous exchange");
+        let (text, _) = apply_edits(
+            "A two-minute chat was nice.",
+            "The occasional spontaneous exchange was a nice perk.",
+            vec![phrase],
+        );
+        assert_eq!(text, "The occasional spontaneous exchange was nice.");
         let known = edit("three", "several");
         assert!(!drops_new_number(&known, &original));
         assert!(!drops_new_number(&edit("2-minute", "5-minute"), &original));
@@ -887,6 +974,21 @@ mod tests {
         assert!(edits[0].applied, "{:?}", edits[0].reason);
         assert_eq!(edits[0].kind, EditKind::Fact);
         assert!(text.starts_with("Do not push the change before the window"));
+    }
+
+    #[test]
+    fn one_broken_edit_does_not_cost_the_others() {
+        let from = |raw: &str| -> Vec<String> {
+            parse_edits(raw)
+                .unwrap()
+                .into_iter()
+                .map(|e| e.from)
+                .collect()
+        };
+        let broken = r#"[{"from": "9 to 4", "to": "9 to 4 minutes"}, {"from": "a", "to" "b"}, {"from": "c", "to": "d"}]"#;
+        assert_eq!(from(broken), ["9 to 4", "c"]);
+        let twice = "[{\"from\": \"a\", \"to\": \"b\"}]\n[{\"from\": \"a\", \"to\": \"b\"}, {\"from\": \"c\", \"to\": \"d\"}]";
+        assert_eq!(from(twice), ["a", "c"]);
     }
 
     #[test]

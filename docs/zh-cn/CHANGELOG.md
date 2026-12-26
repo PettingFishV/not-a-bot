@@ -2,6 +2,30 @@
 
 文档修订历史。1.0 之前，应用变更也记录在此。
 
+## 0.7.6 — 2026-12-26
+
+### 新增
+
+- `[provider.opencode-cli]` 下的 `agent` 指定调用时使用的 OpenCode agent。用没有工具的 agent，每次调用小得多，也能用那些拒绝工具的模型（[多个模型](rewrite/02-chains-presets-and-llm.md#多个模型)）。
+- 也测了较长的文章。八篇文章各跑一次 `standard`，平均 P(AI) 按 e5raid、SuperAnnotate、fakespot、desklib 排列：DeepSeek V4.1 Flash（0.7.5 版）为 0.531、0.079、0.006、0.042（原文 0.675、0.451、0.607、0.616）。
+- 又用 DeepSeek V4.1 Flash 把 30 篇没见过的新短文各跑两次 `standard`，同样四个检测器的得分为 0.656、0.150、0.058、0.333（0.7.5 版 0.659、0.146、0.061、0.344；原文 0.814、0.526、0.291、0.715）。与 0.7.5 持平：这一版修的是事实错误，没有降低分数。
+
+### 变更
+
+- 所有预设里，某次调用失败时（例如被限速或额度用完）都会换 `models` 里的下一个模型。以前只有 best-of 的运行才有第二个模型。结果里会带一条警告，例如 `opencode-cli: <model> failed (RATE_LIMITED), served by <other>`。
+- 文档不再建议把免费模型放在 `models` 的第一个：限额太紧，改写会中途停下。0.7.5 里 Agnes 3.0 Flash 的数字就来自这样的模型，不能当作默认模型的预期结果。
+- 发布时两个 macOS 二进制都在 Intel runner 上构建，不再等待空闲的 arm64 runner。
+
+### 修复
+
+- "after 3 pm" 被缩成 "after 3" 时，会补回 "pm"。
+- 某个数字同时出现在更长的数字里时（"14 lanes" 旁边的 "from 9 to 4"），修复跳也能改它。以前会因为位置不唯一而跳过。
+- 带有编造数字的短语（"a two-minute chat"），修复跳可以用原文里最多六个词换掉。以前超过两个词就可能被当成照抄原文而拒绝。
+- 修复跳的回答里有一条修改格式坏了，不再连累其他修改。
+- "ext. 4417" 不再被当成两句话，以前可能会留下一个孤立的数字。
+- 改写里已经有的两类要求，漂移检查不再重复放回原句："but bring your own shoes" 对应 "you will need to bring"，"paddle with an adult" 对应 "must share a kayak with an adult"。"Please keep in mind a few policy details" 这类引子也不再放回。
+- 修复跳会保留数字的单位和起算点（"8 hours from issue"），并去掉原文没有的评价（"it actually works"）。
+
 ## 0.7.5 — 2026-12-26
 
 ### 新增

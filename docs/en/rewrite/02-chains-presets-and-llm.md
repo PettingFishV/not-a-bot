@@ -181,7 +181,9 @@ a preset or `--provider`.
 
 `models` replaces `model` with a list. The runs of `--best-of` and `strong` take
 turns: run 1 uses the first model for all its hops, run 2 the second, and so on.
-Everything else uses the first.
+Everything else uses the first. A call that fails, for example on a rate limit or an
+empty quota, goes to the next model of the list, and the result says so:
+`opencode-cli: <model> failed (RATE_LIMITED), served by <other>`.
 
 ```toml
 [provider.opencode-cli]
@@ -189,13 +191,28 @@ models = ["opencode-go/deepseek-v4.1-flash", "<provider/another-model>"]
 ```
 
 The model matters more than the mix. If one of your models scores clearly lower,
-put it first or use it alone; list a second one so `strong` can go on when the
-first is rate limited, because a failed run is tried once more on the next model.
-Any model your OpenCode or Claude Code setup can reach works, for example:
+put it first and list a second one, so a rewrite can go on when the first is rate
+limited.
+Any model your OpenCode or Claude Code setup can reach works. Pick one with a steady
+quota: a rewrite takes five to six calls, so a free tier with a tight limit stops
+halfway or falls back to the second model.
 
-```toml
-[provider.opencode-cli]
-models = ["<provider>/agnes-3.0-flash", "opencode-go/deepseek-v4.1-flash"]
+`opencode run` sends its coding prompt and every tool with each call. A text edit needs
+neither, and some free models refuse a request that carries tools. Add an agent without
+tools to `opencode.json` and name it with `agent = "plain-text"` under
+`[provider.opencode-cli]`. In our setup the input of one call fell from about 22,000 to
+6,600 tokens.
+
+```json
+{
+  "agent": {
+    "plain-text": {
+      "mode": "primary",
+      "prompt": "You write and edit text. Output only the text asked for.",
+      "permission": { "*": "deny" }
+    }
+  }
+}
 ```
 
 Mean P(AI), measured locally. The `standard` rows average five runs. In the best
@@ -205,15 +222,11 @@ of 5 rows three detectors pick the run and the fourth scores it:
 | --- | --- | --- | --- | --- |
 | Source | 0.799 | 0.499 | 0.344 | 0.718 |
 | `standard`, DeepSeek V4.1 Flash | 0.642 | 0.127 | 0.073 | 0.324 |
-| `standard`, Agnes 3.0 Flash | **0.515** | **0.050** | **0.015** | **0.196** |
 | Best of 5, DeepSeek | 0.631 | 0.111 | 0.078 | 0.278 |
-| Best of 5, 3 DeepSeek and 2 Agnes | 0.534 | 0.095 | 0.027 | 0.182 |
-| Best of 5, Agnes | **0.492** | **0.036** | **0.013** | **0.134** |
 
 A better model has to be found by testing: of nine others tried on up to 12 texts
-each, the small and older ones scored worse than DeepSeek. Agnes keeps the facts and
-writes very casually; now and then it adds a small detail of its own, so read the
-result against the source.
+each, the small and older ones scored worse than DeepSeek. Read the result against
+the source with any model.
 
 An older test on 6 texts, with models of similar strength from different families,
 did gain from the mix. It compared 3 runs

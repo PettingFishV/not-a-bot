@@ -197,7 +197,7 @@ fn fix_register_clause(req: &TranslateRequest) -> String {
 }
 
 /// Repair-brief rule for claims that go missing or change with courtesy text.
-const CLAIM_RULE: &str = "- A thank-you that says who did what is a claim: restore the name and what they did ('Aroha Ngata\'s planning kept it on track'), without the thanks. An aim ('we are committed to', 'we want to') that became a promise ('we will', 'we promise') goes back to an aim. Take out a contact route, place to visit or option the ORIGINAL does not offer, and turn advice to the reader back into the statement it was.\n";
+const CLAIM_RULE: &str = "- A thank-you that says who did what is a claim: restore the name and what they did ('Aroha Ngata\'s planning kept it on track'), without the thanks. An aim ('we are committed to', 'we want to') that became a promise ('we will', 'we promise') goes back to an aim. Take out a contact route, place to visit or option the ORIGINAL does not offer, and turn advice to the reader back into the statement it was. Take out a judgement or degree the ORIGINAL does not give ('warm' is not 'really hot'; a measured result is not also 'it actually works'). A number keeps its unit, what it counts and where the count starts: '8 hours from issue' is not '8 hours', 'from 9 to 4 minutes' is not '9 to 4', '3 pm' is not '3'.\n";
 
 /// Brief of the meaning check (style `judge`): the text is a rewrite of
 /// [`ORIGINAL_KEY`], the answer the JSON [`crate::core::judge::parse`] reads.
@@ -242,8 +242,10 @@ enum Cli {
 pub struct CliLlm {
     cli: Cli,
     bin: Option<String>,
-    /// Never empty; best-of runs take them in turn.
+    /// Never empty; best-of runs take them in turn, a failed call the next one.
     models: Vec<String>,
+    /// OpenCode only: agent the calls run as.
+    agent: Option<String>,
 }
 
 /// `models`, else `model`, else `default`.
@@ -261,12 +263,22 @@ fn models(cfg: &ProviderSettings, default: &str) -> Vec<String> {
     }
 }
 
+/// Whether the next of the `models` is worth a call: not when the CLI itself
+/// cannot start, nor when the time for this call is used up.
+fn another_model_may_work(err: &Error) -> bool {
+    !matches!(
+        err,
+        Error::ProviderNotConfigured { .. } | Error::Timeout { .. }
+    )
+}
+
 impl CliLlm {
     pub fn claude(cfg: &ProviderSettings) -> Self {
         Self {
             cli: Cli::Claude,
             bin: cfg.bin.clone(),
             models: models(cfg, "haiku"),
+            agent: None,
         }
     }
 
@@ -275,13 +287,17 @@ impl CliLlm {
             cli: Cli::OpenCode,
             bin: cfg.bin.clone(),
             models: models(cfg, "opencode-go/deepseek-v4.1-flash"),
+            agent: cfg.agent.clone(),
         }
     }
 
-    /// One best-of run keeps one model for all its hops.
-    fn model(&self, req: &TranslateRequest) -> &str {
+    /// Models in the order a call tries them. One best-of run starts every hop
+    /// on the same model.
+    fn order(&self, req: &TranslateRequest) -> Vec<&str> {
         let run = req.metadata.get(RUN_KEY).and_then(|v| v.as_u64());
-        &self.models[run.unwrap_or(0) as usize % self.models.len()]
+        let first = run.unwrap_or(0) as usize % self.models.len();
+        let (head, tail) = self.models.split_at(first);
+        tail.iter().chain(head).map(String::as_str).collect()
     }
 
     fn name(&self) -> &'static str {
@@ -329,6 +345,9 @@ impl CliLlm {
             // The message comes from stdin: Windows caps a .cmd command line near 8 KB.
             Cli::OpenCode => {
                 cmd.args(["run", "--archived", "-m", model, "--format", "json"]);
+                if let Some(agent) = &self.agent {
+                    cmd.args(["--agent", agent]);
+                }
             }
         }
         cmd.current_dir(std::env::temp_dir());
@@ -438,16 +457,39 @@ impl Provider for CliLlm {
             name: self.name().into(),
         })?;
         let prompt = build_prompt(req)?;
-        let model = self.model(req);
+        let timeout_ms = req.timeout_ms.unwrap_or(DEFAULT_TIMEOUT_MS);
         let started = Instant::now();
-        let text = self
-            .run(
-                &bin,
-                model,
-                prompt,
-                req.timeout_ms.unwrap_or(DEFAULT_TIMEOUT_MS),
-            )
-            .await?;
+        let mut failed: Vec<(&str, Error)> = Vec::new();
+        let mut done = None;
+        for model in self.order(req) {
+            match self.run(&bin, model, prompt.clone(), timeout_ms).await {
+                Ok(text) => {
+                    done = Some((model, text));
+                    break;
+                }
+                Err(err) => {
+                    let next = another_model_may_work(&err);
+                    failed.push((model, err));
+                    if !next {
+                        break;
+                    }
+                }
+            }
+        }
+        let Some((model, text)) = done else {
+            // The first model's error: it is the one the user asked for.
+            return Err(failed.swap_remove(0).1);
+        };
+        let warnings = failed
+            .iter()
+            .map(|(name, err)| {
+                format!(
+                    "{}: {name} failed ({}), served by {model}",
+                    self.name(),
+                    err.code()
+                )
+            })
+            .collect();
         Ok(TranslateResponse {
             text,
             detected_source: req.source_lang.clone(),
@@ -457,7 +499,7 @@ impl Provider for CliLlm {
             latency_ms: started.elapsed().as_millis() as u64,
             request_id: String::new(),
             chars: Some(req.text.chars().count()),
-            warnings: Vec::new(),
+            warnings,
         })
     }
 
@@ -906,18 +948,99 @@ mod tests {
             if let Some(n) = n {
                 r.metadata.insert(RUN_KEY.into(), n.into());
             }
-            llm.model(&r).to_string()
+            llm.order(&r)[0].to_string()
         };
         let two = CliLlm::opencode(&cfg(r#"model = "x"
 models = ["a", " ", "b"]"#));
         assert_eq!(run(&two, None), "a", "outside best-of");
         let turns: Vec<_> = (0..4).map(|n| run(&two, Some(n))).collect();
         assert_eq!(turns, ["a", "b", "a", "b"]);
+        let mut second = req(None, None);
+        second.metadata.insert(RUN_KEY.into(), 1.into());
+        assert_eq!(two.order(&second), ["b", "a"], "a failed call wraps around");
         // One model, or blanks only: every run uses `model`, else the default.
         let one = CliLlm::opencode(&cfg(r#"model = "x"
 models = [""]"#));
         assert_eq!(run(&one, Some(3)), "x");
         assert_eq!(run(&CliLlm::claude(&cfg("")), Some(1)), "haiku");
+    }
+
+    #[test]
+    fn opencode_runs_as_the_configured_agent() {
+        let args = |settings: &str| -> Vec<String> {
+            CliLlm::opencode(&toml::from_str(settings).unwrap())
+                .command(Path::new("opencode"), "m")
+                .as_std()
+                .get_args()
+                .map(|a| a.to_string_lossy().into_owned())
+                .collect()
+        };
+        assert!(!args("").iter().any(|a| a == "--agent"));
+        assert!(args(r#"agent = "plain-text""#).ends_with(&["--agent".into(), "plain-text".into()]));
+    }
+
+    /// A stand-in for `opencode`: models named `bad*` are rate limited.
+    #[cfg(unix)]
+    fn stub(dir: &Path, models: &str) -> CliLlm {
+        use std::os::unix::fs::PermissionsExt;
+        let bin = dir.join("opencode-stub");
+        let script = r#"#!/bin/sh
+cat > /dev/null
+case "$4" in
+bad*) echo '{"type":"error","error":{"message":"429 Too Many Requests"}}'; exit 1 ;;
+*) echo '{"type":"text","part":{"type":"text","text":"done"}}' ;;
+esac
+"#;
+        std::fs::write(&bin, script).unwrap();
+        std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o755)).unwrap();
+        CliLlm::opencode(
+            &toml::from_str(&format!(
+                "bin = {:?}\nmodels = {models}",
+                bin.display().to_string()
+            ))
+            .unwrap(),
+        )
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_failed_model_hands_the_call_to_the_next_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let cred = Credential {
+            provider: OPENCODE_CLI.into(),
+            label: "default".into(),
+            fields: Default::default(),
+        };
+        let r = req(Some("humanize"), None);
+        let out = stub(dir.path(), r#"["bad-1", "good"]"#)
+            .translate_once(&r, &cred)
+            .await
+            .unwrap();
+        assert_eq!((out.text.as_str(), out.engine.as_str()), ("done", "good"));
+        assert_eq!(
+            out.warnings,
+            ["opencode-cli: bad-1 failed (RATE_LIMITED), served by good"]
+        );
+        let out = stub(dir.path(), r#"["good", "bad-1"]"#)
+            .translate_once(&r, &cred)
+            .await
+            .unwrap();
+        assert!(out.warnings.is_empty());
+        let err = stub(dir.path(), r#"["bad-1", "bad-2"]"#)
+            .translate_once(&r, &cred)
+            .await
+            .unwrap_err();
+        assert_eq!(err.code(), "RATE_LIMITED");
+    }
+
+    #[test]
+    fn only_a_model_failure_moves_to_the_next_model() {
+        let limited = classify_failure("c", Some(1), "429 Too Many Requests");
+        assert!(another_model_may_work(&limited));
+        assert!(!another_model_may_work(&Error::Timeout { timeout_ms: 1 }));
+        assert!(!another_model_may_work(&Error::ProviderNotConfigured {
+            name: "c".into()
+        }));
     }
 
     #[test]

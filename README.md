@@ -117,7 +117,7 @@ for f in $(git diff --cached --name-only -- '*.md'); do nab lint "$f" --strict |
 
 All three presets need an LLM (`rewrite_llm`, default `opencode-cli`, or `claude-cli`) and make several LLM calls, tens of seconds to minutes in total. No return hop sees the original; only the repair hops do. No preset uses machine translation. `--best-of` (1-10) overrides the default of 5 for `strong`.
 
-The rewriting model matters most. On 30 unseen short texts one `standard` run with Agnes 3.0 Flash scored lower on all four detectors than the best of 5 with DeepSeek V4.1 Flash ([numbers and config](./docs/en/rewrite/02-chains-presets-and-llm.md#several-models)). List your best model first under `models` ([configuration](#configuration)); the runs of `strong` take turns, and a second model steps in when the first is rate limited. The repo ships `benches/detector/scorer-e5raid.sh` and `scorer-e5raid.cmd`: a stdin scorer built on the e5-small RAID detector `MayZhou/e5-small-lora-ai-generated-detector`, using the same venv as the desklib `scorer.sh`. `scorer-tropa.sh` and `scorer-tropa.cmd` select with tropa-mini (about 1.6 GB) instead; e5raid stays the recommended one, because in a 6-text comparison its picks averaged 0.55 on desklib against 0.72 for tropa's, with the same facts lost ([details](./benches/detector/README.md#tropa-mini-as-selector)). Presets before 0.4.0 differed: see the [changelog](./docs/en/CHANGELOG.md).
+The rewriting model matters a lot, more than the number of runs ([numbers and config](./docs/en/rewrite/02-chains-presets-and-llm.md#several-models)). List your best model first under `models` ([configuration](#configuration)); the runs of `strong` take turns, and a second model steps in when the first is rate limited. The repo ships `benches/detector/scorer-e5raid.sh` and `scorer-e5raid.cmd`: a stdin scorer built on the e5-small RAID detector `MayZhou/e5-small-lora-ai-generated-detector`, using the same venv as the desklib `scorer.sh`. `scorer-tropa.sh` and `scorer-tropa.cmd` select with tropa-mini (about 1.6 GB) instead; e5raid stays the recommended one, because in a 6-text comparison its picks averaged 0.55 on desklib against 0.72 for tropa's, with the same facts lost ([details](./benches/detector/README.md#tropa-mini-as-selector)). Presets before 0.4.0 differed: see the [changelog](./docs/en/CHANGELOG.md).
 
 Pass `--preserve @code` and `--preserve @url` to keep code spans and links verbatim. Do not round-trip legal text, API reference or numbers a reader will check line by line.
 
@@ -270,7 +270,7 @@ rewrite_llm = "opencode-cli"    # or "claude-cli"
 # rewrite_scorer = "benches/detector/scorer-mean.sh"   # picks the best run for strong
 
 # [provider.opencode-cli]
-# models = ["opencode-go/deepseek-v4.1-flash", "<provider/another-model>"]   # the runs of strong take turns
+# models = ["opencode-go/deepseek-v4.1-flash", "<provider/another-model>"]   # best first: a failed call goes to the next one, the runs of strong take turns
 ```
 
 Environment variables `NOT_A_BOT_REWRITE_PRESET` and `NOT_A_BOT_REWRITE_LLM` override the first two. More: [config files](./docs/en/cli/02-config-files.md), [environment variables](./docs/en/env/01-variables.md).

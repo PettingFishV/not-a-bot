@@ -117,7 +117,7 @@ for f in $(git diff --cached --name-only -- '*.md'); do nab lint "$f" --strict |
 
 三个预设都需要 LLM（`rewrite_llm`，默认 `opencode-cli`，可选 `claude-cli`），共调用数次 LLM，总计几十秒到数分钟。所有译回跳都看不到原文，只有修复跳能看到。没有任何预设使用机器翻译。`--best-of`（1-10）可以覆盖 `strong` 默认的 5 次。
 
-改写模型的影响最大。在 30 篇未参与调参的短文上，用 Agnes 3.0 Flash 跑一次 `standard`，四个检测器的得分都低于 DeepSeek V4.1 Flash 的 5 选 1（[数据和配置](./docs/zh-cn/rewrite/02-chains-presets-and-llm.md#多个模型)）。把最好的模型写在 `models` 的第一个（见[配置](#配置)）；`strong` 的多次运行轮流使用，第一个被限速时由第二个顶上。仓库附带 `benches/detector/scorer-e5raid.sh` 和 `scorer-e5raid.cmd`：基于 e5-small RAID 检测器 `MayZhou/e5-small-lora-ai-generated-detector` 的 stdin 打分器，与 desklib 的 `scorer.sh` 共用同一个 venv。`scorer-tropa.sh` 和 `scorer-tropa.cmd` 改用 tropa-mini（约 1.6 GB）择优；推荐的仍是 e5raid，因为在 6 篇文本的对比里，e5raid 挑出的结果 desklib 均分 0.55，tropa 挑出的是 0.72，事实丢失相同（[详情](./benches/detector/README.md#tropa-mini-as-selector)）。0.4.0 之前的预设定义不同，见[更新日志](./docs/zh-cn/CHANGELOG.md)。
+改写模型的影响很大，比多跑几次更重要（[数据和配置](./docs/zh-cn/rewrite/02-chains-presets-and-llm.md#多个模型)）。把最好的模型写在 `models` 的第一个（见[配置](#配置)）；`strong` 的多次运行轮流使用，第一个被限速时由第二个顶上。仓库附带 `benches/detector/scorer-e5raid.sh` 和 `scorer-e5raid.cmd`：基于 e5-small RAID 检测器 `MayZhou/e5-small-lora-ai-generated-detector` 的 stdin 打分器，与 desklib 的 `scorer.sh` 共用同一个 venv。`scorer-tropa.sh` 和 `scorer-tropa.cmd` 改用 tropa-mini（约 1.6 GB）择优；推荐的仍是 e5raid，因为在 6 篇文本的对比里，e5raid 挑出的结果 desklib 均分 0.55，tropa 挑出的是 0.72，事实丢失相同（[详情](./benches/detector/README.md#tropa-mini-as-selector)）。0.4.0 之前的预设定义不同，见[更新日志](./docs/zh-cn/CHANGELOG.md)。
 
 `--preserve @code` 和 `--preserve @url` 让代码片段和链接原样保留。法律文本、API 参考，以及读者会逐行核对的数字，不要做往返改写。
 
@@ -270,7 +270,7 @@ rewrite_llm = "opencode-cli"    # 或 "claude-cli"
 # rewrite_scorer = "benches/detector/scorer-e5raid.sh"   # strong 预设必须配置
 
 # [provider.opencode-cli]
-# models = ["opencode-go/deepseek-v4.1-flash", "<provider/another-model>"]   # strong 的多次运行轮流使用
+# models = ["opencode-go/deepseek-v4.1-flash", "<provider/another-model>"]   # 最好的写在最前：调用失败时换下一个，strong 的多次运行轮流使用
 ```
 
 环境变量 `NOT_A_BOT_REWRITE_PRESET` 和 `NOT_A_BOT_REWRITE_LLM` 会覆盖前两项。更多见[配置文件](./docs/zh-cn/cli/02-config-files.md)和[环境变量](./docs/zh-cn/env/01-variables.md)。

@@ -634,6 +634,47 @@ pub fn no_blanks(original: &str, text: &str) -> String {
     GAP.replace_all(t.trim(), "\n\n").into_owned()
 }
 
+/// "after 3 pm" cut to "after 3" gets its "pm" back, where the bare hour can
+/// only be that clock time.
+fn keep_half_day(original: &str, text: &str) -> String {
+    static BARE: Lazy<Regex> = Lazy::new(|| {
+        re(r"(?i)\b(?:after|before|by|at|until|till|from|around|past) (\d{1,2}(?:[:.]\d{2})?)")
+    });
+    static NEXT: Lazy<Regex> = Lazy::new(|| {
+        re(
+            r"(?i)^(?:$|[;!?\n]|[.,](?:\s|$)| (?:or|and|on|today|tomorrow|tonight|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b)",
+        )
+    });
+    let mut out = text.to_string();
+    // Hour as written, its half of the day, and the minute it stands for.
+    let clock: Vec<(String, String, u32)> = TIME
+        .captures_iter(original)
+        .filter_map(|c| {
+            let hour = match c.get(2) {
+                Some(m) => format!("{}:{}", &c[1], m.as_str()),
+                None => c.get(1)?.as_str().to_string(),
+            };
+            Some((hour, c.get(3)?.as_str().to_string(), minutes(&c)?))
+        })
+        .collect();
+    for (hour, half, at) in &clock {
+        let both = clock.iter().any(|(h, _, other)| h == hour && other != at);
+        if both || times(&out).iter().any(|(_, t)| t == at) {
+            continue;
+        }
+        let bare: Vec<usize> = BARE
+            .captures_iter(&out)
+            .filter_map(|c| c.get(1))
+            .filter(|m| m.as_str().replace('.', ":") == *hour && NEXT.is_match(&out[m.end()..]))
+            .map(|m| m.end())
+            .collect();
+        if let [end] = bare[..] {
+            out.insert_str(end, &format!(" {half}"));
+        }
+    }
+    out
+}
+
 /// Every repair that needs no model.
 pub fn keep_details(original: &str, text: &str) -> String {
     let t = keep_days(original, text);
@@ -642,6 +683,7 @@ pub fn keep_details(original: &str, text: &str) -> String {
     let t = keep_one_off(original, &t);
     let t = no_empty_reason(original, &t);
     let t = keep_side(original, &t);
+    let t = keep_half_day(original, &t);
     let t = crate::core::claims::keep_within(original, &t);
     crate::core::risks::keep_risks(original, &t)
 }
@@ -668,6 +710,30 @@ pub fn lost_details(original: &str, whole: &str, text: &str) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_clock_time_keeps_its_half_of_the_day() {
+        let o = "I'm home tomorrow after 3 pm or Thursday morning.";
+        assert_eq!(
+            keep_half_day(o, "I'm in tomorrow after 3 or Thursday morning"),
+            "I'm in tomorrow after 3 pm or Thursday morning"
+        );
+        for kept in [
+            "In tomorrow after 3pm",
+            "In tomorrow from 15:00",
+            "Home after 3 days",
+            "After 3 or by 3, whichever",
+        ] {
+            assert_eq!(keep_half_day(o, kept), kept);
+        }
+        let both = "Open from 9 am, shut by 9 pm.";
+        assert_eq!(keep_half_day(both, "Open from 9."), "Open from 9.");
+        let half_past = "Call before 5.30 pm.";
+        assert_eq!(
+            keep_half_day(half_past, "Call before 5:30."),
+            "Call before 5:30 pm."
+        );
+    }
 
     #[test]
     fn a_template_blank_is_dropped() {

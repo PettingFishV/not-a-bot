@@ -603,7 +603,12 @@ impl Engine {
 
             attempts.extend(out.attempts);
             warnings.extend(fallback_note);
-            warnings.extend(out.response.warnings.clone());
+            // A model that is out of quota fails every hop: say so once.
+            for note in &out.response.warnings {
+                if !warnings.contains(note) {
+                    warnings.push(note.clone());
+                }
+            }
             // A fix hop answers with span edits; only vetted ones touch the
             // text, and unusable output leaves it as it was.
             let (hop_text, edits) = if fix {
