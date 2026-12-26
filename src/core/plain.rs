@@ -464,7 +464,9 @@ fn days(text: &str, fixed: &[Range<usize>]) -> String {
         let next = next_token(text, m.end);
         let titled = rest.starts_with(' ')
             && capital(next)
-            && !MONTHS.split('|').any(|x| next.starts_with(x));
+            && !MONTHS
+                .split('|')
+                .any(|x| x.eq_ignore_ascii_case(&bare(next)));
         (!named && !titled && !rest.starts_with(['\'', '\u{2019}'])).then(|| c[1].to_string())
     })
 }
