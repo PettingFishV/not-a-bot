@@ -210,6 +210,45 @@ jobs:
             (cd "$dir" && npm publish --access public --provenance)
           done
 
+      # npm serves a new version some time after the publish returns, and an
+      # install in that gap silently skips the binary. The metadata can be up
+      # while the .tgz is still 404, so both are checked. The CDN keeps a 404
+      # for 5 minutes: the random query stops this check from planting one.
+      - name: Wait until npm serves every platform package
+        working-directory: npm
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t waiting < <(node -p "Object.entries(require('./package.json').optionalDependencies).map((d) => d.join('@')).join('\n')")
+          served() {
+            local name=${1%@*} version=${1##*@} url
+            url="https://registry.npmjs.org/${name}"
+            curl -fsS --max-time 60 "${url}?x=${RANDOM}${RANDOM}" 2>/dev/null |
+              jq -e --arg v "$version" '.versions | has($v)' >/dev/null &&
+              curl -fsS --max-time 60 -o /dev/null "${url}/-/${name}-${version}.tgz?x=${RANDOM}${RANDOM}" 2>/dev/null
+          }
+          deadline=$((SECONDS + 1200))
+          while true; do
+            missing=()
+            for spec in "${waiting[@]}"; do
+              if served "$spec"; then
+                echo "ready: $spec"
+              else
+                missing+=("$spec")
+              fi
+            done
+            if [ "${#missing[@]}" -eq 0 ]; then
+              break
+            fi
+            if [ "$SECONDS" -ge "$deadline" ]; then
+              echo "::error::npm does not serve these after 20 minutes: ${missing[*]}. not-a-bot-cli was not published; rerun this job once they are up."
+              exit 1
+            fi
+            waiting=("${missing[@]}")
+            echo "not served yet: ${missing[*]}"
+            sleep 15
+          done
+
       - name: Publish the main package
         working-directory: npm
         run: |

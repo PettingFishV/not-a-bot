@@ -995,7 +995,13 @@ pub(crate) fn is_filler(sentence: &str) -> bool {
         Regex::new(r"(?i)^\s*(?:please )?(?:also )?(?:keep in mind|bear in mind|note) (?:a few|some) (?:[a-z]+ ){0,2}(?:details|points|things|reminders|guidelines|rules)\b[^.!?]*[.:]?\s*$")
             .unwrap()
     });
+    // "It gives you something to look forward to" is a point, not a pleasantry.
+    static TREAT: Lazy<Regex> = Lazy::new(|| {
+        Regex::new(r"(?i)\b(?:(?:some|any|no)thing|things?|more|lots?|plenty) to look forward to\b")
+            .unwrap()
+    });
     let l = NOT_COMMITTED.replace_all(sentence, "").to_lowercase();
+    let l = TREAT.replace_all(&l, "");
     let purpose = PURPOSE.is_match(sentence) && {
         let c = group_counts(sentence);
         GUARD_GROUPS
@@ -3708,6 +3714,17 @@ mod tests {
         let lost = "No shift swaps either, which we need for evenings.";
         let (text, _) = guard(original, lost);
         assert!(text.contains("not committed to a release date"), "{text}");
+    }
+
+    #[test]
+    fn something_to_look_forward_to_is_no_courtesy() {
+        let o = "Small gardens suit busy people because they offer a quiet corner without filling every weekend. A few pots by the door can brighten a grey morning, draw in bees and leave you a harvest to await. Better still, you finish before weeding turns into drudgery or the tools become a burden.";
+        let t = "Small plots suit busy people because they give you a quiet corner without filling every weekend, and a few pots by the door can cheer up a grey morning, bring in bees and give you something to look forward to. You get done before weeding gets dull or the tools weigh you down.";
+        let (out, warnings) = guard(o, t);
+        assert_eq!(out, t, "{warnings:?}");
+        // A limit that is gone does come back.
+        let (out, _) = guard(o, &t.replace("before weeding gets dull or", "when"));
+        assert!(out.contains("before weeding turns"), "{out}");
     }
 
     #[test]

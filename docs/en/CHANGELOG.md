@@ -2,6 +2,29 @@
 
 Documentation history. Application changes are recorded here as well while the project is pre-1.0.
 
+## 0.7.9 — 2026-12-27
+
+A fault-fix release. The scores are the same as in 0.7.8, within noise.
+
+### Changed
+
+- `plus` ("and" to "+") stays on by default. On 30 new short texts, leaving it out made e5raid 0.022 ± 0.009 and desklib 0.033 ± 0.009 higher (worse). It reads a little worse on rasbt, a detector used only for reporting. `--rules` or `rewrite_plain` picks a set without it.
+- On the same texts, two `standard` runs each with DeepSeek V4.1 Flash, this version scores 0.506, 0.110, 0.050, 0.180 on e5raid, SuperAnnotate, fakespot and desklib (0.7.8 on the same model answers: 0.508, 0.111, 0.050, 0.179; source: 0.807, 0.515, 0.219, 0.572). Lower is better. This is a check for harm, not a new blind test: the texts had already been read to find the faults fixed below.
+- `cookie` goes to 0.18.3, which fixes a medium security advisory.
+- The lock file takes the patch and minor updates of the dependencies.
+- The release waits until npm serves all five platform packages before it publishes the main one.
+
+### Fixed
+
+- After an order not to do something ("Do not run"), a request that follows is no longer tied to it with "+" or "and", and ", and" no longer becomes ", +".
+- A title the source always gives ("Ms.", "Dr") comes back when the rewrite drops it.
+- A comma between a subject and its verb goes when the source has none.
+- A sentence about "something to look forward to" is no longer taken for a pleasantry, so the drift guard does not put the original sentence back next to its reworded copy.
+- A changed role in front of a name ("manager" for "plumber") counts as a fact, so its repair always applies.
+- When the rewrite runs the whole message into the "Subject:" line, the subject of the source comes back, with the message below it.
+- "Any air that's left" becomes "that is left", not "that has left".
+- A space before a closing quote goes, and a cut in the `fix` hop no longer leaves two spaces.
+
 ## 0.7.8 — 2026-12-27
 
 ### Added

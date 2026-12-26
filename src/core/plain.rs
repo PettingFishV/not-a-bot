@@ -402,6 +402,13 @@ static HAS: Lazy<Regex> = Lazy::new(|| {
     )
 });
 
+/// "any air that's left" is what remains; "that's left the building" went away.
+static LEFT_OVER: Lazy<Regex> = Lazy::new(|| {
+    re(
+        r"^ left(?:[.,;:!?)]|\s*$|\n| (?:and|or|in|on|over|of|to|after|behind|before|from|at|with)\b)",
+    )
+});
+
 fn expand(text: &str, fixed: &[Range<usize>]) -> String {
     swap(text, fixed, &SHORT_FORM, |c, m| {
         let rest = &text[m.end..];
@@ -425,7 +432,13 @@ fn expand(text: &str, fixed: &[Range<usize>]) -> String {
             };
             return Some(format!("{} {verb}", word.as_str()));
         }
-        let verb = if HAS.is_match(rest) { "has" } else { "is" };
+        let left = c[4].eq_ignore_ascii_case("that") && LEFT_OVER.is_match(rest)
+            || rest.starts_with(" left over");
+        let verb = if HAS.is_match(rest) && !left {
+            "has"
+        } else {
+            "is"
+        };
         Some(format!("{} {verb}", &c[4]))
     })
 }
@@ -554,6 +567,10 @@ static CONDITION: Lazy<Regex> = Lazy::new(|| {
     re(r"(?i)\b(?:if|unless|when|whenever|once|until|till|while|in case|provided|as long as)\b")
 });
 
+/// An order not to do something also covers what "and" adds to it.
+static BAN: Lazy<Regex> =
+    Lazy::new(|| re(r"(?i)\b(?:do not|don['\u{2019}]t|never|must not|mustn['\u{2019}]t)\b"));
+
 /// Fewer full stops and semicolons, one clause running into the next.
 fn joins(source: &str, text: &str, spans: &[String]) -> String {
     // What the sentence says since its last semicolon.
@@ -624,7 +641,7 @@ fn joins(source: &str, text: &str, spans: &[String]) -> String {
         // "do A, or B, and C" and "say if A, and do B" need the comma, as does
         // the second one of "it helps, though, and".
         let mixed = match &c[1] {
-            "and" => before.contains(" or "),
+            "and" => before.contains(" or ") || BAN.is_match(last),
             "or" => {
                 let rest = &out[m.end..];
                 let end = SENTENCE_END.find(rest).map_or(rest.len(), |e| e.start());
@@ -1371,8 +1388,15 @@ fn plus(text: &str, fixed: &[Range<usize>]) -> String {
         // One to a clause: "warmer + livelier and brings out the glow".
         let from = text[..m.start].rfind([',', ';', ':', '.', '(', '\n']);
         let clause = &text[from.unwrap_or(0)..m.start];
-        if clause.contains(" and ") || clause.contains(" + ") {
+        // ", and" is one match; its "and" alone is no second chance.
+        if clause.contains(" and ") || clause.contains(" + ") || text[..m.start].ends_with(',') {
             return None;
+        }
+        // "do not feed ducks, or leave rubbish, and be kind"
+        let from = text[..m.start].rfind([';', ':', '.', '!', '?', '(', '\n']);
+        let sentence = &text[from.unwrap_or(0)..m.start];
+        if BAN.is_match(clause) || BAN.is_match(sentence) && sentence.contains(" or ") {
+            return text[m.start..].starts_with(',').then(|| ", ".to_string());
         }
         let (prev, next) = (prev_token(text, m.start), next_token(text, m.end));
         let (a, b) = (bare(prev), bare(next));
@@ -1616,6 +1640,7 @@ mod tests {
                 "Pay by Friday. Tom can help.",
                 "Mask the key, or log its ID, and rotate it now",
                 "Tell us if it leaks, and bring a towel",
+                "Never run here, and keep left",
                 "It can backfire, though, and kids tire of it",
             ],
         );
@@ -1684,6 +1709,14 @@ mod tests {
                 (
                     "That\u{2019}s fine, I'm in, you'll see they're here, we've time",
                     "That is fine, I am in, you will see they are here, we have time",
+                ),
+                (
+                    "Let out any air that's left, then rest. Use what that's left over",
+                    "Let out any air that is left, then rest. Use what that is left over",
+                ),
+                (
+                    "The van that's left the yard, it's left early",
+                    "The van that has left the yard, it has left early",
                 ),
                 (
                     "It's been slow and he's already left",
@@ -2046,6 +2079,19 @@ mod tests {
                     "Sign it and if it fails, call",
                     "Sign it and if it fails, call",
                 ),
+                (
+                    "Use the year, month + day, and add a test",
+                    "Use the year, month + day, and add a test",
+                ),
+                (
+                    "Do not feed ducks, fly kites, or leave rubbish, and be kind",
+                    "Do not feed ducks, fly kites, or leave rubbish, be kind",
+                ),
+                (
+                    "Don't run, and keep left. Bring tea and cake",
+                    "Don't run, keep left. Bring tea + cake",
+                ),
+                ("Do not open it and leave", "Do not open it and leave"),
             ],
         );
         same(
