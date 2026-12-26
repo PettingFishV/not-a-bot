@@ -150,7 +150,7 @@ pub fn apply_edits(text: &str, original: &str, edits: Vec<HopEdit>) -> (String, 
             let restores = left < missing && added_words(edit).len() <= 2 + 2 * (missing - left);
             let corrects = left <= missing
                 && added_words(edit).len() <= MAX_CORRECTION_WORDS
-                && drops_new_number(edit, original);
+                && (drops_new_number(edit, original) || names_role(edit, &current, original));
             if (restores || corrects) && !adds_ai_wording(edit) {
                 missing = left;
                 current = candidate;
@@ -314,6 +314,14 @@ fn replace_once(current: &str, edit: &HopEdit, sources: &[&str]) -> String {
             let before = &current[..at];
             &before[before.trim_end_matches([' ', ',']).len()..]
         }
+        // A cut in front of a space or a stop takes the space before it along.
+        Some(at)
+            if to.is_empty()
+                && current[..at].ends_with(' ')
+                && next.is_none_or(|n| " \n,;:.!?".contains(n)) =>
+        {
+            " "
+        }
         _ => "",
     };
     let edit = &HopEdit {
@@ -421,6 +429,22 @@ fn drops_new_number(edit: &HopEdit, original: &str) -> bool {
     let known = numbers(original);
     let new = |s: &str| numbers(s).iter().filter(|n| !known.contains(n)).count();
     new(&edit.to) < new(&edit.from)
+}
+
+/// The edit puts the word `original` has in front of a name back in front of
+/// it: "manager Nora Whitby" to "plumber Nora Whitby".
+fn names_role(edit: &HopEdit, current: &str, original: &str) -> bool {
+    let word = |s: &str| s.len() > 3 && s.chars().all(|c| c.is_ascii_lowercase());
+    let name_after = |text: &str, role: &str| -> Option<String> {
+        let at = text.find(&format!("{role} "))?;
+        let next = text[at + role.len() + 1..].split_whitespace().next()?;
+        let name = next.trim_matches(|c: char| !c.is_alphanumeric());
+        name.starts_with(char::is_uppercase).then(|| name.into())
+    };
+    word(&edit.from)
+        && word(&edit.to)
+        && name_after(current, &edit.from)
+            .is_some_and(|n| name_after(original, &edit.to) == Some(n))
 }
 
 /// True when the edit brings in lint-list or filler vocabulary.
@@ -574,6 +598,23 @@ mod tests {
         let long = "y".repeat(200);
         let (_, edits) = apply_edits(REWRITE, ORIGINAL, vec![edit("basic", &long)]);
         assert_eq!(edits[0].reason.as_deref(), Some("to too long for from"));
+    }
+
+    #[test]
+    fn the_word_before_a_name_is_a_fact() {
+        let original = "If the pump stops, phone plumber Nora Whitby.";
+        let rewrite = "Pump stopped? Ring manager Nora Whitby.";
+        let (text, edits) = apply_edits(rewrite, original, vec![edit("manager", "plumber")]);
+        assert_eq!(text, "Pump stopped? Ring plumber Nora Whitby.");
+        assert_eq!(edits[0].kind, EditKind::Fact);
+    }
+
+    #[test]
+    fn a_cut_leaves_one_space() {
+        let original = "The bucket holds two scoops and 5kg of dry sand.";
+        let rewrite = "The bucket takes two scoops of wet clay and 5kg dry.";
+        let (text, _) = apply_edits(rewrite, original, vec![edit("of wet clay", "")]);
+        assert_eq!(text, "The bucket takes two scoops and 5kg dry.");
     }
 
     #[test]

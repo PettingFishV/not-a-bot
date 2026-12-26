@@ -13,7 +13,9 @@ fn re(pattern: &str) -> Regex {
 
 /// Every fix, on English `text` rewritten from `original`.
 pub fn tidy(original: &str, text: &str) -> String {
-    let text = close_commas(original, &unescape(original, text));
+    let text = subject_line(original, &unescape(original, text));
+    let text = close_quotes(original, &close_commas(original, &text));
+    let text = titles(original, &split_verbs(original, &text));
     ungender(original, &lower_joined(original, &text))
 }
 
@@ -34,6 +36,77 @@ fn close_commas(original: &str, text: &str) -> String {
     }
     static SPACED: Lazy<Regex> = Lazy::new(|| re(r"(\S) +, "));
     SPACED.replace_all(text, "$1, ").into_owned()
+}
+
+/// "pick \u{201c}New claim. \u{201d}" to "pick \u{201c}New claim.\u{201d}".
+fn close_quotes(original: &str, text: &str) -> String {
+    if original.contains(" \u{201d}") {
+        return text.to_string();
+    }
+    text.replace(" \u{201d}", "\u{201d}")
+}
+
+/// A "Subject:" line that swallowed the whole message gives way to the
+/// subject of the source, with the message below it.
+fn subject_line(original: &str, text: &str) -> String {
+    let first = |t: &str| t.trim_start().lines().next().unwrap_or("").to_string();
+    let words = |t: &str| t.split_whitespace().count();
+    let (own, line) = (first(original), first(text));
+    match line.strip_prefix("Subject:") {
+        Some(body)
+            if own.starts_with("Subject:")
+                && words(&own) > 1
+                && words(original) > words(&own)
+                && words(&line) > 2 * words(&own) + 10 =>
+        {
+            text.replacen(&line, &format!("{}\n\n{}", own.trim_end(), body.trim()), 1)
+        }
+        _ => text.to_string(),
+    }
+}
+
+/// "hot soup, warms my hands" to "hot soup warms my hands" where the source
+/// has the same words with no comma: a verb cut off from its subject.
+fn split_verbs(original: &str, text: &str) -> String {
+    static CUT: Lazy<Regex> = Lazy::new(|| re(r"\b([A-Za-z]+ [a-z]{3,}), ([a-z]+[a-rt-z]s)\b"));
+    let source = original.to_lowercase();
+    CUT.replace_all(text, |c: &Captures| {
+        let whole = format!("{} {}", &c[1], &c[2]);
+        if source.contains(&whole.to_lowercase()) {
+            whole
+        } else {
+            c[0].to_string()
+        }
+    })
+    .into_owned()
+}
+
+/// "Thorne, cancel" to "Ms. Thorne, cancel": a title the source always gives.
+fn titles(original: &str, text: &str) -> String {
+    static TITLED: Lazy<Regex> =
+        Lazy::new(|| re(r"\b((?:Mr|Mrs|Ms|Mx|Dr|Prof)\b\.?) ([A-Z][A-Za-z'\u{2019}-]+)"));
+    let mut out = text.to_string();
+    for c in TITLED.captures_iter(original) {
+        let (full, name) = (&c[0], &c[2]);
+        let word = re(&format!(r"\b{}\b", regex::escape(name)));
+        if word.find_iter(original).count() != original.matches(full).count() {
+            continue;
+        }
+        let Some(m) = word.find(&out) else { continue };
+        // "Ann Thorne" and "Miss Thorne" are names enough.
+        let before = out[..m.start()].split([' ', '\n']).rev().nth(1);
+        let named = out[..m.start()].ends_with(' ')
+            && before.is_some_and(|w| w.starts_with(char::is_uppercase) && !w.ends_with(','))
+            && !out[..m.start()].trim_end().ends_with(['.', '!', '?'])
+            || TITLED.find_iter(&out).any(|t| t.end() == m.end());
+        let greeted = ["Hi ", "Hello ", "Dear ", "Hey "]
+            .iter()
+            .any(|g| out[..m.start()].ends_with(g));
+        if (!named || greeted) && !quoted(&out).iter().any(|r| r.contains(&m.start())) {
+            out.replace_range(m.range(), full);
+        }
+    }
+    out
 }
 
 pub(crate) const CALENDAR: &[&str] = &[
@@ -419,6 +492,59 @@ mod tests {
             "Starts June 15, 2027, 2,000 titles"
         );
         assert_eq!(tidy("Type a , b here.", "Type a , b"), "Type a , b");
+    }
+
+    #[test]
+    fn a_space_before_a_closing_quote_goes() {
+        let src = "Select \u{201c}New claim.\u{201d} Enter your dates.";
+        assert_eq!(
+            tidy(src, "Pick \u{201c}New claim. \u{201d} Enter your dates."),
+            "Pick \u{201c}New claim.\u{201d} Enter your dates."
+        );
+    }
+
+    #[test]
+    fn a_subject_line_does_not_hold_the_message() {
+        let src = "Subject: Carton prices\n\nHi Dana,\n\nCartons go up by 6% from May 1. Orders placed by April 30 keep the old price. Tell me by Friday how many we need.\n\nMartin";
+        let body = "Cartons go up 6% from May 1, orders placed by April 30 keep the old price, tell me by Friday how many we need, Dana. Martin";
+        assert_eq!(
+            tidy(src, &format!("Subject: {body}")),
+            format!("Subject: Carton prices\n\n{body}")
+        );
+        let fine = "Subject: Cartons cost more\n\nCartons go up 6% from May 1";
+        assert_eq!(tidy(src, fine), fine);
+    }
+
+    #[test]
+    fn a_comma_between_subject_and_verb_goes() {
+        let src = "Hot soup warms my hands. The lift, which squeaks, is safe.";
+        assert_eq!(
+            tidy(src, "They win, hot soup, warms my hands"),
+            "They win, hot soup warms my hands"
+        );
+        for same in [
+            "In hot soup, it warms up",
+            "The lift, squeaks aside, is safe",
+        ] {
+            assert_eq!(tidy(src, same), same);
+        }
+    }
+
+    #[test]
+    fn a_title_comes_back_to_its_name() {
+        let src =
+            "Dear Ms. Thorne,\n\nPlease cancel. Dr Rao can help. Ann Reed says Mr Reed is out.";
+        for (from, to) in [
+            ("Thorne, cancel it", "Ms. Thorne, cancel it"),
+            ("Hi Thorne, ask Rao", "Hi Ms. Thorne, ask Dr Rao"),
+            ("Ms. Thorne, cancel it", "Ms. Thorne, cancel it"),
+            ("Ms Thorne, cancel it", "Ms Thorne, cancel it"),
+            ("Jo Thorne, cancel it", "Jo Thorne, cancel it"),
+            ("Reed is out", "Reed is out"),
+            ("Cancel it", "Cancel it"),
+        ] {
+            assert_eq!(tidy(src, from), to);
+        }
     }
 
     #[test]

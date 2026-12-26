@@ -99,7 +99,7 @@ Fixed plain-English replacements: no network, no model. The same rules run on ev
 | `repeats` | off | Drops a line that repeats an earlier one word for word |
 | `count` | off | "Run 1, Run 2 and Run 3" to "3 Run" |
 | `commas` | off | "2,400" to "2400" |
-| `plus` | on | "and" to "+", once in each clause |
+| `plus` | off | "and" to "+", once in each clause; detectors disagree on it |
 
 `--rules` and `--plain` take rule names, `default`, `all` or `none`. Direct quotes, code, URLs, paths, IDs, names, headings, legal terms and `--preserve` spans are never changed. Output: `{"text": "...", "changed": true, "rules": ["cliches", ...]}`.
 

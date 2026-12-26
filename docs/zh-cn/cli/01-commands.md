@@ -90,7 +90,7 @@ nab plain --rules default,marks < draft.md
 | `repeats` | 关 | 删掉与前文逐字相同的行 |
 | `count` | 关 | "Run 1, Run 2 and Run 3" 换成 "3 Run" |
 | `commas` | 关 | "2,400" 换成 "2400" |
-| `plus` | 开 | "and" 换成 "+"，每个分句只换一处 |
+| `plus` | 关 | "and" 换成 "+"，每个分句只换一处；各检测器对它的反应不一致 |
 
 `--rules` 和 `--plain` 接受规则名、`default`、`all` 或 `none`。直接引语、代码、URL、路径、ID、人名、标题、法律用语和 `--preserve` 命中的内容不会改。输出：`{"text": "...", "changed": true, "rules": ["cliches", ...]}`。
 
