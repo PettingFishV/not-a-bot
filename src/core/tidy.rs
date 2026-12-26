@@ -1,5 +1,5 @@
 //! Small English slips a rewrite brings in, found by comparing it with its
-//! source: a capital after a semicolon or comma, and a "he" or "she" guessed
+//! source: stray backslashes, a capital after a semicolon or comma, and a "he" or "she" guessed
 //! from a name.
 
 use crate::core::facts::FUNCTION_WORDS;
@@ -13,8 +13,17 @@ fn re(pattern: &str) -> Regex {
 
 /// Every fix, on English `text` rewritten from `original`.
 pub fn tidy(original: &str, text: &str) -> String {
-    let text = close_commas(original, text);
+    let text = close_commas(original, &unescape(original, text));
     ungender(original, &lower_joined(original, &text))
+}
+
+/// "the \$45 kettle" to "the $45 kettle": Markdown escapes the source lacks.
+fn unescape(original: &str, text: &str) -> String {
+    if original.contains('\\') {
+        return text.to_string();
+    }
+    static ESCAPED: Lazy<Regex> = Lazy::new(|| re(r"\\([$*_#~&%\[\]])"));
+    ESCAPED.replace_all(text, "$1").into_owned()
 }
 
 /// "June 15 , 2,000 titles" to "June 15, 2,000 titles", unless the source
@@ -70,6 +79,7 @@ const EVERYDAY: &[&str] = &[
     "coaches",
     "constant",
     "contact",
+    "despite",
     "doors",
     "drivers",
     "early",
@@ -284,6 +294,16 @@ mod tests {
     use super::*;
 
     #[test]
+    fn stray_backslashes_go() {
+        assert_eq!(
+            tidy("The kettle is $45.", "The \\$45 kettle"),
+            "The $45 kettle"
+        );
+        let path = "Open C:\\$tmp first.";
+        assert_eq!(tidy(path, path), path);
+    }
+
+    #[test]
     fn a_space_before_a_comma_goes() {
         let spaced = "Starts June 15, 2027 , 2,000 titles";
         assert_eq!(
@@ -329,6 +349,13 @@ mod tests {
                 "Find the valve, Place a bucket"
             ),
             "Find the valve, place a bucket"
+        );
+        assert_eq!(
+            tidy(
+                "The key is logged. Replace that value. Despite that, ask Priya.",
+                "The key is logged; Replace it, Despite that"
+            ),
+            "The key is logged; replace it, despite that"
         );
         let src = "Classes fill fast. Cancellations close at noon. Ask Priya Rao. Update the list with Rosa.";
         for same in [

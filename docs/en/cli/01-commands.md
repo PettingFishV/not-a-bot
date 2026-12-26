@@ -88,7 +88,8 @@ Fixed plain-English replacements: no network, no model. The same rules run on ev
 | `dates` | on | "1 January" to "January 1" |
 | `numbers` | on | "three" to "3" |
 | `contractions` | on | "$90's a lot" to "$90 is a lot", "3.2'll" to "3.2 will", "the fridge's unplugged" to "the fridge is unplugged" |
-| `splices` | on | Two sentences glued by a comma get a semicolon: "it opens at 9, call Dana" to "it opens at 9; call Dana" |
+| `joins` | on | Runs clauses together: "it opens at 9; call Dana. It's free, and warm" to "it opens at 9, call Dana, it's free and warm". A clause after a condition ("if", "until") and a list with semicolons stay |
+| `splices` | off | Two sentences glued by a comma get a semicolon: "it opens at 9, call Dana" to "it opens at 9; call Dana" |
 | `words` | on | "obtain assistance" to "get help" |
 | `stops` | on | Texts of up to 150 words: no full stop at the end of a paragraph or list item |
 | `marks` | off | Curly quotes to straight ones; bold marks and separator lines out |

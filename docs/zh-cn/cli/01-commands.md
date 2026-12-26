@@ -79,7 +79,8 @@ nab plain --rules default,plus < draft.md
 | `dates` | 开 | "1 January" 换成 "January 1" |
 | `numbers` | 开 | "three" 换成 "3" |
 | `contractions` | 开 | "$90's a lot" 换成 "$90 is a lot"，"3.2'll" 换成 "3.2 will"，"the fridge's unplugged" 换成 "the fridge is unplugged" |
-| `splices` | 开 | 用逗号硬连的两句改用分号："it opens at 9, call Dana" 换成 "it opens at 9; call Dana" |
+| `joins` | 开 | 把短句连着说："it opens at 9; call Dana. It's free, and warm" 换成 "it opens at 9, call Dana, it's free and warm"。条件（"if"、"until"）后面的分句和用分号隔开的清单不动 |
+| `splices` | 关 | 用逗号硬连的两句改用分号："it opens at 9, call Dana" 换成 "it opens at 9; call Dana" |
 | `words` | 开 | "obtain assistance" 换成 "get help" |
 | `stops` | 开 | 150 词以内的文本：段落和列表项末尾不加句号 |
 | `marks` | 关 | 弯引号换成直引号，去掉加粗标记和分隔线 |
