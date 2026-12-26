@@ -1978,6 +1978,25 @@ pub fn keep_names(original: &str, text: &str) -> String {
         .filter(|l| !l.is_empty())
         .collect();
     let mut out = text.to_string();
+    // "Thanks, Leo." closing the last line.
+    static INLINE: Lazy<Regex> = Lazy::new(|| {
+        Regex::new(
+            r"(?:^|[.!?] )(?:(?:[Mm]any |[Kk]ind |[Bb]est |[Ww]arm )?(?:[Tt]hanks|[Rr]egards|[Ww]ishes)|Thank you|Cheers|Best|Sincerely), ([A-Z][\w'-]*(?: [A-Z][\w'.-]*)?)\.?$",
+        )
+        .expect("inline sign-off pattern")
+    });
+    if let Some(name) = lines.last().and_then(|l| INLINE.captures(l)) {
+        if lost(&name[1]) {
+            let body = out.trim_end();
+            let stop = if body.ends_with(['.', '!', '?']) {
+                ""
+            } else {
+                "."
+            };
+            out = format!("{body}{stop} {}{}", &name[1], trailing_space(&out));
+        }
+        return out;
+    }
     let Some(first) = lines.first().filter(|_| lines.len() > 2) else {
         return out;
     };
@@ -3700,6 +3719,20 @@ mod tests {
         );
         let whole = "Hi Priya,\n\nChairs are late, now 12 June.\n\nTomas";
         assert_eq!(keep_names(original, whole), whole);
+        let inline = "Hey Maya, could I borrow your tent? I'll bring it back clean. Thanks, Leo.";
+        assert_eq!(
+            keep_names(
+                inline,
+                "Hey Maya, can I borrow your tent? You get it back clean"
+            ),
+            "Hey Maya, can I borrow your tent? You get it back clean. Leo"
+        );
+        let signed = "Maya, it's Leo, can I borrow your tent?";
+        assert_eq!(keep_names(inline, signed), signed);
+        assert_eq!(
+            keep_names("It works. Thanks, team.", "It works"),
+            "It works"
+        );
         let nobody = "Hi team,\n\nThe chairs are delayed.\n\nKind regards,\nThe Office Team";
         let short = "Chairs are late.\n\nThe Office Team";
         assert_eq!(keep_names(nobody, short), short);
