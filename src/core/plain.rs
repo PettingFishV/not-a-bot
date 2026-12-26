@@ -455,8 +455,18 @@ fn joins(text: &str, spans: &[String]) -> String {
         (!short && !out[..m.start + c[1].len()].ends_with("etc") && !CONDITION.is_match(&before))
             .then(|| format!("{}, {word}{}", &c[1], &c[3]))
     });
-    swap(&out, &fixed_ranges(&out, spans), &COMMA_AND, |c, _| {
-        Some(format!(" {} ", &c[1]))
+    swap(&out, &fixed_ranges(&out, spans), &COMMA_AND, |c, m| {
+        let before = clause(&out, m.start);
+        let last = before.rsplit(", ").next().unwrap_or("");
+        // "do A, or B, and C" and "say if A, and do B" need the comma, as does
+        // the second one of "it helps, though, and".
+        let mixed = match &c[1] {
+            "and" => before.contains(" or "),
+            "or" => before.contains(" and "),
+            _ => false,
+        };
+        let aside = matches!(last.trim(), "though" | "however" | "too" | "then");
+        (!mixed && !aside && !CONDITION.is_match(last)).then(|| format!(" {} ", &c[1]))
     })
 }
 
@@ -1417,6 +1427,9 @@ mod tests {
                 "He said \"it is late; we should go home now\" twice",
                 "Run `a; b` first",
                 "Pay by Friday. Tom can help.",
+                "Mask the key, or log its ID, and rotate it now",
+                "Tell us if it leaks, and bring a towel",
+                "It can backfire, though, and kids tire of it",
             ],
         );
     }
